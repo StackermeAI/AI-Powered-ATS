@@ -1,0 +1,57 @@
+export type ResumeParseResult = {
+  fullName: string;
+  email: string | null;
+  phone: string | null;
+  location: string | null;
+  summary: string | null;
+  skills: string[];
+  experience: Array<{
+    company: string;
+    title: string;
+    startDate: string | null;
+    endDate: string | null;
+    highlights: string[];
+  }>;
+  education: Array<{
+    institution: string;
+    degree: string;
+    field: string | null;
+    graduationYear: string | null;
+  }>;
+};
+
+export type JobParseResult = {
+  title: string;
+  department: string | null;
+  location: string | null;
+  employmentType: string | null;
+  seniority: string | null;
+  summary: string;
+  responsibilities: string[];
+  requirements: string[];
+  preferredSkills: string[];
+};
+
+export type CandidateScoreResult = {
+  overallScore: number;
+  recommendation: "strong_yes" | "yes" | "maybe" | "no";
+  matchedSkills: string[];
+  missingSkills: string[];
+  strengths: string[];
+  risks: string[];
+  summary: string;
+};
+
+export type InterviewPlan = {
+  opening: string;
+  focusAreas: string[];
+  questions: Array<{
+    question: string;
+    competency: string;
+    rationale: string;
+  }>;
+  scorecard: Array<{
+    competency: string;
+    whatGoodLooksLike: string;
+  }>;
+};

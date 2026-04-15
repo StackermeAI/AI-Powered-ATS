@@ -13,7 +13,19 @@
     "test": "turbo run test"
   },
   "devDependencies": {
+    "@types/node": "^25.6.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
     "turbo": "^2.0.0"
   },
-  "packageManager": "npm@10.0.0"
+  "packageManager": "npm@10.0.0",
+  "dependencies": {
+    "@prisma/client": "^7.7.0",
+    "bullmq": "^5.74.1",
+    "next": "^16.2.3",
+    "openai": "^6.34.0",
+    "prisma": "^7.7.0",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5"
+  }
 }
