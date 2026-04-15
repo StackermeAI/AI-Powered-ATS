@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { Organization, Prisma, PrismaClient, User, UserRole } from "@prisma/client";
 
 declare global {
   // Reuse the Prisma client during local development hot reloads.
@@ -16,3 +16,4 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 export { PrismaClient };
+export { Organization, Prisma, User, UserRole };
