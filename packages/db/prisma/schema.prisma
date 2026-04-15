@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  RECRUITER
+  HIRING_MANAGER
+}
+
+enum JobStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum ApplicationStatus {
+  APPLIED
+  SCREENING
+  INTERVIEW
+  OFFER
+  REJECTED
+  HIRED
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+model Organization {
+  id         String      @id @default(uuid())
+  name       String
+  slug       String      @unique
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  users      User[]
+  jobs       Job[]
+  candidates Candidate[]
+}
+
+model User {
+  id             String       @id @default(uuid())
+  name           String?
+  email          String       @unique
+  role           UserRole     @default(RECRUITER)
+  organizationId String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  notes          Note[]
+}
+
+model Job {
+  id             String        @id @default(uuid())
+  organizationId String
+  title          String
+  slug           String
+  department     String?
+  location       String?
+  employmentType String?
+  description    String
+  status         JobStatus     @default(DRAFT)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  applications   Application[]
+
+  @@unique([organizationId, slug])
+}
+
+model Candidate {
+  id             String        @id @default(uuid())
+  organizationId String
+  fullName       String
+  email          String
+  phone          String?
+  headline       String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  resumes        Resume[]
+  applications   Application[]
+  notes          Note[]
+
+  @@unique([organizationId, email])
+}
+
+model Application {
+  id            String            @id @default(uuid())
+  jobId         String
+  candidateId   String
+  status        ApplicationStatus @default(APPLIED)
+  score         Float?
+  source        String?
+  appliedAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  job           Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidate     Candidate         @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  interviews    Interview[]
+  notes         Note[]
+
+  @@unique([candidateId, jobId])
+}
+
+model Interview {
+  id            String          @id @default(uuid())
+  applicationId String
+  status        InterviewStatus @default(SCHEDULED)
+  scheduledAt   DateTime
+  feedback      String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  application   Application     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model Resume {
+  id            String    @id @default(uuid())
+  candidateId   String
+  fileName      String
+  fileUrl       String
+  extractedText String?
+  createdAt     DateTime  @default(now())
+  candidate     Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+}
+
+model Note {
+  id            String       @id @default(uuid())
+  content       String
+  authorId      String
+  candidateId   String?
+  applicationId String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  author        User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  candidate     Candidate?   @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+  application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+}
