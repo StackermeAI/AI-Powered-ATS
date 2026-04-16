@@ -1,0 +1,216 @@
+import type {
+  Candidate,
+  CandidateProfile,
+  CreateCandidateInput,
+  Resume,
+} from "../../../packages/types/src/candidate";
+
+import { DEMO_ORGANIZATION_ID } from "./jobs";
+
+export type { Candidate, CandidateProfile, CreateCandidateInput, Resume };
+
+export const CANDIDATES_STORAGE_KEY = "ats-dashboard-candidates";
+
+const dateFormatter = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
+const demoCandidates: CandidateProfile[] = [
+  {
+    id: "candidate-rina-solis",
+    organizationId: DEMO_ORGANIZATION_ID,
+    fullName: "Rina Solis",
+    email: "rina.solis@example.com",
+    phone: "+1 (415) 555-0184",
+    headline: "Senior Product Designer focused on design systems and recruiter tooling",
+    createdAt: "2026-04-11T09:15:00.000Z",
+    updatedAt: "2026-04-16T05:40:00.000Z",
+    resumes: [
+      {
+        id: "resume-rina-portfolio",
+        candidateId: "candidate-rina-solis",
+        fileName: "rina-solis-portfolio.pdf",
+        fileUrl: "#",
+        extractedText: "Led platform design programs, hiring workflow redesign, and design system adoption.",
+        createdAt: "2026-04-11T09:20:00.000Z",
+      },
+    ],
+  },
+  {
+    id: "candidate-elliot-tan",
+    organizationId: DEMO_ORGANIZATION_ID,
+    fullName: "Elliot Tan",
+    email: "elliot.tan@example.com",
+    phone: "+94 77 555 0147",
+    headline: "Full stack engineer with TypeScript, NestJS, and workflow automation depth",
+    createdAt: "2026-04-10T14:05:00.000Z",
+    updatedAt: "2026-04-15T12:10:00.000Z",
+    resumes: [
+      {
+        id: "resume-elliot-main",
+        candidateId: "candidate-elliot-tan",
+        fileName: "elliot-tan-resume.pdf",
+        fileUrl: "#",
+        extractedText: "Built internal ATS workflows, queue-backed ingestion services, and recruiter analytics dashboards.",
+        createdAt: "2026-04-10T14:10:00.000Z",
+      },
+    ],
+  },
+  {
+    id: "candidate-khadija-noor",
+    organizationId: DEMO_ORGANIZATION_ID,
+    fullName: "Khadija Noor",
+    email: "khadija.noor@example.com",
+    phone: null,
+    headline: "Talent operations specialist with scheduling and high-volume coordination experience",
+    createdAt: "2026-04-08T07:25:00.000Z",
+    updatedAt: "2026-04-13T10:00:00.000Z",
+    resumes: [
+      {
+        id: "resume-khadija-ops",
+        candidateId: "candidate-khadija-noor",
+        fileName: "khadija-noor-ops.pdf",
+        fileUrl: "#",
+        extractedText: "Managed candidate communications, interview logistics, and recruiter enablement documentation.",
+        createdAt: "2026-04-08T07:40:00.000Z",
+      },
+    ],
+  },
+  {
+    id: "candidate-mateo-vargas",
+    organizationId: DEMO_ORGANIZATION_ID,
+    fullName: "Mateo Vargas",
+    email: "mateo.vargas@example.com",
+    phone: "+34 612 555 017",
+    headline: "Revenue operations leader blending process design, analytics, and GTM planning",
+    createdAt: "2026-04-04T11:30:00.000Z",
+    updatedAt: "2026-04-14T08:35:00.000Z",
+    resumes: [],
+  },
+];
+
+function sortCandidates(candidates: CandidateProfile[]) {
+  return [...candidates].sort(
+    (left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
+  );
+}
+
+function ensureStorageSeed() {
+  if (typeof window === "undefined") {
+    return sortCandidates(demoCandidates);
+  }
+
+  const existing = window.localStorage.getItem(CANDIDATES_STORAGE_KEY);
+
+  if (!existing) {
+    window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify(demoCandidates));
+    return sortCandidates(demoCandidates);
+  }
+
+  return null;
+}
+
+export function formatCandidateDate(timestamp: string) {
+  return dateFormatter.format(new Date(timestamp));
+}
+
+export function formatCandidateRelativeUpdate(timestamp: string) {
+  const deltaMs = Date.now() - new Date(timestamp).getTime();
+  const hours = Math.floor(deltaMs / (1000 * 60 * 60));
+
+  if (hours < 1) {
+    return "Updated just now";
+  }
+
+  if (hours < 24) {
+    return `Updated ${hours}h ago`;
+  }
+
+  const days = Math.floor(hours / 24);
+
+  if (days < 7) {
+    return `Updated ${days}d ago`;
+  }
+
+  return `Updated ${formatCandidateDate(timestamp)}`;
+}
+
+export function readCandidatesFromStorage() {
+  const seededCandidates = ensureStorageSeed();
+
+  if (seededCandidates) {
+    return seededCandidates;
+  }
+
+  if (typeof window === "undefined") {
+    return sortCandidates(demoCandidates);
+  }
+
+  const rawValue = window.localStorage.getItem(CANDIDATES_STORAGE_KEY);
+
+  if (!rawValue) {
+    return sortCandidates(demoCandidates);
+  }
+
+  try {
+    const parsed = JSON.parse(rawValue) as CandidateProfile[];
+
+    if (!Array.isArray(parsed)) {
+      return sortCandidates(demoCandidates);
+    }
+
+    return sortCandidates(parsed);
+  } catch {
+    window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify(demoCandidates));
+    return sortCandidates(demoCandidates);
+  }
+}
+
+function normalizeOptionalText(value?: string | null) {
+  const trimmedValue = value?.trim();
+  return trimmedValue ? trimmedValue : null;
+}
+
+function writeCandidatesToStorage(candidates: CandidateProfile[]) {
+  const nextCandidates = sortCandidates(candidates);
+  window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify(nextCandidates));
+  return nextCandidates;
+}
+
+export function createCandidateInStorage(input: CreateCandidateInput) {
+  const candidates = readCandidatesFromStorage();
+  const fullName = input.fullName.trim();
+  const email = input.email.trim().toLowerCase();
+
+  if (!fullName) {
+    throw new Error("A candidate name is required.");
+  }
+
+  if (!email) {
+    throw new Error("A candidate email is required.");
+  }
+
+  const existingEmail = candidates.some((candidate) => candidate.email.toLowerCase() === email);
+
+  if (existingEmail) {
+    throw new Error("A candidate with this email already exists in the local workspace.");
+  }
+
+  const now = new Date().toISOString();
+  const newCandidate: CandidateProfile = {
+    id: typeof crypto !== "undefined" ? crypto.randomUUID() : `candidate-${Date.now()}`,
+    organizationId: DEMO_ORGANIZATION_ID,
+    fullName,
+    email,
+    phone: normalizeOptionalText(input.phone),
+    headline: normalizeOptionalText(input.headline),
+    createdAt: now,
+    updatedAt: now,
+    resumes: [],
+  };
+
+  writeCandidatesToStorage([newCandidate, ...candidates]);
+  return newCandidate;
+}

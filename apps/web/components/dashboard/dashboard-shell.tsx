@@ -41,12 +41,36 @@ const pageTitles: Record<string, { title: string; description: string }> = {
   },
 };
 
+function isRouteActive(pathname: string, href: string) {
+  if (href === "/dashboard") {
+    return pathname === href;
+  }
+
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function getPageMeta(pathname: string) {
+  if (pageTitles[pathname]) {
+    return pageTitles[pathname];
+  }
+
+  const matchedEntry = Object.entries(pageTitles).find(([route]) => {
+    if (route === "/dashboard") {
+      return false;
+    }
+
+    return pathname.startsWith(`${route}/`);
+  });
+
+  return matchedEntry?.[1] ?? pageTitles["/dashboard"];
+}
+
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { signOut, user } = useAuthContext();
 
-  const pageMeta = pageTitles[pathname] ?? pageTitles["/dashboard"];
+  const pageMeta = getPageMeta(pathname);
 
   return (
     <div className="dashboard-shell">
@@ -71,7 +95,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
           <nav aria-label="Recruiter navigation" className="dashboard-nav">
             {recruiterNav.map((item) => {
-              const isActive = pathname === item.href;
+              const isActive = isRouteActive(pathname, item.href);
 
               return (
                 <Link
