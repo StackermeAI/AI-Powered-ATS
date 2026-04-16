@@ -1,5 +1,21 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { IBM_Plex_Sans, Space_Grotesk } from "next/font/google";
+
+import { AuthProvider } from "@/components/shared/auth-provider";
+
+import "./globals.css";
+
+const displayFont = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-display",
+});
+
+const bodyFont = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-body",
+});
 
 export const metadata: Metadata = {
   title: "AI Powered ATS",
@@ -13,7 +29,9 @@ type RootLayoutProps = {
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className={`${displayFont.variable} ${bodyFont.variable} shell-page`}>
+        <AuthProvider>{children}</AuthProvider>
+      </body>
     </html>
   );
 }

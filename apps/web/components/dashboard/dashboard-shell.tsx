@@ -1,0 +1,132 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+
+import { useAuthContext } from "../shared/auth-provider";
+
+const recruiterNav = [
+  { href: "/dashboard", icon: "A", title: "Overview", description: "Activity and pace" },
+  { href: "/dashboard/jobs", icon: "J", title: "Jobs", description: "Open roles and publishing" },
+  { href: "/dashboard/candidates", icon: "C", title: "Candidates", description: "Profiles and intake" },
+  { href: "/dashboard/applications", icon: "P", title: "Applications", description: "Pipeline and stages" },
+  { href: "/dashboard/interviews", icon: "I", title: "Interviews", description: "Scheduling and loops" },
+  { href: "/dashboard/analytics", icon: "R", title: "Reports", description: "Signals and trends" },
+];
+
+const pageTitles: Record<string, { title: string; description: string }> = {
+  "/dashboard": {
+    title: "Recruiter Dashboard",
+    description: "Track pipeline health, focus roles, and candidate momentum from one shell.",
+  },
+  "/dashboard/jobs": {
+    title: "Jobs Workspace",
+    description: "Create, publish, and manage open roles without losing recruiter context.",
+  },
+  "/dashboard/candidates": {
+    title: "Candidate Desk",
+    description: "Keep candidate flow, sourcing quality, and review urgency close together.",
+  },
+  "/dashboard/applications": {
+    title: "Applications Pipeline",
+    description: "Monitor stage movement and keep the hiring story visible from first apply to final decision.",
+  },
+  "/dashboard/interviews": {
+    title: "Interview Coordination",
+    description: "See schedule pressure, loops, and debrief follow-through from one place.",
+  },
+  "/dashboard/analytics": {
+    title: "Hiring Analytics",
+    description: "Read funnel health and recruiter performance without leaving the protected shell.",
+  },
+};
+
+export function DashboardShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { signOut, user } = useAuthContext();
+
+  const pageMeta = pageTitles[pathname] ?? pageTitles["/dashboard"];
+
+  return (
+    <div className="dashboard-shell">
+      <aside className="dashboard-sidebar">
+        <div>
+          <div className="dashboard-logo">
+            <div className="dashboard-logo-mark">AI</div>
+            <div className="dashboard-logo-copy">
+              <strong>AI Powered ATS</strong>
+              <span>Recruiter command shell</span>
+            </div>
+          </div>
+
+          {user ? (
+            <div className="dashboard-user">
+              <strong>{user.name}</strong>
+              <span>
+                {user.role.toLowerCase()} at {user.organizationName}
+              </span>
+            </div>
+          ) : null}
+
+          <nav aria-label="Recruiter navigation" className="dashboard-nav">
+            {recruiterNav.map((item) => {
+              const isActive = pathname === item.href;
+
+              return (
+                <Link
+                  className={`dashboard-nav-link${isActive ? " is-active" : ""}`}
+                  href={item.href}
+                  key={item.href}
+                >
+                  <span className="dashboard-nav-icon">{item.icon}</span>
+                  <span className="dashboard-nav-copy">
+                    <strong>{item.title}</strong>
+                    <span>{item.description}</span>
+                  </span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="dashboard-sidebar-footer">
+          <div className="dashboard-status-card">
+            <span>Workspace mode</span>
+            <strong>Protected recruiter pages</strong>
+          </div>
+          <button
+            className="auth-link-button dashboard-signout"
+            onClick={() => {
+              signOut();
+              router.push("/login");
+            }}
+            type="button"
+          >
+            Sign out
+          </button>
+        </div>
+      </aside>
+
+      <main className="dashboard-main">
+        <header className="dashboard-header">
+          <div className="dashboard-header-copy">
+            <h1>{pageMeta.title}</h1>
+            <p>{pageMeta.description}</p>
+          </div>
+          <div className="dashboard-header-meta">
+            <div className="dashboard-chip">
+              <span>Role</span>
+              <strong>{user?.role ?? "Recruiter"}</strong>
+            </div>
+            <div className="dashboard-chip">
+              <span>Org</span>
+              <strong>{user?.organizationName ?? "StackHire Labs"}</strong>
+            </div>
+          </div>
+        </header>
+        <section>{children}</section>
+      </main>
+    </div>
+  );
+}

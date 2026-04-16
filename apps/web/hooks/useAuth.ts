@@ -1,6 +1,5 @@
+import { useAuthContext } from "@/components/shared/auth-provider";
+
 export function useAuth() {
-  return {
-    user: null,
-    isAuthenticated: false,
-  };
+  return useAuthContext();
 }
