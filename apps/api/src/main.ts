@@ -17,6 +17,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   app.setGlobalPrefix("api");
+  app.enableCors();
   app.enableShutdownHooks();
 
   await app.listen(Number(value.PORT ?? process.env.PORT ?? 3001));

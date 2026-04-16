@@ -4,13 +4,20 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { ApplicationStatus, type Application, type Candidate, type Job } from "@ai-powered-ats/db";
+import {
+  ApplicationStatus,
+  JobStatus,
+  type Application,
+  type Candidate,
+  type Job,
+} from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
 import { DEFAULT_APPLICATION_PIPELINE, TERMINAL_APPLICATION_STATUSES } from "./application-stage.constants";
 import { ApplyToJobDto } from "./dto/apply-to-job.dto";
 import { ListApplicationsDto } from "./dto/list-applications.dto";
+import { PublicApplyDto } from "./dto/public-apply.dto";
 import { UpdateApplicationStageDto } from "./dto/update-application-stage.dto";
 
 export type SerializedApplication = {
@@ -81,6 +88,65 @@ export class ApplicationsService {
         candidateId: candidate.id,
         source: input.source,
         score: input.score,
+        status: ApplicationStatus.APPLIED,
+      },
+      include: {
+        candidate: true,
+        job: true,
+      },
+    });
+
+    return this.serializeApplicationDetail(application);
+  }
+
+  async applyToPublishedJob(publicApplyDto: PublicApplyDto) {
+    const input = this.validatePublicApplyInput(publicApplyDto);
+    const job = await this.prisma.job.findFirst({
+      where: {
+        id: input.jobId,
+        status: JobStatus.PUBLISHED,
+      },
+    });
+
+    if (!job) {
+      throw new NotFoundException("Published job not found");
+    }
+
+    const existingCandidate = await this.prisma.candidate.findFirst({
+      where: {
+        organizationId: job.organizationId,
+        email: input.email,
+      },
+    });
+
+    const candidate =
+      existingCandidate ??
+      (await this.prisma.candidate.create({
+        data: {
+          organizationId: job.organizationId,
+          fullName: input.fullName,
+          email: input.email,
+          phone: input.phone,
+          headline: input.headline,
+        },
+      }));
+
+    const existingApplication = await this.prisma.application.findFirst({
+      where: {
+        jobId: job.id,
+        candidateId: candidate.id,
+      },
+    });
+
+    if (existingApplication) {
+      throw new ConflictException("You have already applied to this job");
+    }
+
+    const application = await this.prisma.application.create({
+      data: {
+        jobId: job.id,
+        candidateId: candidate.id,
+        source: input.source ?? "Career site",
         status: ApplicationStatus.APPLIED,
       },
       include: {
@@ -232,6 +298,17 @@ export class ApplicationsService {
     };
   }
 
+  private validatePublicApplyInput(publicApplyDto: PublicApplyDto) {
+    return {
+      jobId: this.requireString(publicApplyDto?.jobId, "jobId", 1),
+      fullName: this.requireString(publicApplyDto?.fullName, "fullName", 2),
+      email: this.normalizeEmail(publicApplyDto?.email),
+      phone: this.normalizeOptionalString(publicApplyDto?.phone, "phone", 5),
+      headline: this.normalizeOptionalString(publicApplyDto?.headline, "headline", 2),
+      source: this.normalizeOptionalString(publicApplyDto?.source, "source", 2),
+    };
+  }
+
   private validateListFilters(listApplicationsDto: ListApplicationsDto) {
     return {
       status: this.normalizeOptionalStatus(listApplicationsDto?.status),
@@ -310,6 +387,16 @@ export class ApplicationsService {
     }
 
     return value;
+  }
+
+  private normalizeEmail(value: unknown) {
+    const email = this.requireString(value, "email", 5).toLowerCase();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new BadRequestException("email must be a valid email address");
+    }
+
+    return email;
   }
 
   private requireString(value: unknown, fieldName: string, minLength = 1) {

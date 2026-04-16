@@ -3,12 +3,14 @@ import { UserRole } from "@ai-powered-ats/db";
 
 import { ORGANIZATION_MEMBER_ROLES } from "../auth/role.constants";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { Public } from "../common/decorators/public.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { OrganizationAccess } from "../common/decorators/organization-access.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
 import { ApplicationsService } from "./applications.service";
 import { ApplyToJobDto } from "./dto/apply-to-job.dto";
 import { ListApplicationsDto } from "./dto/list-applications.dto";
+import { PublicApplyDto } from "./dto/public-apply.dto";
 import { UpdateApplicationStageDto } from "./dto/update-application-stage.dto";
 
 @Roles(...ORGANIZATION_MEMBER_ROLES)
@@ -26,6 +28,12 @@ export class ApplicationsController {
   @Post("apply")
   applyToJob(@CurrentUser() currentUser: AuthenticatedUser, @Body() applyToJobDto: ApplyToJobDto) {
     return this.applicationsService.applyToJob(currentUser, applyToJobDto);
+  }
+
+  @Public()
+  @Post("public/apply")
+  applyToPublishedJob(@Body() publicApplyDto: PublicApplyDto) {
+    return this.applicationsService.applyToPublishedJob(publicApplyDto);
   }
 
   @Get()

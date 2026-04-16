@@ -506,7 +506,8 @@ button {
 .public-jobs-hero,
 .public-jobs-board,
 .public-job-detail-shell,
-.public-job-list {
+.public-job-list,
+.public-apply-form {
   width: min(1180px, 100%);
   margin: 0 auto;
 }
@@ -657,6 +658,12 @@ button {
 .public-job-detail-body {
   display: grid;
   gap: 14px;
+}
+
+.public-apply-form {
+  display: grid;
+  gap: 16px;
+  margin: 0;
 }
 
 .public-job-detail-aside {

@@ -3,6 +3,7 @@ import { UserRole } from "@ai-powered-ats/db";
 
 import { ORGANIZATION_MEMBER_ROLES } from "../auth/role.constants";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { Public } from "../common/decorators/public.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { OrganizationAccess } from "../common/decorators/organization-access.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -16,6 +17,18 @@ import { JobsService } from "./jobs.service";
 @Controller("jobs")
 export class JobsController {
   constructor(private readonly jobsService: JobsService) {}
+
+  @Public()
+  @Get("public")
+  listPublishedJobs() {
+    return this.jobsService.listPublishedJobs();
+  }
+
+  @Public()
+  @Get("public/:id")
+  getPublishedJobById(@Param("id") id: string) {
+    return this.jobsService.getPublishedJobById(id);
+  }
 
   @Roles(UserRole.ADMIN, UserRole.RECRUITER)
   @Post()

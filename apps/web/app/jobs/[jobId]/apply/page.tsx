@@ -1,9 +1,13 @@
+import { PublicApplyPage } from "@/components/jobs/public-apply-page";
+
 type ApplyPageProps = {
-  params: {
+  params: Promise<{
     jobId: string;
-  };
+  }>;
 };
 
-export default function ApplyPage({ params }: ApplyPageProps) {
-  return <main>Apply for job {params.jobId}</main>;
+export default async function ApplyPage({ params }: ApplyPageProps) {
+  const { jobId } = await params;
+
+  return <PublicApplyPage jobId={jobId} />;
 }
