@@ -149,6 +149,10 @@ export function formatRelativeUpdate(timestamp: string) {
   return `Updated ${formatJobDate(timestamp)}`;
 }
 
+export function isPublishedJob(job: Job) {
+  return job.status === "PUBLISHED";
+}
+
 export function readJobsFromStorage() {
   const seededJobs = ensureStorageSeed();
 
@@ -178,6 +182,14 @@ export function readJobsFromStorage() {
     window.localStorage.setItem(JOBS_STORAGE_KEY, JSON.stringify(demoJobs));
     return sortJobs(demoJobs);
   }
+}
+
+export function readPublishedJobsFromStorage() {
+  return readJobsFromStorage().filter(isPublishedJob);
+}
+
+export function getPublishedJobById(jobId: string) {
+  return readPublishedJobsFromStorage().find((job) => job.id === jobId) ?? null;
 }
 
 function writeJobsToStorage(jobs: Job[]) {
