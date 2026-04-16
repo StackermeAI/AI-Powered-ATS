@@ -1,13 +1,17 @@
 import { Body, Controller, Get, Param, Patch } from "@nestjs/common";
 import { UserRole } from "@ai-powered-ats/db";
 
+import { ORGANIZATION_MEMBER_ROLES } from "../auth/role.constants";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
+import { OrganizationAccess } from "../common/decorators/organization-access.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
 import { UpdateProfileDto } from "./dto/update-profile.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
 import { UsersService } from "./users.service";
 
+@Roles(...ORGANIZATION_MEMBER_ROLES)
+@OrganizationAccess()
 @Controller("users")
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}

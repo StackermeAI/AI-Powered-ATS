@@ -1,14 +1,18 @@
-import { Body, Controller, Get, Post } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { UserRole } from "@ai-powered-ats/db";
 
+import { ORGANIZATION_MEMBER_ROLES } from "../auth/role.constants";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
+import { OrganizationAccess } from "../common/decorators/organization-access.decorator";
 import { Public } from "../common/decorators/public.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
 import { AddOrganizationMemberDto } from "./dto/add-organization-member.dto";
 import { CreateOrganizationDto } from "./dto/create-organization.dto";
 import { OrganizationsService } from "./organizations.service";
 
+@Roles(...ORGANIZATION_MEMBER_ROLES)
+@OrganizationAccess()
 @Controller("organizations")
 export class OrganizationsController {
   constructor(private readonly organizationsService: OrganizationsService) {}
@@ -25,6 +29,18 @@ export class OrganizationsController {
     return this.organizationsService.getOrganizationProfile(currentUser.organizationId);
   }
 
+  @OrganizationAccess({ paramKey: "organizationId" })
+  @Get(":organizationId")
+  getOrganizationById(
+    @Param("organizationId") organizationId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    return this.organizationsService.getOrganizationProfileById(
+      organizationId,
+      currentUser.organizationId,
+    );
+  }
+
   @Roles(UserRole.ADMIN)
   @Post("me/members")
   addMember(
@@ -32,5 +48,20 @@ export class OrganizationsController {
     @Body() addOrganizationMemberDto: AddOrganizationMemberDto,
   ) {
     return this.organizationsService.addMember(currentUser, addOrganizationMemberDto);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @OrganizationAccess({ paramKey: "organizationId" })
+  @Post(":organizationId/members")
+  addMemberToOrganization(
+    @Param("organizationId") organizationId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Body() addOrganizationMemberDto: AddOrganizationMemberDto,
+  ) {
+    return this.organizationsService.addMemberToOrganization(
+      organizationId,
+      currentUser,
+      addOrganizationMemberDto,
+    );
   }
 }

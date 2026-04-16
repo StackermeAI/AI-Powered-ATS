@@ -1,6 +1,12 @@
 import { randomBytes } from "node:crypto";
 
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { UserRole, type Organization, type Prisma, type User } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
@@ -100,25 +106,42 @@ export class OrganizationsService {
   }
 
   async getOrganizationProfile(organizationId: string): Promise<SerializedOrganizationDetails> {
-    const organization = await this.prisma.organization.findUnique({
-      where: { id: organizationId },
-      include: {
-        users: {
-          orderBy: {
-            createdAt: "asc",
-          },
-        },
-      },
-    });
+    const organization = await this.findOrganizationWithMembers(organizationId);
 
-    if (!organization) {
-      throw new NotFoundException("Organization not found");
+    return this.serializeOrganizationWithMembers(organization);
+  }
+
+  async getOrganizationProfileById(
+    organizationId: string,
+    currentOrganizationId: string,
+  ): Promise<SerializedOrganizationDetails> {
+    if (organizationId !== currentOrganizationId) {
+      throw new ForbiddenException("You cannot access another organization");
     }
+
+    const organization = await this.findOrganizationWithMembers(organizationId);
 
     return this.serializeOrganizationWithMembers(organization);
   }
 
   async addMember(currentUser: AuthenticatedUser, addOrganizationMemberDto: AddOrganizationMemberDto) {
+    return this.addMemberToOrganization(
+      currentUser.organizationId,
+      currentUser,
+      addOrganizationMemberDto,
+    );
+  }
+
+  async addMemberToOrganization(
+    organizationId: string,
+    currentUser: AuthenticatedUser,
+    addOrganizationMemberDto: AddOrganizationMemberDto,
+  ) {
+    if (organizationId !== currentUser.organizationId) {
+      throw new ForbiddenException("You cannot manage another organization");
+    }
+
+    await this.findOrganizationById(organizationId);
     const input = this.validateAddMemberInput(addOrganizationMemberDto);
     const existingUser = await this.usersService.findByEmail(input.email);
 
@@ -136,7 +159,7 @@ export class OrganizationsService {
       email: input.email,
       passwordHash,
       name: input.name,
-      organizationId: currentUser.organizationId,
+      organizationId,
       role: input.role,
     });
 
@@ -144,6 +167,37 @@ export class OrganizationsService {
       member: this.usersService.toPublicUser(member),
       temporaryPassword: input.password ? undefined : temporaryPassword,
     };
+  }
+
+  private async findOrganizationById(organizationId: string): Promise<Organization> {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+    });
+
+    if (!organization) {
+      throw new NotFoundException("Organization not found");
+    }
+
+    return organization;
+  }
+
+  private async findOrganizationWithMembers(organizationId: string) {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      include: {
+        users: {
+          orderBy: {
+            createdAt: "asc",
+          },
+        },
+      },
+    });
+
+    if (!organization) {
+      throw new NotFoundException("Organization not found");
+    }
+
+    return organization;
   }
 
   private serializeOrganization(organization: Organization): SerializedOrganization {
