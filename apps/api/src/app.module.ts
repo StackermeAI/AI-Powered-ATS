@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 
+import { ApplicationsModule } from "./applications/applications.module";
 import { AuthModule } from "./auth/auth.module";
 import { CandidatesModule } from "./candidates/candidates.module";
 import { RolesGuard } from "./common/guards/roles.guard";
@@ -12,7 +13,15 @@ import { PrismaModule } from "./prisma/prisma.module";
 import { UsersModule } from "./users/users.module";
 
 @Module({
-  imports: [PrismaModule, OrganizationsModule, UsersModule, JobsModule, CandidatesModule, AuthModule],
+  imports: [
+    PrismaModule,
+    OrganizationsModule,
+    UsersModule,
+    JobsModule,
+    CandidatesModule,
+    ApplicationsModule,
+    AuthModule,
+  ],
   controllers: [],
   providers: [
     {
