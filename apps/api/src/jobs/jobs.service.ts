@@ -77,8 +77,37 @@ export class JobsService {
     return jobs.map((job) => this.serializeJob(job));
   }
 
+  async listPublishedJobs() {
+    const jobs = await this.prisma.job.findMany({
+      where: {
+        status: JobStatus.PUBLISHED,
+      },
+      orderBy: [
+        { createdAt: "desc" },
+        { title: "asc" },
+      ],
+    });
+
+    return jobs.map((job) => this.serializeJob(job));
+  }
+
   async getJobById(id: string, currentUser: AuthenticatedUser) {
     const job = await this.findOrganizationJobOrFail(id, currentUser.organizationId);
+
+    return this.serializeJob(job);
+  }
+
+  async getPublishedJobById(id: string) {
+    const job = await this.prisma.job.findFirst({
+      where: {
+        id,
+        status: JobStatus.PUBLISHED,
+      },
+    });
+
+    if (!job) {
+      throw new NotFoundException("Published job not found");
+    }
 
     return this.serializeJob(job);
   }
