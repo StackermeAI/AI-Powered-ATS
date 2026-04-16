@@ -91,6 +91,9 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
             <Link className="hero-primary" href={`/dashboard/jobs/${job.id}/edit`}>
               Edit role
             </Link>
+            <Link className="hero-secondary" href={`/dashboard/applications?jobId=${job.id}`}>
+              View applications
+            </Link>
             <Link className="hero-secondary" href="/dashboard/jobs">
               Back to jobs
             </Link>
