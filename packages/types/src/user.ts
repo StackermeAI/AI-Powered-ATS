@@ -1,4 +1,28 @@
-export type UserRole = "ADMIN" | "RECRUITER" | "HIRING_MANAGER";
+export const USER_ROLES = ["ADMIN", "RECRUITER", "HIRING_MANAGER"] as const;
+
+export type UserRole = (typeof USER_ROLES)[number];
+
+export const ORGANIZATION_MEMBER_ROLES = USER_ROLES;
+
+export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
+  ADMIN: [
+    "organization:read",
+    "organization:manage",
+    "organization:invite_members",
+    "user:read",
+    "user:update",
+    "user:update_role",
+  ],
+  RECRUITER: [
+    "organization:read",
+    "user:read",
+    "user:update_self",
+  ],
+  HIRING_MANAGER: [
+    "organization:read",
+    "user:update_self",
+  ],
+};
 
 export type User = {
   id: string;

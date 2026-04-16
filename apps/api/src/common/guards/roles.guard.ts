@@ -2,7 +2,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from "@
 import { Reflector } from "@nestjs/core";
 import type { UserRole } from "@ai-powered-ats/db";
 
-import { ROLES_KEY } from "../../auth/auth.constants";
+import { IS_PUBLIC_KEY, ROLES_KEY } from "../../auth/auth.constants";
 import type { AuthenticatedUser } from "../../auth/types/authenticated-user.type";
 
 type RequestWithAuth = {
@@ -14,6 +14,15 @@ export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext) {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    if (isPublic) {
+      return true;
+    }
+
     const requiredRoles = this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, [
       context.getHandler(),
       context.getClass(),
