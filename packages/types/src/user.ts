@@ -6,6 +6,8 @@ export const ORGANIZATION_MEMBER_ROLES = USER_ROLES;
 
 export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   ADMIN: [
+    "candidate:create",
+    "candidate:read",
     "organization:read",
     "organization:manage",
     "organization:invite_members",
@@ -18,6 +20,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
     "user:update_role",
   ],
   RECRUITER: [
+    "candidate:create",
+    "candidate:read",
     "organization:read",
     "job:create",
     "job:read",
@@ -27,6 +31,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
     "user:update_self",
   ],
   HIRING_MANAGER: [
+    "candidate:read",
     "organization:read",
     "job:read",
     "user:update_self",

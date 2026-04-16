@@ -10,6 +10,8 @@ export const ADMIN_ONLY_ROLES = [UserRole.ADMIN] as const;
 
 export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   [UserRole.ADMIN]: [
+    "candidate:create",
+    "candidate:read",
     "organization:read",
     "organization:manage",
     "organization:invite_members",
@@ -22,6 +24,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
     "user:update_role",
   ],
   [UserRole.RECRUITER]: [
+    "candidate:create",
+    "candidate:read",
     "organization:read",
     "job:create",
     "job:read",
@@ -31,6 +35,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
     "user:update_self",
   ],
   [UserRole.HIRING_MANAGER]: [
+    "candidate:read",
     "organization:read",
     "job:read",
     "user:update_self",

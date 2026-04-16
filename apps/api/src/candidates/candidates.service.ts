@@ -1,0 +1,218 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import type { Candidate, Resume } from "@ai-powered-ats/db";
+
+import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { PrismaService } from "../prisma/prisma.service";
+import { CreateCandidateDto } from "./dto/create-candidate.dto";
+
+export type SerializedResume = {
+  id: string;
+  candidateId: string;
+  fileName: string;
+  fileUrl: string;
+  extractedText: string | null;
+  createdAt: string;
+};
+
+export type SerializedCandidate = {
+  id: string;
+  organizationId: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  headline: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SerializedCandidateProfile = SerializedCandidate & {
+  resumes: SerializedResume[];
+};
+
+@Injectable()
+export class CandidatesService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async createCandidate(currentUser: AuthenticatedUser, createCandidateDto: CreateCandidateDto) {
+    const input = this.validateCreateCandidateInput(createCandidateDto);
+    const existingCandidate = await this.prisma.candidate.findFirst({
+      where: {
+        organizationId: currentUser.organizationId,
+        email: input.email,
+      },
+    });
+
+    if (existingCandidate) {
+      throw new ConflictException("A candidate with that email already exists in this organization");
+    }
+
+    const candidate = await this.prisma.candidate.create({
+      data: {
+        organizationId: currentUser.organizationId,
+        fullName: input.fullName,
+        email: input.email,
+        phone: input.phone,
+        headline: input.headline,
+      },
+    });
+
+    return this.serializeCandidate(candidate);
+  }
+
+  async listCandidates(currentUser: AuthenticatedUser) {
+    const candidates = await this.prisma.candidate.findMany({
+      where: {
+        organizationId: currentUser.organizationId,
+      },
+      orderBy: [
+        { createdAt: "desc" },
+        { fullName: "asc" },
+      ],
+    });
+
+    return candidates.map((candidate) => this.serializeCandidate(candidate));
+  }
+
+  async listCandidatesByOrganization(organizationId: string, currentUser: AuthenticatedUser) {
+    if (organizationId !== currentUser.organizationId) {
+      throw new NotFoundException("Organization not found");
+    }
+
+    const candidates = await this.prisma.candidate.findMany({
+      where: { organizationId },
+      orderBy: [
+        { createdAt: "desc" },
+        { fullName: "asc" },
+      ],
+    });
+
+    return candidates.map((candidate) => this.serializeCandidate(candidate));
+  }
+
+  async getCandidateById(id: string, currentUser: AuthenticatedUser) {
+    const candidate = await this.findOrganizationCandidateOrFail(id, currentUser.organizationId);
+
+    return this.serializeCandidateProfile(candidate);
+  }
+
+  private async findOrganizationCandidateOrFail(id: string, organizationId: string) {
+    const candidate = await this.prisma.candidate.findFirst({
+      where: {
+        id,
+        organizationId,
+      },
+      include: {
+        resumes: {
+          orderBy: {
+            createdAt: "desc",
+          },
+        },
+      },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException("Candidate not found");
+    }
+
+    return candidate;
+  }
+
+  private validateCreateCandidateInput(createCandidateDto: CreateCandidateDto) {
+    return {
+      fullName: this.requireString(createCandidateDto?.fullName, "fullName", 2),
+      email: this.normalizeEmail(createCandidateDto?.email),
+      phone: this.normalizeOptionalString(createCandidateDto?.phone, "phone", 5),
+      headline: this.normalizeOptionalString(createCandidateDto?.headline, "headline", 2),
+    };
+  }
+
+  private normalizeEmail(value: unknown) {
+    const email = this.requireString(value, "email", 5).toLowerCase();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new BadRequestException("email must be a valid email address");
+    }
+
+    return email;
+  }
+
+  private normalizeOptionalString(value: unknown, fieldName: string, minLength = 1) {
+    if (value === undefined) {
+      return undefined;
+    }
+
+    if (value === null) {
+      return null;
+    }
+
+    if (typeof value !== "string") {
+      throw new BadRequestException(`${fieldName} must be a string`);
+    }
+
+    const normalized = value.trim();
+
+    if (normalized.length === 0) {
+      return null;
+    }
+
+    if (normalized.length < minLength) {
+      throw new BadRequestException(
+        `${fieldName} must be at least ${minLength} characters long`,
+      );
+    }
+
+    return normalized;
+  }
+
+  private requireString(value: unknown, fieldName: string, minLength = 1) {
+    if (typeof value !== "string") {
+      throw new BadRequestException(`${fieldName} is required`);
+    }
+
+    const normalized = value.trim();
+
+    if (normalized.length < minLength) {
+      throw new BadRequestException(
+        `${fieldName} must be at least ${minLength} characters long`,
+      );
+    }
+
+    return normalized;
+  }
+
+  private serializeCandidate(candidate: Candidate): SerializedCandidate {
+    return {
+      id: candidate.id,
+      organizationId: candidate.organizationId,
+      fullName: candidate.fullName,
+      email: candidate.email,
+      phone: candidate.phone,
+      headline: candidate.headline,
+      createdAt: candidate.createdAt.toISOString(),
+      updatedAt: candidate.updatedAt.toISOString(),
+    };
+  }
+
+  private serializeCandidateProfile(candidate: Candidate & { resumes: Resume[] }): SerializedCandidateProfile {
+    return {
+      ...this.serializeCandidate(candidate),
+      resumes: candidate.resumes.map((resume) => this.serializeResume(resume)),
+    };
+  }
+
+  private serializeResume(resume: Resume): SerializedResume {
+    return {
+      id: resume.id,
+      candidateId: resume.candidateId,
+      fileName: resume.fileName,
+      fileUrl: resume.fileUrl,
+      extractedText: resume.extractedText,
+      createdAt: resume.createdAt.toISOString(),
+    };
+  }
+}

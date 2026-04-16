@@ -21,3 +21,10 @@ export type Resume = {
 export type CandidateProfile = Candidate & {
   resumes?: Resume[];
 };
+
+export type CreateCandidateInput = {
+  fullName: string;
+  email: string;
+  phone?: string | null;
+  headline?: string | null;
+};
