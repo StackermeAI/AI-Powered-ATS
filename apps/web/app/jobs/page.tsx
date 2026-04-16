@@ -1,3 +1,5 @@
+import { PublicJobsListPage } from "@/components/jobs/public-jobs-list-page";
+
 export default function JobsPage() {
-  return <main>Public jobs listing</main>;
+  return <PublicJobsListPage />;
 }
