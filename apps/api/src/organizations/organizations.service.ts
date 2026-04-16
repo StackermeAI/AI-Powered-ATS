@@ -1,16 +1,76 @@
-import { Injectable } from "@nestjs/common";
-import type { Organization, Prisma } from "@ai-powered-ats/db";
+import { randomBytes } from "node:crypto";
 
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { UserRole, type Organization, type Prisma, type User } from "@ai-powered-ats/db";
+
+import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { hashPassword } from "../auth/utils/password.util";
 import { PrismaService } from "../prisma/prisma.service";
+import { UsersService, type SerializedUser } from "../users/users.service";
 import { slugify } from "../utils/slugify";
+import { AddOrganizationMemberDto } from "./dto/add-organization-member.dto";
+import { CreateOrganizationDto } from "./dto/create-organization.dto";
 
 type PrismaClientLike = Prisma.TransactionClient | PrismaService;
 
+export type SerializedOrganization = {
+  id: string;
+  name: string;
+  slug: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SerializedOrganizationDetails = SerializedOrganization & {
+  members: SerializedUser[];
+};
+
 @Injectable()
 export class OrganizationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly usersService: UsersService,
+  ) {}
 
-  async createForRegistration(
+  async createOrganizationWithOwner(createOrganizationDto: CreateOrganizationDto) {
+    const input = this.validateCreateOrganizationInput(createOrganizationDto);
+    const existingUser = await this.usersService.findByEmail(input.ownerEmail);
+
+    if (existingUser) {
+      throw new ConflictException("An account with that email already exists");
+    }
+
+    const passwordHash = await hashPassword(input.ownerPassword);
+    const result = await this.prisma.$transaction(async (transaction) => {
+      const organization = await this.createOrganization(
+        {
+          name: input.name,
+          slug: input.slug,
+        },
+        transaction,
+      );
+
+      const owner = await this.usersService.create(
+        {
+          email: input.ownerEmail,
+          passwordHash,
+          name: input.ownerName,
+          organizationId: organization.id,
+          role: UserRole.ADMIN,
+        },
+        transaction,
+      );
+
+      return { organization, owner };
+    });
+
+    return {
+      organization: this.serializeOrganization(result.organization),
+      owner: this.usersService.toPublicUser(result.owner),
+    };
+  }
+
+  async createOrganization(
     input: {
       name: string;
       slug?: string;
@@ -29,6 +89,106 @@ export class OrganizationsService {
     });
   }
 
+  async createForRegistration(
+    input: {
+      name: string;
+      slug?: string;
+    },
+    client: PrismaClientLike = this.prisma,
+  ): Promise<Organization> {
+    return this.createOrganization(input, client);
+  }
+
+  async getOrganizationProfile(organizationId: string): Promise<SerializedOrganizationDetails> {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      include: {
+        users: {
+          orderBy: {
+            createdAt: "asc",
+          },
+        },
+      },
+    });
+
+    if (!organization) {
+      throw new NotFoundException("Organization not found");
+    }
+
+    return this.serializeOrganizationWithMembers(organization);
+  }
+
+  async addMember(currentUser: AuthenticatedUser, addOrganizationMemberDto: AddOrganizationMemberDto) {
+    const input = this.validateAddMemberInput(addOrganizationMemberDto);
+    const existingUser = await this.usersService.findByEmail(input.email);
+
+    if (existingUser?.organizationId === currentUser.organizationId) {
+      throw new ConflictException("A user with that email already belongs to this organization");
+    }
+
+    if (existingUser && existingUser.organizationId !== currentUser.organizationId) {
+      throw new ConflictException("That user already belongs to another organization");
+    }
+
+    const temporaryPassword = input.password ?? this.generateTemporaryPassword();
+    const passwordHash = await hashPassword(temporaryPassword);
+    const member = await this.usersService.create({
+      email: input.email,
+      passwordHash,
+      name: input.name,
+      organizationId: currentUser.organizationId,
+      role: input.role,
+    });
+
+    return {
+      member: this.usersService.toPublicUser(member),
+      temporaryPassword: input.password ? undefined : temporaryPassword,
+    };
+  }
+
+  private serializeOrganization(organization: Organization): SerializedOrganization {
+    return {
+      id: organization.id,
+      name: organization.name,
+      slug: organization.slug,
+      createdAt: organization.createdAt.toISOString(),
+      updatedAt: organization.updatedAt.toISOString(),
+    };
+  }
+
+  private serializeOrganizationWithMembers(
+    organization: Organization & { users: User[] },
+  ): SerializedOrganizationDetails {
+    return {
+      ...this.serializeOrganization(organization),
+      members: organization.users.map((user) => this.usersService.toPublicUser(user)),
+    };
+  }
+
+  private validateCreateOrganizationInput(createOrganizationDto: CreateOrganizationDto) {
+    return {
+      name: this.requireString(createOrganizationDto?.name, "name", 2),
+      slug: this.optionalString(createOrganizationDto?.slug, "slug", 2) ?? undefined,
+      ownerName: this.optionalString(createOrganizationDto?.ownerName, "ownerName", 2),
+      ownerEmail: this.normalizeEmail(createOrganizationDto?.ownerEmail),
+      ownerPassword: this.validatePassword(createOrganizationDto?.ownerPassword),
+    };
+  }
+
+  private validateAddMemberInput(addOrganizationMemberDto: AddOrganizationMemberDto) {
+    return {
+      name: this.optionalString(addOrganizationMemberDto?.name, "name", 2),
+      email: this.normalizeEmail(addOrganizationMemberDto?.email),
+      role: addOrganizationMemberDto?.role
+        ? this.normalizeRole(addOrganizationMemberDto.role)
+        : UserRole.RECRUITER,
+      password:
+        addOrganizationMemberDto?.password === undefined
+          ? undefined
+          : this.validatePassword(addOrganizationMemberDto.password),
+    };
+  }
+
   private async ensureUniqueSlug(baseSlug: string, client: PrismaClientLike) {
     let candidate = baseSlug;
     let suffix = 2;
@@ -39,5 +199,65 @@ export class OrganizationsService {
     }
 
     return candidate;
+  }
+
+  private normalizeEmail(value: unknown) {
+    const email = this.requireString(value, "email", 5).toLowerCase();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new BadRequestException("email must be a valid email address");
+    }
+
+    return email;
+  }
+
+  private validatePassword(value: unknown) {
+    const password = this.requireString(value, "password", 8);
+
+    if (!/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
+      throw new BadRequestException("password must include at least one letter and one number");
+    }
+
+    return password;
+  }
+
+  private normalizeRole(value: unknown) {
+    if (typeof value !== "string") {
+      throw new BadRequestException("role must be a string");
+    }
+
+    if (!Object.values(UserRole).includes(value as UserRole)) {
+      throw new BadRequestException("role must be a valid user role");
+    }
+
+    return value as UserRole;
+  }
+
+  private requireString(value: unknown, fieldName: string, minLength = 1) {
+    if (typeof value !== "string") {
+      throw new BadRequestException(`${fieldName} is required`);
+    }
+
+    const normalized = value.trim();
+
+    if (normalized.length < minLength) {
+      throw new BadRequestException(
+        `${fieldName} must be at least ${minLength} characters long`,
+      );
+    }
+
+    return normalized;
+  }
+
+  private optionalString(value: unknown, fieldName: string, minLength = 1) {
+    if (value === undefined || value === null || value === "") {
+      return null;
+    }
+
+    return this.requireString(value, fieldName, minLength);
+  }
+
+  private generateTemporaryPassword() {
+    return `Temp${randomBytes(4).toString("hex")}9`;
   }
 }
