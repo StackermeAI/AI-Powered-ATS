@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { UserRole } from "@ai-powered-ats/db";
 
 import { ORGANIZATION_MEMBER_ROLES } from "../auth/role.constants";
@@ -9,12 +9,18 @@ import { Roles } from "../common/decorators/roles.decorator";
 import { ApplicationsService } from "./applications.service";
 import { ApplyToJobDto } from "./dto/apply-to-job.dto";
 import { ListApplicationsDto } from "./dto/list-applications.dto";
+import { UpdateApplicationStageDto } from "./dto/update-application-stage.dto";
 
 @Roles(...ORGANIZATION_MEMBER_ROLES)
 @OrganizationAccess()
 @Controller("applications")
 export class ApplicationsController {
   constructor(private readonly applicationsService: ApplicationsService) {}
+
+  @Get("stages")
+  getDefaultPipeline() {
+    return this.applicationsService.getDefaultPipeline();
+  }
 
   @Roles(UserRole.ADMIN, UserRole.RECRUITER)
   @Post("apply")
@@ -33,5 +39,15 @@ export class ApplicationsController {
   @Get(":id")
   getApplicationById(@Param("id") id: string, @CurrentUser() currentUser: AuthenticatedUser) {
     return this.applicationsService.getApplicationById(id, currentUser);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
+  @Patch(":id/stage")
+  updateStage(
+    @Param("id") id: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Body() updateApplicationStageDto: UpdateApplicationStageDto,
+  ) {
+    return this.applicationsService.updateStage(id, currentUser, updateApplicationStageDto);
   }
 }

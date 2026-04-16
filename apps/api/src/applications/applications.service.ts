@@ -8,8 +8,10 @@ import { ApplicationStatus, type Application, type Candidate, type Job } from "@
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
+import { DEFAULT_APPLICATION_PIPELINE, TERMINAL_APPLICATION_STATUSES } from "./application-stage.constants";
 import { ApplyToJobDto } from "./dto/apply-to-job.dto";
 import { ListApplicationsDto } from "./dto/list-applications.dto";
+import { UpdateApplicationStageDto } from "./dto/update-application-stage.dto";
 
 export type SerializedApplication = {
   id: string;
@@ -51,6 +53,10 @@ export type SerializedApplicationDetail = SerializedApplication & {
 @Injectable()
 export class ApplicationsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  getDefaultPipeline() {
+    return DEFAULT_APPLICATION_PIPELINE;
+  }
 
   async applyToJob(currentUser: AuthenticatedUser, applyToJobDto: ApplyToJobDto) {
     const input = this.validateApplyToJobInput(applyToJobDto);
@@ -137,6 +143,56 @@ export class ApplicationsService {
     return this.serializeApplicationDetail(application);
   }
 
+  async updateStage(
+    id: string,
+    currentUser: AuthenticatedUser,
+    updateApplicationStageDto: UpdateApplicationStageDto,
+  ) {
+    const nextStatus = this.normalizeStatus(updateApplicationStageDto?.status);
+    const application = await this.prisma.application.findFirst({
+      where: {
+        id,
+        candidate: {
+          organizationId: currentUser.organizationId,
+        },
+        job: {
+          organizationId: currentUser.organizationId,
+        },
+      },
+      include: {
+        candidate: true,
+        job: true,
+      },
+    });
+
+    if (!application) {
+      throw new NotFoundException("Application not found");
+    }
+
+    if (application.status === nextStatus) {
+      return this.serializeApplicationDetail(application);
+    }
+
+    if (this.isTerminalStatus(application.status)) {
+      throw new BadRequestException(
+        "Applications in HIRED or REJECTED state cannot move to another stage",
+      );
+    }
+
+    const updatedApplication = await this.prisma.application.update({
+      where: { id: application.id },
+      data: {
+        status: nextStatus,
+      },
+      include: {
+        candidate: true,
+        job: true,
+      },
+    });
+
+    return this.serializeApplicationDetail(updatedApplication);
+  }
+
   private async findOrganizationJobOrFail(id: string, organizationId: string) {
     const job = await this.prisma.job.findFirst({
       where: {
@@ -184,20 +240,24 @@ export class ApplicationsService {
     };
   }
 
+  private normalizeStatus(value: unknown) {
+    if (typeof value !== "string") {
+      throw new BadRequestException("status is required");
+    }
+
+    if (!Object.values(ApplicationStatus).includes(value as ApplicationStatus)) {
+      throw new BadRequestException("status must be a valid application stage");
+    }
+
+    return value as ApplicationStatus;
+  }
+
   private normalizeOptionalStatus(value: unknown) {
     if (value === undefined || value === null || value === "") {
       return undefined;
     }
 
-    if (typeof value !== "string") {
-      throw new BadRequestException("status must be a string");
-    }
-
-    if (!Object.values(ApplicationStatus).includes(value as ApplicationStatus)) {
-      throw new BadRequestException("status must be a valid application status");
-    }
-
-    return value as ApplicationStatus;
+    return this.normalizeStatus(value);
   }
 
   private normalizeOptionalId(value: unknown, fieldName: string) {
@@ -266,6 +326,12 @@ export class ApplicationsService {
     }
 
     return normalized;
+  }
+
+  private isTerminalStatus(status: ApplicationStatus) {
+    return TERMINAL_APPLICATION_STATUSES.includes(
+      status as (typeof TERMINAL_APPLICATION_STATUSES)[number],
+    );
   }
 
   private serializeApplication(application: Application): SerializedApplication {

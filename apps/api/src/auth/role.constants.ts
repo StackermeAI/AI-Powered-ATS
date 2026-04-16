@@ -12,6 +12,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   [UserRole.ADMIN]: [
     "application:create",
     "application:read",
+    "application:update_stage",
     "candidate:create",
     "candidate:read",
     "organization:read",
@@ -28,6 +29,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   [UserRole.RECRUITER]: [
     "application:create",
     "application:read",
+    "application:update_stage",
     "candidate:create",
     "candidate:read",
     "organization:read",
