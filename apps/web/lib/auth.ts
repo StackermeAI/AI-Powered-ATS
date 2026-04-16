@@ -1,3 +1,7 @@
 export function isAuthenticated() {
-  return false;
+  if (typeof window === "undefined") {
+    return false;
+  }
+
+  return window.localStorage.getItem("ats-dashboard-session") !== null;
 }
