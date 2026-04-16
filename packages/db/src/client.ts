@@ -1,7 +1,12 @@
 import {
+  Application,
+  ApplicationStatus,
   Candidate,
+  Interview,
+  InterviewStatus,
   Job,
   JobStatus,
+  Note,
   Organization,
   Prisma,
   PrismaClient,
@@ -26,4 +31,18 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 export { PrismaClient };
-export { Candidate, Job, JobStatus, Organization, Prisma, Resume, User, UserRole };
+export {
+  Application,
+  ApplicationStatus,
+  Candidate,
+  Interview,
+  InterviewStatus,
+  Job,
+  JobStatus,
+  Note,
+  Organization,
+  Prisma,
+  Resume,
+  User,
+  UserRole,
+};
