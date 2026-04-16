@@ -1,4 +1,14 @@
-import { Job, JobStatus, Organization, Prisma, PrismaClient, User, UserRole } from "@prisma/client";
+import {
+  Candidate,
+  Job,
+  JobStatus,
+  Organization,
+  Prisma,
+  PrismaClient,
+  Resume,
+  User,
+  UserRole,
+} from "@prisma/client";
 
 declare global {
   // Reuse the Prisma client during local development hot reloads.
@@ -16,4 +26,4 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 export { PrismaClient };
-export { Job, JobStatus, Organization, Prisma, User, UserRole };
+export { Candidate, Job, JobStatus, Organization, Prisma, Resume, User, UserRole };
