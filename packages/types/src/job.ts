@@ -1,4 +1,6 @@
-export type JobStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
+export const JOB_STATUSES = ["DRAFT", "PUBLISHED", "CLOSED"] as const;
+
+export type JobStatus = (typeof JOB_STATUSES)[number];
 
 export type EmploymentType =
   | "FULL_TIME"
@@ -6,6 +8,14 @@ export type EmploymentType =
   | "CONTRACT"
   | "INTERN"
   | "TEMPORARY";
+
+export const EMPLOYMENT_TYPES = [
+  "FULL_TIME",
+  "PART_TIME",
+  "CONTRACT",
+  "INTERN",
+  "TEMPORARY",
+] as const;
 
 export type Job = {
   id: string;
@@ -25,3 +35,21 @@ export type JobSummary = Pick<
   Job,
   "id" | "title" | "slug" | "department" | "location" | "employmentType" | "status"
 >;
+
+export type CreateJobInput = {
+  title: string;
+  slug?: string;
+  department?: string | null;
+  location?: string | null;
+  employmentType?: EmploymentType | null;
+  description: string;
+};
+
+export type UpdateJobInput = {
+  title?: string;
+  slug?: string;
+  department?: string | null;
+  location?: string | null;
+  employmentType?: EmploymentType | null;
+  description?: string;
+};

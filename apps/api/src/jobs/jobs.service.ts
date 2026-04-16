@@ -1,0 +1,334 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { JobStatus, type Job, type Prisma } from "@ai-powered-ats/db";
+
+import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { PrismaService } from "../prisma/prisma.service";
+import { slugify } from "../utils/slugify";
+import { CreateJobDto } from "./dto/create-job.dto";
+import { ListJobsDto } from "./dto/list-jobs.dto";
+import { UpdateJobDto } from "./dto/update-job.dto";
+
+type PrismaClientLike = Prisma.TransactionClient | PrismaService;
+
+type EmploymentType = "FULL_TIME" | "PART_TIME" | "CONTRACT" | "INTERN" | "TEMPORARY";
+
+export type SerializedJob = {
+  id: string;
+  organizationId: string;
+  title: string;
+  slug: string;
+  department: string | null;
+  location: string | null;
+  employmentType: string | null;
+  description: string;
+  status: JobStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const EMPLOYMENT_TYPES: EmploymentType[] = [
+  "FULL_TIME",
+  "PART_TIME",
+  "CONTRACT",
+  "INTERN",
+  "TEMPORARY",
+];
+
+@Injectable()
+export class JobsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async createJob(currentUser: AuthenticatedUser, createJobDto: CreateJobDto) {
+    const input = await this.validateCreateJobInput(createJobDto, currentUser.organizationId);
+    const job = await this.prisma.job.create({
+      data: {
+        organizationId: currentUser.organizationId,
+        title: input.title,
+        slug: input.slug,
+        department: input.department,
+        location: input.location,
+        employmentType: input.employmentType,
+        description: input.description,
+        status: JobStatus.DRAFT,
+      },
+    });
+
+    return this.serializeJob(job);
+  }
+
+  async listJobs(currentUser: AuthenticatedUser, listJobsDto: ListJobsDto) {
+    const status = this.normalizeOptionalStatus(listJobsDto?.status);
+    const jobs = await this.prisma.job.findMany({
+      where: {
+        organizationId: currentUser.organizationId,
+        ...(status ? { status } : {}),
+      },
+      orderBy: [
+        { createdAt: "desc" },
+        { title: "asc" },
+      ],
+    });
+
+    return jobs.map((job) => this.serializeJob(job));
+  }
+
+  async getJobById(id: string, currentUser: AuthenticatedUser) {
+    const job = await this.findOrganizationJobOrFail(id, currentUser.organizationId);
+
+    return this.serializeJob(job);
+  }
+
+  async updateJobById(id: string, currentUser: AuthenticatedUser, updateJobDto: UpdateJobDto) {
+    const existingJob = await this.findOrganizationJobOrFail(id, currentUser.organizationId);
+    const updateData = await this.validateUpdateJobInput(
+      updateJobDto,
+      currentUser.organizationId,
+      existingJob.id,
+    );
+
+    if (Object.keys(updateData).length === 0) {
+      throw new BadRequestException("At least one job field must be provided");
+    }
+
+    const updatedJob = await this.prisma.job.update({
+      where: { id: existingJob.id },
+      data: updateData,
+    });
+
+    return this.serializeJob(updatedJob);
+  }
+
+  async publishJob(id: string, currentUser: AuthenticatedUser) {
+    const job = await this.findOrganizationJobOrFail(id, currentUser.organizationId);
+
+    if (job.status === JobStatus.PUBLISHED) {
+      return this.serializeJob(job);
+    }
+
+    const updatedJob = await this.prisma.job.update({
+      where: { id: job.id },
+      data: { status: JobStatus.PUBLISHED },
+    });
+
+    return this.serializeJob(updatedJob);
+  }
+
+  async unpublishJob(id: string, currentUser: AuthenticatedUser) {
+    const job = await this.findOrganizationJobOrFail(id, currentUser.organizationId);
+
+    if (job.status === JobStatus.DRAFT) {
+      return this.serializeJob(job);
+    }
+
+    const updatedJob = await this.prisma.job.update({
+      where: { id: job.id },
+      data: { status: JobStatus.DRAFT },
+    });
+
+    return this.serializeJob(updatedJob);
+  }
+
+  private async findOrganizationJobOrFail(id: string, organizationId: string) {
+    const job = await this.prisma.job.findFirst({
+      where: {
+        id,
+        organizationId,
+      },
+    });
+
+    if (!job) {
+      throw new NotFoundException("Job not found");
+    }
+
+    return job;
+  }
+
+  private async validateCreateJobInput(createJobDto: CreateJobDto, organizationId: string) {
+    const title = this.requireString(createJobDto?.title, "title", 2);
+    const slug = await this.buildUniqueSlug(
+      organizationId,
+      createJobDto?.slug ? this.requireString(createJobDto.slug, "slug", 2) : title,
+    );
+
+    return {
+      title,
+      slug,
+      department: this.normalizeOptionalString(createJobDto?.department, "department", 2),
+      location: this.normalizeOptionalString(createJobDto?.location, "location", 2),
+      employmentType: this.normalizeEmploymentType(createJobDto?.employmentType),
+      description: this.requireString(createJobDto?.description, "description", 20),
+    };
+  }
+
+  private async validateUpdateJobInput(
+    updateJobDto: UpdateJobDto,
+    organizationId: string,
+    currentJobId: string,
+  ) {
+    const updateData: {
+      title?: string;
+      slug?: string;
+      department?: string | null;
+      location?: string | null;
+      employmentType?: string | null;
+      description?: string;
+    } = {};
+
+    if (updateJobDto.title !== undefined) {
+      updateData.title = this.requireString(updateJobDto.title, "title", 2);
+    }
+
+    if (updateJobDto.slug !== undefined) {
+      updateData.slug = await this.buildUniqueSlug(
+        organizationId,
+        this.requireString(updateJobDto.slug, "slug", 2),
+        currentJobId,
+      );
+    }
+
+    if (updateJobDto.department !== undefined) {
+      updateData.department = this.normalizeOptionalString(updateJobDto.department, "department", 2);
+    }
+
+    if (updateJobDto.location !== undefined) {
+      updateData.location = this.normalizeOptionalString(updateJobDto.location, "location", 2);
+    }
+
+    if (updateJobDto.employmentType !== undefined) {
+      updateData.employmentType = this.normalizeEmploymentType(updateJobDto.employmentType);
+    }
+
+    if (updateJobDto.description !== undefined) {
+      updateData.description = this.requireString(updateJobDto.description, "description", 20);
+    }
+
+    if (updateJobDto.title !== undefined && updateJobDto.slug === undefined) {
+      updateData.slug = await this.buildUniqueSlug(organizationId, updateJobDto.title, currentJobId);
+    }
+
+    return updateData;
+  }
+
+  private async buildUniqueSlug(organizationId: string, value: string, excludeJobId?: string) {
+    const baseSlug = slugify(value);
+    let candidate = baseSlug;
+    let suffix = 2;
+
+    while (true) {
+      const existingJob = await this.prisma.job.findFirst({
+        where: {
+          organizationId,
+          slug: candidate,
+        },
+      });
+
+      if (!existingJob || existingJob.id === excludeJobId) {
+        return candidate;
+      }
+
+      candidate = `${baseSlug}-${suffix}`;
+      suffix += 1;
+    }
+  }
+
+  private normalizeOptionalStatus(value: unknown) {
+    if (value === undefined || value === null || value === "") {
+      return undefined;
+    }
+
+    if (typeof value !== "string") {
+      throw new BadRequestException("status must be a string");
+    }
+
+    if (!Object.values(JobStatus).includes(value as JobStatus)) {
+      throw new BadRequestException("status must be a valid job status");
+    }
+
+    return value as JobStatus;
+  }
+
+  private normalizeOptionalString(value: unknown, fieldName: string, minLength = 1) {
+    if (value === undefined) {
+      return undefined;
+    }
+
+    if (value === null) {
+      return null;
+    }
+
+    if (typeof value !== "string") {
+      throw new BadRequestException(`${fieldName} must be a string`);
+    }
+
+    const normalized = value.trim();
+
+    if (normalized.length === 0) {
+      return null;
+    }
+
+    if (normalized.length < minLength) {
+      throw new BadRequestException(
+        `${fieldName} must be at least ${minLength} characters long`,
+      );
+    }
+
+    return normalized;
+  }
+
+  private normalizeEmploymentType(value: unknown) {
+    if (value === undefined) {
+      return undefined;
+    }
+
+    if (value === null) {
+      return null;
+    }
+
+    if (typeof value !== "string") {
+      throw new BadRequestException("employmentType must be a string");
+    }
+
+    if (!EMPLOYMENT_TYPES.includes(value as EmploymentType)) {
+      throw new BadRequestException("employmentType must be a valid employment type");
+    }
+
+    return value;
+  }
+
+  private requireString(value: unknown, fieldName: string, minLength = 1) {
+    if (typeof value !== "string") {
+      throw new BadRequestException(`${fieldName} is required`);
+    }
+
+    const normalized = value.trim();
+
+    if (normalized.length < minLength) {
+      throw new BadRequestException(
+        `${fieldName} must be at least ${minLength} characters long`,
+      );
+    }
+
+    return normalized;
+  }
+
+  private serializeJob(job: Job): SerializedJob {
+    return {
+      id: job.id,
+      organizationId: job.organizationId,
+      title: job.title,
+      slug: job.slug,
+      department: job.department,
+      location: job.location,
+      employmentType: job.employmentType,
+      description: job.description,
+      status: job.status,
+      createdAt: job.createdAt.toISOString(),
+      updatedAt: job.updatedAt.toISOString(),
+    };
+  }
+}

@@ -5,12 +5,13 @@ import { AuthModule } from "./auth/auth.module";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { OrganizationAccessGuard } from "./common/guards/organization-access.guard";
+import { JobsModule } from "./jobs/jobs.module";
 import { OrganizationsModule } from "./organizations/organizations.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { UsersModule } from "./users/users.module";
 
 @Module({
-  imports: [PrismaModule, OrganizationsModule, UsersModule, AuthModule],
+  imports: [PrismaModule, OrganizationsModule, UsersModule, JobsModule, AuthModule],
   controllers: [],
   providers: [
     {
