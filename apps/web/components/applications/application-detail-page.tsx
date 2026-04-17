@@ -74,6 +74,7 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
   }
 
   const isTerminal = isTerminalApplicationStatus(application.status);
+  const resumes = application.candidate.resumes ?? [];
 
   return (
     <div className="dashboard-page">
@@ -190,6 +191,53 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
             ))}
           </ul>
         </article>
+      </section>
+
+      <section className="section-card">
+        <div className="section-heading">
+          <div>
+            <h2>Resume access</h2>
+            <p>Review the candidate&apos;s attached resumes directly from the application workflow.</p>
+          </div>
+          <span className="section-badge">Files</span>
+        </div>
+        {resumes.length === 0 ? (
+          <div className="candidate-empty-note">No resume is attached to this candidate yet.</div>
+        ) : (
+          <ul className="timeline-list">
+            {resumes.map((resume) => (
+              <li key={resume.id}>
+                <div className="candidate-resume-row">
+                  <div>
+                    <div>{resume.fileName}</div>
+                    <div className="line-item-meta">
+                      Added {formatApplicationDate(resume.createdAt)}
+                      {resume.applicationId === application.id ? " • Attached to this application" : ""}
+                    </div>
+                  </div>
+                  <div className="candidate-resume-actions">
+                    {resume.canPreview && resume.previewUrl ? (
+                      <a
+                        className="hero-secondary candidate-inline-link"
+                        href={resume.previewUrl}
+                        rel="noreferrer"
+                        target="_blank"
+                      >
+                        Preview
+                      </a>
+                    ) : null}
+                    <a className="hero-secondary candidate-inline-link" href={resume.fileUrl}>
+                      Download
+                    </a>
+                  </div>
+                </div>
+                {resume.extractedText ? (
+                  <div className="candidate-resume-excerpt">{resume.extractedText}</div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

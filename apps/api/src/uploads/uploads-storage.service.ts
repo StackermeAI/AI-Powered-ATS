@@ -141,6 +141,7 @@ export class UploadsStorageService {
 
   async createSignedDownloadTarget(input: {
     contentType: string;
+    disposition: "attachment" | "inline";
     fileName: string;
     key: string;
   }): Promise<SignedDownloadTarget> {
@@ -154,7 +155,7 @@ export class UploadsStorageService {
       new GetObjectCommand({
         Bucket: this.getS3BucketNameOrThrow(),
         Key: input.key,
-        ResponseContentDisposition: `attachment; filename="${this.escapeHeaderValue(input.fileName)}"`,
+        ResponseContentDisposition: `${input.disposition}; filename="${this.escapeHeaderValue(input.fileName)}"`,
         ResponseContentType: input.contentType,
       }),
       { expiresIn },

@@ -1,4 +1,4 @@
-import type { Candidate } from "./candidate";
+import type { CandidateProfile } from "./candidate";
 import type { Job } from "./job";
 
 export const APPLICATION_STATUSES = [
@@ -46,7 +46,7 @@ export type Application = {
 };
 
 export type ApplicationDetail = Application & {
-  candidate: Candidate;
+  candidate: CandidateProfile;
   job: Job;
 };
 

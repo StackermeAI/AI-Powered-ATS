@@ -12,6 +12,14 @@ type CandidateDetailPageProps = {
   candidateId: string;
 };
 
+function formatResumeSize(fileSizeBytes: number) {
+  if (fileSizeBytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(fileSizeBytes / 1024))} KB`;
+  }
+
+  return `${(fileSizeBytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
   const { getCandidateById, isLoading } = useCandidates();
   const candidate = getCandidateById(candidateId);
@@ -115,12 +123,24 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
                     <div>
                       <div>{resume.fileName}</div>
                       <div className="line-item-meta">
-                        Added {formatCandidateDate(resume.createdAt)}
+                        Added {formatCandidateDate(resume.createdAt)} • {formatResumeSize(resume.fileSizeBytes)}
                       </div>
                     </div>
-                    <a className="hero-secondary candidate-inline-link" href={resume.fileUrl}>
-                      Open
-                    </a>
+                    <div className="candidate-resume-actions">
+                      {resume.canPreview && resume.previewUrl ? (
+                        <a
+                          className="hero-secondary candidate-inline-link"
+                          href={resume.previewUrl}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          Preview
+                        </a>
+                      ) : null}
+                      <a className="hero-secondary candidate-inline-link" href={resume.fileUrl}>
+                        Download
+                      </a>
+                    </div>
                   </div>
                   {resume.extractedText ? (
                     <div className="candidate-resume-excerpt">{resume.extractedText}</div>

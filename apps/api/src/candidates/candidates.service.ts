@@ -16,6 +16,8 @@ export type SerializedResume = {
   applicationId: string | null;
   fileName: string;
   fileUrl: string;
+  previewUrl: string | null;
+  canPreview: boolean;
   storagePath: string;
   mimeType: string;
   fileSizeBytes: number;
@@ -225,14 +227,19 @@ export class CandidatesService {
   }
 
   private serializeResume(resume: ResumeRecord): SerializedResume {
+    const mimeType = resume.mimeType ?? "application/octet-stream";
+    const canPreview = mimeType === "application/pdf";
+
     return {
       id: resume.id,
       candidateId: resume.candidateId,
       applicationId: resume.applicationId ?? null,
       fileName: resume.fileName,
       fileUrl: resume.fileUrl,
+      previewUrl: canPreview ? resume.fileUrl.replace(/\/file$/, "/preview") : null,
+      canPreview,
       storagePath: resume.storagePath ?? "",
-      mimeType: resume.mimeType ?? "application/octet-stream",
+      mimeType,
       fileSizeBytes: resume.fileSizeBytes ?? 0,
       extractedText: resume.extractedText,
       createdAt: resume.createdAt.toISOString(),
