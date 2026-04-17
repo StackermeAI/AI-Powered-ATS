@@ -63,6 +63,24 @@ export class UploadsController {
     return this.uploadsService.uploadCandidateResume(currentUser, candidateId, uploadResumeDto, file);
   }
 
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
+  @Post("resumes/applications/:applicationId")
+  @UseInterceptors(
+    FileInterceptor(RESUME_UPLOAD_FIELD_NAME, {
+      storage: memoryStorage(),
+      limits: {
+        fileSize: getResumeUploadMaxFileSizeBytes(),
+      },
+    }),
+  )
+  uploadApplicationResume(
+    @Param("applicationId") applicationId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @UploadedFile() file: UploadedResumeFile | undefined,
+  ) {
+    return this.uploadsService.uploadApplicationResume(currentUser, applicationId, file);
+  }
+
   @Get("resumes/:resumeId/file")
   @Header("Cache-Control", "no-store")
   async downloadResumeFile(

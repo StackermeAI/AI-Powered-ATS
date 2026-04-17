@@ -15,6 +15,7 @@ export type Resume = {
   applicationId: string | null;
   fileName: string;
   fileUrl: string;
+  storagePath: string;
   mimeType: string;
   fileSizeBytes: number;
   extractedText: string | null;
