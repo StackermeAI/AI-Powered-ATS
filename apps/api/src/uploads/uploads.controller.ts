@@ -165,6 +165,29 @@ export class UploadsController {
     return download.file;
   }
 
+  @Get("resumes/:resumeId/preview")
+  @Header("Cache-Control", "no-store")
+  async previewResumeFile(
+    @Param("resumeId") resumeId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Res({ passthrough: true }) response: ResponseWithHeaders,
+  ) {
+    const preview = await this.uploadsService.previewResumeFile(resumeId, currentUser);
+
+    if (preview.kind === "redirect") {
+      response.redirect(preview.url);
+      return;
+    }
+
+    response.setHeader(
+      "Content-Disposition",
+      `${preview.inline ? "inline" : "attachment"}; filename="${this.escapeHeaderValue(preview.fileName)}"`,
+    );
+    response.setHeader("Content-Type", preview.mimeType);
+
+    return preview.file;
+  }
+
   private escapeHeaderValue(value: string) {
     return value.replace(/"/g, "");
   }

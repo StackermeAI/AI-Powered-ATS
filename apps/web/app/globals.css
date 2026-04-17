@@ -761,7 +761,8 @@ button {
 .candidate-card-top,
 .candidate-card-footer,
 .candidate-card-contact,
-.candidate-resume-row {
+.candidate-resume-row,
+.candidate-resume-actions {
   display: flex;
   gap: 12px;
 }
@@ -773,6 +774,11 @@ button {
 .candidate-card-footer,
 .candidate-resume-row {
   justify-content: space-between;
+}
+
+.candidate-resume-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .job-card-header,

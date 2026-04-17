@@ -36,6 +36,8 @@ export type SerializedUploadedResume = {
   applicationId: string | null;
   fileName: string;
   fileUrl: string;
+  previewUrl: string | null;
+  canPreview: boolean;
   storagePath: string;
   mimeType: string;
   fileSizeBytes: number;
@@ -55,6 +57,7 @@ export type ResumeDownload =
       kind: "stream";
       file: StreamableFile;
       fileName: string;
+      inline: boolean;
       mimeType: string;
     }
   | {
@@ -208,6 +211,18 @@ export class UploadsService {
   }
 
   async downloadResumeFile(resumeId: string, currentUser: AuthenticatedUser) {
+    return this.getResumeFileResponse(resumeId, currentUser, "attachment");
+  }
+
+  async previewResumeFile(resumeId: string, currentUser: AuthenticatedUser) {
+    return this.getResumeFileResponse(resumeId, currentUser, "inline");
+  }
+
+  private async getResumeFileResponse(
+    resumeId: string,
+    currentUser: AuthenticatedUser,
+    disposition: "attachment" | "inline",
+  ) {
     const resume = (await this.prisma.resume.findFirst({
       where: {
         id: this.requireString(resumeId, "resumeId"),
@@ -238,6 +253,7 @@ export class UploadsService {
     if (this.uploadsStorageService.getProvider() === "s3") {
       const signedDownload = await this.uploadsStorageService.createSignedDownloadTarget({
         contentType: mimeType,
+        disposition,
         fileName: resume.fileName,
         key: storagePath,
       });
@@ -258,6 +274,7 @@ export class UploadsService {
         kind: "stream",
         file: localDownload.file,
         fileName: resume.fileName,
+        inline: disposition === "inline",
         mimeType,
       } satisfies ResumeDownload;
     } catch {
@@ -509,6 +526,12 @@ export class UploadsService {
     return `/api/uploads/resumes/${resumeId}/file`;
   }
 
+  private buildResumePreviewUrl(resumeId: string) {
+    return this.canPreviewResumeMimeType("application/pdf")
+      ? `/api/uploads/resumes/${resumeId}/preview`
+      : `/api/uploads/resumes/${resumeId}/preview`;
+  }
+
   private resolveMimeType(fileExtension: string) {
     switch (fileExtension) {
       case ".pdf":
@@ -601,15 +624,24 @@ export class UploadsService {
     };
   }
 
+  private canPreviewResumeMimeType(mimeType: string) {
+    return mimeType === "application/pdf";
+  }
+
   private serializeResume(resume: ResumeRecord): SerializedUploadedResume {
+    const mimeType = resume.mimeType ?? "application/octet-stream";
+    const canPreview = this.canPreviewResumeMimeType(mimeType);
+
     return {
       id: resume.id,
       candidateId: resume.candidateId,
       applicationId: resume.applicationId ?? null,
       fileName: resume.fileName,
       fileUrl: resume.fileUrl,
+      previewUrl: canPreview ? this.buildResumePreviewUrl(resume.id) : null,
+      canPreview,
       storagePath: resume.storagePath ?? "",
-      mimeType: resume.mimeType ?? "application/octet-stream",
+      mimeType,
       fileSizeBytes: resume.fileSizeBytes ?? 0,
       extractedText: resume.extractedText,
       createdAt: resume.createdAt.toISOString(),
