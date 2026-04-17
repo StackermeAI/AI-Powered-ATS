@@ -10,6 +10,7 @@ import { OrganizationAccessGuard } from "./common/guards/organization-access.gua
 import { JobsModule } from "./jobs/jobs.module";
 import { OrganizationsModule } from "./organizations/organizations.module";
 import { PrismaModule } from "./prisma/prisma.module";
+import { UploadsModule } from "./uploads/uploads.module";
 import { UsersModule } from "./users/users.module";
 
 @Module({
@@ -21,6 +22,7 @@ import { UsersModule } from "./users/users.module";
     CandidatesModule,
     ApplicationsModule,
     AuthModule,
+    UploadsModule,
   ],
   controllers: [],
   providers: [

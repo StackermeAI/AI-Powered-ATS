@@ -1,0 +1,84 @@
+import {
+  Controller,
+  Get,
+  Header,
+  Param,
+  Post,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from "@nestjs/common";
+import { UserRole } from "@ai-powered-ats/db";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { memoryStorage } from "multer";
+
+import { ORGANIZATION_MEMBER_ROLES } from "../auth/role.constants";
+import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { CurrentUser } from "../common/decorators/current-user.decorator";
+import { OrganizationAccess } from "../common/decorators/organization-access.decorator";
+import { Roles } from "../common/decorators/roles.decorator";
+import { getResumeUploadMaxFileSizeBytes, RESUME_UPLOAD_FIELD_NAME } from "./uploads.constants";
+import { UploadsService } from "./uploads.service";
+
+type UploadedResumeFile = {
+  buffer: Buffer;
+  mimetype: string;
+  originalname: string;
+  size: number;
+};
+
+type ResponseWithHeaders = {
+  setHeader(name: string, value: string): void;
+};
+
+@Roles(...ORGANIZATION_MEMBER_ROLES)
+@OrganizationAccess()
+@Controller("uploads")
+export class UploadsController {
+  constructor(private readonly uploadsService: UploadsService) {}
+
+  @Get("resumes/rules")
+  getResumeRules() {
+    return this.uploadsService.getResumeUploadRules();
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
+  @Post("resumes/candidates/:candidateId")
+  @UseInterceptors(
+    FileInterceptor(RESUME_UPLOAD_FIELD_NAME, {
+      storage: memoryStorage(),
+      limits: {
+        fileSize: getResumeUploadMaxFileSizeBytes(),
+      },
+    }),
+  )
+  uploadCandidateResume(
+    @Param("candidateId") candidateId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @UploadedFile() file: UploadedResumeFile | undefined,
+  ) {
+    return this.uploadsService.uploadCandidateResume(currentUser, candidateId, file);
+  }
+
+  @Get("resumes/:resumeId/file")
+  @Header("Cache-Control", "no-store")
+  async downloadResumeFile(
+    @Param("resumeId") resumeId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Res({ passthrough: true }) response: ResponseWithHeaders,
+  ) {
+    const download = await this.uploadsService.downloadResumeFile(resumeId, currentUser);
+
+    response.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${this.escapeHeaderValue(download.fileName)}"`,
+    );
+    response.setHeader("Content-Type", download.mimeType);
+
+    return download.file;
+  }
+
+  private escapeHeaderValue(value: string) {
+    return value.replace(/"/g, "");
+  }
+}
