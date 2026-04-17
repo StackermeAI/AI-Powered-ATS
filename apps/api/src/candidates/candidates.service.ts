@@ -16,6 +16,7 @@ export type SerializedResume = {
   applicationId: string | null;
   fileName: string;
   fileUrl: string;
+  storagePath: string;
   mimeType: string;
   fileSizeBytes: number;
   extractedText: string | null;
@@ -47,6 +48,7 @@ type ResumeRecord = {
   applicationId?: string | null;
   mimeType?: string | null;
   fileSizeBytes?: number | null;
+  storagePath?: string | null;
 };
 
 @Injectable()
@@ -229,6 +231,7 @@ export class CandidatesService {
       applicationId: resume.applicationId ?? null,
       fileName: resume.fileName,
       fileUrl: resume.fileUrl,
+      storagePath: resume.storagePath ?? "",
       mimeType: resume.mimeType ?? "application/octet-stream",
       fileSizeBytes: resume.fileSizeBytes ?? 0,
       extractedText: resume.extractedText,
