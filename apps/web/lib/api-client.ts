@@ -25,3 +25,67 @@ export async function apiClient<T>(input: RequestInfo | URL, init?: RequestInit)
 
   return (await response.json()) as T;
 }
+
+function resolveApiErrorMessage(status: number, responseText: string) {
+  let errorMessage = `API request failed with status ${status}`;
+
+  try {
+    const errorBody = JSON.parse(responseText) as { message?: string | string[] };
+
+    if (Array.isArray(errorBody.message)) {
+      errorMessage = errorBody.message.join(", ");
+    } else if (typeof errorBody.message === "string") {
+      errorMessage = errorBody.message;
+    }
+  } catch {
+    // Fall back to the default message when the response body is not JSON.
+  }
+
+  return errorMessage;
+}
+
+export function uploadFileWithProgress<T>(
+  url: string,
+  formData: FormData,
+  onProgress?: (progressPercent: number) => void,
+) {
+  return new Promise<T>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+
+    request.open("POST", url);
+
+    request.upload.addEventListener("progress", (event) => {
+      if (!event.lengthComputable) {
+        return;
+      }
+
+      const progressPercent = Math.round((event.loaded / event.total) * 100);
+      onProgress?.(progressPercent);
+    });
+
+    request.addEventListener("load", () => {
+      const responseText = request.responseText ?? "";
+
+      if (request.status < 200 || request.status >= 300) {
+        reject(new Error(resolveApiErrorMessage(request.status, responseText)));
+        return;
+      }
+
+      try {
+        resolve(JSON.parse(responseText) as T);
+      } catch {
+        reject(new Error("Upload completed, but the server returned an invalid response."));
+      }
+    });
+
+    request.addEventListener("error", () => {
+      reject(new Error("We could not upload the file right now."));
+    });
+
+    request.addEventListener("abort", () => {
+      reject(new Error("The upload was cancelled before it finished."));
+    });
+
+    request.send(formData);
+  });
+}

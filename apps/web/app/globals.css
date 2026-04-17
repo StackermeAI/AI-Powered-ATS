@@ -980,6 +980,75 @@ button {
   outline: none;
 }
 
+.upload-field-heading,
+.upload-field-copy,
+.upload-progress-shell {
+  display: grid;
+  gap: 6px;
+}
+
+.upload-field-heading small,
+.upload-field-copy span,
+.upload-progress-shell span,
+.upload-status-note {
+  color: var(--text-muted);
+}
+
+.upload-field-shell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px dashed rgba(20, 38, 29, 0.18);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.upload-field-shell.is-invalid {
+  border-color: rgba(127, 47, 34, 0.34);
+  background: rgba(135, 45, 32, 0.06);
+}
+
+.upload-field-copy strong {
+  font-size: 1rem;
+}
+
+.upload-field-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.upload-field-input {
+  display: none;
+}
+
+.upload-progress-shell {
+  margin-top: -4px;
+}
+
+.upload-progress-track {
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(20, 38, 29, 0.08);
+}
+
+.upload-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  transition: width 180ms ease;
+}
+
+.upload-status-note {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(58, 125, 92, 0.1);
+}
+
 .job-textarea {
   resize: vertical;
   min-height: 220px;
@@ -1148,6 +1217,11 @@ button {
   .candidate-resume-row,
   .application-card-header,
   .application-card-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .upload-field-shell {
     flex-direction: column;
     align-items: flex-start;
   }
