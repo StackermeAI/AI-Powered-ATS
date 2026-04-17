@@ -20,12 +20,15 @@ export type Resume = {
   storagePath: string;
   mimeType: string;
   fileSizeBytes: number;
+  version: number;
+  isCurrent: boolean;
   extractedText: string | null;
   createdAt: string;
 };
 
 export type CandidateProfile = Candidate & {
   resumes?: Resume[];
+  currentResume?: Resume | null;
 };
 
 export type CreateCandidateInput = {

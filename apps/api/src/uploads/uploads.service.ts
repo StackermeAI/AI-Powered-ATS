@@ -41,6 +41,8 @@ export type SerializedUploadedResume = {
   storagePath: string;
   mimeType: string;
   fileSizeBytes: number;
+  version: number;
+  isCurrent: boolean;
   extractedText: string | null;
   createdAt: string;
 };
@@ -76,6 +78,8 @@ type ResumeRecord = {
   mimeType?: string | null;
   fileSizeBytes?: number | null;
   storagePath?: string | null;
+  version?: number | null;
+  isCurrent?: boolean | null;
 };
 
 type ResumeDownloadRecord = {
@@ -403,6 +407,18 @@ export class UploadsService {
 
     try {
       const resume = await this.prisma.$transaction(async (tx) => {
+        const nextVersion = await this.getNextResumeVersion(tx, input.candidateId);
+
+        await tx.resume.updateMany({
+          where: {
+            candidateId: input.candidateId,
+            isCurrent: true,
+          },
+          data: {
+            isCurrent: false,
+          },
+        });
+
         const createdResume = await tx.resume.create({
           data: {
             id: resumeId,
@@ -413,6 +429,8 @@ export class UploadsService {
             storagePath,
             mimeType: input.file.mimeType,
             fileSizeBytes: input.file.size,
+            version: nextVersion,
+            isCurrent: true,
           },
         });
 
@@ -451,6 +469,18 @@ export class UploadsService {
     });
 
     const resume = await this.prisma.$transaction(async (tx) => {
+      const nextVersion = await this.getNextResumeVersion(tx, input.candidateId);
+
+      await tx.resume.updateMany({
+        where: {
+          candidateId: input.candidateId,
+          isCurrent: true,
+        },
+        data: {
+          isCurrent: false,
+        },
+      });
+
       const createdResume = await tx.resume.create({
         data: {
           id: resumeId,
@@ -461,6 +491,8 @@ export class UploadsService {
           storagePath,
           mimeType: input.file.mimeType,
           fileSizeBytes: input.file.size,
+          version: nextVersion,
+          isCurrent: true,
         },
       });
 
@@ -524,6 +556,23 @@ export class UploadsService {
 
   private buildResumeFileUrl(resumeId: string) {
     return `/api/uploads/resumes/${resumeId}/file`;
+  }
+
+  private async getNextResumeVersion(
+    tx: Pick<PrismaService, "resume">,
+    candidateId: string,
+  ) {
+    const latestResume = await tx.resume.findFirst({
+      where: {
+        candidateId,
+      },
+      orderBy: [
+        { version: "desc" },
+        { createdAt: "desc" },
+      ],
+    });
+
+    return (latestResume?.version ?? 0) + 1;
   }
 
   private buildResumePreviewUrl(resumeId: string) {
@@ -643,6 +692,8 @@ export class UploadsService {
       storagePath: resume.storagePath ?? "",
       mimeType,
       fileSizeBytes: resume.fileSizeBytes ?? 0,
+      version: resume.version ?? 1,
+      isCurrent: resume.isCurrent ?? false,
       extractedText: resume.extractedText,
       createdAt: resume.createdAt.toISOString(),
     };

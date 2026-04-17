@@ -131,6 +131,8 @@ model Resume {
   storagePath   String       @default("")
   mimeType      String       @default("application/octet-stream")
   fileSizeBytes Int          @default(0)
+  version       Int          @default(1)
+  isCurrent     Boolean      @default(false)
   extractedText String?
   createdAt     DateTime     @default(now())
   candidate     Candidate    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
@@ -138,6 +140,8 @@ model Resume {
 
   @@index([candidateId])
   @@index([applicationId])
+  @@index([candidateId, isCurrent])
+  @@unique([candidateId, version])
 }
 
 model Note {

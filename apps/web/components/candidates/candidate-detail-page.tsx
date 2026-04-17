@@ -50,6 +50,7 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
   }
 
   const resumes = candidate.resumes ?? [];
+  const currentResume = candidate.currentResume ?? resumes.find((resume) => resume.isCurrent) ?? null;
 
   return (
     <div className="dashboard-page">
@@ -76,6 +77,7 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
             <li>Added {formatCandidateDate(candidate.createdAt)}</li>
             <li>{formatCandidateRelativeUpdate(candidate.updatedAt)}</li>
             <li>{resumes.length ? `${resumes.length} resume attached` : "No resume attached yet"}</li>
+            <li>{currentResume ? `Current resume: v${currentResume.version}` : "Current resume pending"}</li>
           </ul>
         </aside>
       </section>
@@ -123,7 +125,8 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
                     <div>
                       <div>{resume.fileName}</div>
                       <div className="line-item-meta">
-                        Added {formatCandidateDate(resume.createdAt)} • {formatResumeSize(resume.fileSizeBytes)}
+                        {resume.isCurrent ? "Current" : `Version ${resume.version}`} | Added{" "}
+                        {formatCandidateDate(resume.createdAt)} | {formatResumeSize(resume.fileSizeBytes)}
                       </div>
                     </div>
                     <div className="candidate-resume-actions">
