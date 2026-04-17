@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import type { Candidate, Resume } from "@ai-powered-ats/db";
+import type { Candidate } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
@@ -13,8 +13,11 @@ import { CreateCandidateDto } from "./dto/create-candidate.dto";
 export type SerializedResume = {
   id: string;
   candidateId: string;
+  applicationId: string | null;
   fileName: string;
   fileUrl: string;
+  mimeType: string;
+  fileSizeBytes: number;
   extractedText: string | null;
   createdAt: string;
 };
@@ -32,6 +35,18 @@ export type SerializedCandidate = {
 
 export type SerializedCandidateProfile = SerializedCandidate & {
   resumes: SerializedResume[];
+};
+
+type ResumeRecord = {
+  id: string;
+  candidateId: string;
+  fileName: string;
+  fileUrl: string;
+  extractedText: string | null;
+  createdAt: Date;
+  applicationId?: string | null;
+  mimeType?: string | null;
+  fileSizeBytes?: number | null;
 };
 
 @Injectable()
@@ -198,19 +213,24 @@ export class CandidatesService {
     };
   }
 
-  private serializeCandidateProfile(candidate: Candidate & { resumes: Resume[] }): SerializedCandidateProfile {
+  private serializeCandidateProfile(
+    candidate: Candidate & { resumes: ResumeRecord[] },
+  ): SerializedCandidateProfile {
     return {
       ...this.serializeCandidate(candidate),
       resumes: candidate.resumes.map((resume) => this.serializeResume(resume)),
     };
   }
 
-  private serializeResume(resume: Resume): SerializedResume {
+  private serializeResume(resume: ResumeRecord): SerializedResume {
     return {
       id: resume.id,
       candidateId: resume.candidateId,
+      applicationId: resume.applicationId ?? null,
       fileName: resume.fileName,
       fileUrl: resume.fileUrl,
+      mimeType: resume.mimeType ?? "application/octet-stream",
+      fileSizeBytes: resume.fileSizeBytes ?? 0,
       extractedText: resume.extractedText,
       createdAt: resume.createdAt.toISOString(),
     };

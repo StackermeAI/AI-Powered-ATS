@@ -104,6 +104,7 @@ model Application {
   updatedAt     DateTime          @updatedAt
   job           Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
   candidate     Candidate         @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  resumes       Resume[]
   interviews    Interview[]
   notes         Note[]
 
@@ -122,13 +123,21 @@ model Interview {
 }
 
 model Resume {
-  id            String    @id @default(uuid())
+  id            String       @id @default(uuid())
   candidateId   String
+  applicationId String?
   fileName      String
   fileUrl       String
+  storagePath   String       @default("")
+  mimeType      String       @default("application/octet-stream")
+  fileSizeBytes Int          @default(0)
   extractedText String?
-  createdAt     DateTime  @default(now())
-  candidate     Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  createdAt     DateTime     @default(now())
+  candidate     Candidate    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+
+  @@index([candidateId])
+  @@index([applicationId])
 }
 
 model Note {

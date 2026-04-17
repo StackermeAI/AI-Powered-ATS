@@ -12,8 +12,11 @@ export type Candidate = {
 export type Resume = {
   id: string;
   candidateId: string;
+  applicationId: string | null;
   fileName: string;
   fileUrl: string;
+  mimeType: string;
+  fileSizeBytes: number;
   extractedText: string | null;
   createdAt: string;
 };

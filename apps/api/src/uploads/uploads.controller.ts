@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Header,
@@ -17,6 +18,7 @@ import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { OrganizationAccess } from "../common/decorators/organization-access.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
+import { UploadResumeDto } from "./dto/upload-resume.dto";
 import { getResumeUploadMaxFileSizeBytes, RESUME_UPLOAD_FIELD_NAME } from "./uploads.constants";
 import { UploadsService } from "./uploads.service";
 
@@ -55,9 +57,10 @@ export class UploadsController {
   uploadCandidateResume(
     @Param("candidateId") candidateId: string,
     @CurrentUser() currentUser: AuthenticatedUser,
+    @Body() uploadResumeDto: UploadResumeDto,
     @UploadedFile() file: UploadedResumeFile | undefined,
   ) {
-    return this.uploadsService.uploadCandidateResume(currentUser, candidateId, file);
+    return this.uploadsService.uploadCandidateResume(currentUser, candidateId, uploadResumeDto, file);
   }
 
   @Get("resumes/:resumeId/file")
