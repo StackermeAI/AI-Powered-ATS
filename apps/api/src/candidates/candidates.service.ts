@@ -21,6 +21,8 @@ export type SerializedResume = {
   storagePath: string;
   mimeType: string;
   fileSizeBytes: number;
+  version: number;
+  isCurrent: boolean;
   extractedText: string | null;
   createdAt: string;
 };
@@ -38,6 +40,7 @@ export type SerializedCandidate = {
 
 export type SerializedCandidateProfile = SerializedCandidate & {
   resumes: SerializedResume[];
+  currentResume: SerializedResume | null;
 };
 
 type ResumeRecord = {
@@ -51,6 +54,8 @@ type ResumeRecord = {
   mimeType?: string | null;
   fileSizeBytes?: number | null;
   storagePath?: string | null;
+  version?: number | null;
+  isCurrent?: boolean | null;
 };
 
 @Injectable()
@@ -127,9 +132,11 @@ export class CandidatesService {
       },
       include: {
         resumes: {
-          orderBy: {
-            createdAt: "desc",
-          },
+          orderBy: [
+            { isCurrent: "desc" },
+            { version: "desc" },
+            { createdAt: "desc" },
+          ],
         },
       },
     });
@@ -220,9 +227,14 @@ export class CandidatesService {
   private serializeCandidateProfile(
     candidate: Candidate & { resumes: ResumeRecord[] },
   ): SerializedCandidateProfile {
+    const serializedResumes = candidate.resumes.map((resume) => this.serializeResume(resume));
+    const currentResume =
+      serializedResumes.find((resume) => resume.isCurrent) ?? serializedResumes[0] ?? null;
+
     return {
       ...this.serializeCandidate(candidate),
-      resumes: candidate.resumes.map((resume) => this.serializeResume(resume)),
+      resumes: serializedResumes,
+      currentResume,
     };
   }
 
@@ -241,6 +253,8 @@ export class CandidatesService {
       storagePath: resume.storagePath ?? "",
       mimeType,
       fileSizeBytes: resume.fileSizeBytes ?? 0,
+      version: resume.version ?? 1,
+      isCurrent: resume.isCurrent ?? false,
       extractedText: resume.extractedText,
       createdAt: resume.createdAt.toISOString(),
     };

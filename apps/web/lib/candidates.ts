@@ -39,10 +39,28 @@ const demoCandidates: CandidateProfile[] = [
         storagePath: "demo-org/candidate-rina-solis/resume-rina-portfolio.pdf",
         mimeType: "application/pdf",
         fileSizeBytes: 245760,
+        version: 1,
+        isCurrent: true,
         extractedText: "Led platform design programs, hiring workflow redesign, and design system adoption.",
         createdAt: "2026-04-11T09:20:00.000Z",
       },
     ],
+    currentResume: {
+      id: "resume-rina-portfolio",
+      candidateId: "candidate-rina-solis",
+      applicationId: "application-rina-platform",
+      fileName: "rina-solis-portfolio.pdf",
+      fileUrl: "/api/uploads/resumes/resume-rina-portfolio/file",
+      previewUrl: "/api/uploads/resumes/resume-rina-portfolio/preview",
+      canPreview: true,
+      storagePath: "demo-org/candidate-rina-solis/resume-rina-portfolio.pdf",
+      mimeType: "application/pdf",
+      fileSizeBytes: 245760,
+      version: 1,
+      isCurrent: true,
+      extractedText: "Led platform design programs, hiring workflow redesign, and design system adoption.",
+      createdAt: "2026-04-11T09:20:00.000Z",
+    },
   },
   {
     id: "candidate-elliot-tan",
@@ -65,10 +83,28 @@ const demoCandidates: CandidateProfile[] = [
         storagePath: "demo-org/candidate-elliot-tan/resume-elliot-main.pdf",
         mimeType: "application/pdf",
         fileSizeBytes: 198656,
+        version: 1,
+        isCurrent: true,
         extractedText: "Built internal ATS workflows, queue-backed ingestion services, and recruiter analytics dashboards.",
         createdAt: "2026-04-10T14:10:00.000Z",
       },
     ],
+    currentResume: {
+      id: "resume-elliot-main",
+      candidateId: "candidate-elliot-tan",
+      applicationId: "application-elliot-engineer",
+      fileName: "elliot-tan-resume.pdf",
+      fileUrl: "/api/uploads/resumes/resume-elliot-main/file",
+      previewUrl: "/api/uploads/resumes/resume-elliot-main/preview",
+      canPreview: true,
+      storagePath: "demo-org/candidate-elliot-tan/resume-elliot-main.pdf",
+      mimeType: "application/pdf",
+      fileSizeBytes: 198656,
+      version: 1,
+      isCurrent: true,
+      extractedText: "Built internal ATS workflows, queue-backed ingestion services, and recruiter analytics dashboards.",
+      createdAt: "2026-04-10T14:10:00.000Z",
+    },
   },
   {
     id: "candidate-khadija-noor",
@@ -91,10 +127,28 @@ const demoCandidates: CandidateProfile[] = [
         storagePath: "demo-org/candidate-khadija-noor/resume-khadija-ops.pdf",
         mimeType: "application/pdf",
         fileSizeBytes: 176128,
+        version: 1,
+        isCurrent: true,
         extractedText: "Managed candidate communications, interview logistics, and recruiter enablement documentation.",
         createdAt: "2026-04-08T07:40:00.000Z",
       },
     ],
+    currentResume: {
+      id: "resume-khadija-ops",
+      candidateId: "candidate-khadija-noor",
+      applicationId: "application-khadija-ops",
+      fileName: "khadija-noor-ops.pdf",
+      fileUrl: "/api/uploads/resumes/resume-khadija-ops/file",
+      previewUrl: "/api/uploads/resumes/resume-khadija-ops/preview",
+      canPreview: true,
+      storagePath: "demo-org/candidate-khadija-noor/resume-khadija-ops.pdf",
+      mimeType: "application/pdf",
+      fileSizeBytes: 176128,
+      version: 1,
+      isCurrent: true,
+      extractedText: "Managed candidate communications, interview logistics, and recruiter enablement documentation.",
+      createdAt: "2026-04-08T07:40:00.000Z",
+    },
   },
   {
     id: "candidate-mateo-vargas",
@@ -106,6 +160,7 @@ const demoCandidates: CandidateProfile[] = [
     createdAt: "2026-04-04T11:30:00.000Z",
     updatedAt: "2026-04-14T08:35:00.000Z",
     resumes: [],
+    currentResume: null,
   },
 ];
 
@@ -117,14 +172,17 @@ function sortCandidates(candidates: CandidateProfile[]) {
 
 function ensureStorageSeed() {
   if (typeof window === "undefined") {
-    return sortCandidates(demoCandidates);
+    return sortCandidates(demoCandidates.map((candidate) => normalizeCandidateProfile(candidate)));
   }
 
   const existing = window.localStorage.getItem(CANDIDATES_STORAGE_KEY);
 
   if (!existing) {
-    window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify(demoCandidates));
-    return sortCandidates(demoCandidates);
+    const seededCandidates = sortCandidates(
+      demoCandidates.map((candidate) => normalizeCandidateProfile(candidate)),
+    );
+    window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify(seededCandidates));
+    return seededCandidates;
   }
 
   return null;
@@ -176,13 +234,16 @@ export function readCandidatesFromStorage() {
     const parsed = JSON.parse(rawValue) as CandidateProfile[];
 
     if (!Array.isArray(parsed)) {
-      return sortCandidates(demoCandidates);
+      return sortCandidates(demoCandidates.map((candidate) => normalizeCandidateProfile(candidate)));
     }
 
-    return sortCandidates(parsed);
+    return sortCandidates(parsed.map((candidate) => normalizeCandidateProfile(candidate)));
   } catch {
-    window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify(demoCandidates));
-    return sortCandidates(demoCandidates);
+    const seededCandidates = sortCandidates(
+      demoCandidates.map((candidate) => normalizeCandidateProfile(candidate)),
+    );
+    window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify(seededCandidates));
+    return seededCandidates;
   }
 }
 
@@ -191,8 +252,52 @@ function normalizeOptionalText(value?: string | null) {
   return trimmedValue ? trimmedValue : null;
 }
 
+function normalizeResume(resume: Resume, index: number, resumesLength: number): Resume {
+  const mimeType = resume.mimeType ?? "application/octet-stream";
+  const canPreview =
+    resume.canPreview ?? mimeType === "application/pdf";
+  const fileUrl = resume.fileUrl ?? `/api/uploads/resumes/${resume.id}/file`;
+
+  return {
+    ...resume,
+    applicationId: resume.applicationId ?? null,
+    previewUrl: canPreview
+      ? (resume.previewUrl ?? fileUrl.replace(/\/file$/, "/preview"))
+      : null,
+    canPreview,
+    storagePath: resume.storagePath ?? "",
+    mimeType,
+    fileSizeBytes: resume.fileSizeBytes ?? 0,
+    version: resume.version ?? Math.max(1, resumesLength - index),
+    isCurrent: resume.isCurrent ?? index === 0,
+  };
+}
+
+function normalizeCandidateProfile(candidate: CandidateProfile): CandidateProfile {
+  const normalizedResumes = [...(candidate.resumes ?? [])]
+    .map((resume, index, resumes) => normalizeResume(resume, index, resumes.length))
+    .sort((left, right) => {
+      if (left.isCurrent !== right.isCurrent) {
+        return left.isCurrent ? -1 : 1;
+      }
+
+      if (left.version !== right.version) {
+        return right.version - left.version;
+      }
+
+      return new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
+    });
+  const currentResume = normalizedResumes.find((resume) => resume.isCurrent) ?? normalizedResumes[0] ?? null;
+
+  return {
+    ...candidate,
+    resumes: normalizedResumes,
+    currentResume,
+  };
+}
+
 function writeCandidatesToStorage(candidates: CandidateProfile[]) {
-  const nextCandidates = sortCandidates(candidates);
+  const nextCandidates = sortCandidates(candidates.map((candidate) => normalizeCandidateProfile(candidate)));
   window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify(nextCandidates));
   return nextCandidates;
 }
@@ -227,6 +332,7 @@ export function createCandidateInStorage(input: CreateCandidateInput) {
     createdAt: now,
     updatedAt: now,
     resumes: [],
+    currentResume: null,
   };
 
   writeCandidatesToStorage([newCandidate, ...candidates]);

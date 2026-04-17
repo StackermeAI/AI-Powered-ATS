@@ -50,9 +50,27 @@ export type SerializedApplicationDetail = SerializedApplication & {
       storagePath: string;
       mimeType: string;
       fileSizeBytes: number;
+      version: number;
+      isCurrent: boolean;
       extractedText: string | null;
       createdAt: string;
     }>;
+    currentResume: {
+      id: string;
+      candidateId: string;
+      applicationId: string | null;
+      fileName: string;
+      fileUrl: string;
+      previewUrl: string | null;
+      canPreview: boolean;
+      storagePath: string;
+      mimeType: string;
+      fileSizeBytes: number;
+      version: number;
+      isCurrent: boolean;
+      extractedText: string | null;
+      createdAt: string;
+    } | null;
     createdAt: string;
     updatedAt: string;
   };
@@ -82,6 +100,8 @@ type ResumeRecord = {
   mimeType?: string | null;
   storagePath?: string | null;
   fileSizeBytes?: number | null;
+  version?: number | null;
+  isCurrent?: boolean | null;
 };
 
 @Injectable()
@@ -121,9 +141,11 @@ export class ApplicationsService {
         candidate: {
           include: {
             resumes: {
-              orderBy: {
-                createdAt: "desc",
-              },
+              orderBy: [
+                { isCurrent: "desc" },
+                { version: "desc" },
+                { createdAt: "desc" },
+              ],
             },
           },
         },
@@ -188,9 +210,11 @@ export class ApplicationsService {
         candidate: {
           include: {
             resumes: {
-              orderBy: {
-                createdAt: "desc",
-              },
+              orderBy: [
+                { isCurrent: "desc" },
+                { version: "desc" },
+                { createdAt: "desc" },
+              ],
             },
           },
         },
@@ -219,9 +243,11 @@ export class ApplicationsService {
         candidate: {
           include: {
             resumes: {
-              orderBy: {
-                createdAt: "desc",
-              },
+              orderBy: [
+                { isCurrent: "desc" },
+                { version: "desc" },
+                { createdAt: "desc" },
+              ],
             },
           },
         },
@@ -251,9 +277,11 @@ export class ApplicationsService {
         candidate: {
           include: {
             resumes: {
-              orderBy: {
-                createdAt: "desc",
-              },
+              orderBy: [
+                { isCurrent: "desc" },
+                { version: "desc" },
+                { createdAt: "desc" },
+              ],
             },
           },
         },
@@ -288,9 +316,11 @@ export class ApplicationsService {
         candidate: {
           include: {
             resumes: {
-              orderBy: {
-                createdAt: "desc",
-              },
+              orderBy: [
+                { isCurrent: "desc" },
+                { version: "desc" },
+                { createdAt: "desc" },
+              ],
             },
           },
         },
@@ -321,9 +351,11 @@ export class ApplicationsService {
         candidate: {
           include: {
             resumes: {
-              orderBy: {
-                createdAt: "desc",
-              },
+              orderBy: [
+                { isCurrent: "desc" },
+                { version: "desc" },
+                { createdAt: "desc" },
+              ],
             },
           },
         },
@@ -512,6 +544,10 @@ export class ApplicationsService {
   private serializeApplicationDetail(
     application: Application & { candidate: Candidate & { resumes: ResumeRecord[] }; job: Job },
   ): SerializedApplicationDetail {
+    const serializedResumes = application.candidate.resumes.map((resume) => this.serializeResume(resume));
+    const currentResume =
+      serializedResumes.find((resume) => resume.isCurrent) ?? serializedResumes[0] ?? null;
+
     return {
       ...this.serializeApplication(application),
       candidate: {
@@ -521,7 +557,8 @@ export class ApplicationsService {
         email: application.candidate.email,
         phone: application.candidate.phone,
         headline: application.candidate.headline,
-        resumes: application.candidate.resumes.map((resume) => this.serializeResume(resume)),
+        resumes: serializedResumes,
+        currentResume,
         createdAt: application.candidate.createdAt.toISOString(),
         updatedAt: application.candidate.updatedAt.toISOString(),
       },
@@ -556,6 +593,8 @@ export class ApplicationsService {
       storagePath: resume.storagePath ?? "",
       mimeType,
       fileSizeBytes: resume.fileSizeBytes ?? 0,
+      version: resume.version ?? 1,
+      isCurrent: resume.isCurrent ?? false,
       extractedText: resume.extractedText,
       createdAt: resume.createdAt.toISOString(),
     };
