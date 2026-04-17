@@ -9,6 +9,7 @@ import {
   PayloadTooLargeException,
   StreamableFile,
 } from "@nestjs/common";
+import { JobStatus } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
@@ -121,6 +122,18 @@ export class UploadsService {
     });
   }
 
+  async uploadPublicApplicationResume(applicationId: string, file: UploadedResumeFile | undefined) {
+    const application = await this.findPublishedApplicationOrFail(applicationId);
+    const validatedFile = this.validateResumeFile(file);
+
+    return this.persistResumeUpload({
+      organizationId: application.candidate.organizationId,
+      candidateId: application.candidateId,
+      applicationId: application.id,
+      file: validatedFile,
+    });
+  }
+
   async downloadResumeFile(resumeId: string, currentUser: AuthenticatedUser) {
     const resume = (await this.prisma.resume.findFirst({
       where: {
@@ -185,6 +198,26 @@ export class UploadsService {
         },
         job: {
           organizationId,
+        },
+      },
+      include: {
+        candidate: true,
+      },
+    });
+
+    if (!application) {
+      throw new NotFoundException("Application not found");
+    }
+
+    return application;
+  }
+
+  private async findPublishedApplicationOrFail(id: string) {
+    const application = await this.prisma.application.findFirst({
+      where: {
+        id: this.requireString(id, "applicationId"),
+        job: {
+          status: JobStatus.PUBLISHED,
         },
       },
       include: {

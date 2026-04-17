@@ -17,6 +17,7 @@ import { ORGANIZATION_MEMBER_ROLES } from "../auth/role.constants";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { OrganizationAccess } from "../common/decorators/organization-access.decorator";
+import { Public } from "../common/decorators/public.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
 import { UploadResumeDto } from "./dto/upload-resume.dto";
 import { getResumeUploadMaxFileSizeBytes, RESUME_UPLOAD_FIELD_NAME } from "./uploads.constants";
@@ -39,6 +40,7 @@ type ResponseWithHeaders = {
 export class UploadsController {
   constructor(private readonly uploadsService: UploadsService) {}
 
+  @Public()
   @Get("resumes/rules")
   getResumeRules() {
     return this.uploadsService.getResumeUploadRules();
@@ -79,6 +81,23 @@ export class UploadsController {
     @UploadedFile() file: UploadedResumeFile | undefined,
   ) {
     return this.uploadsService.uploadApplicationResume(currentUser, applicationId, file);
+  }
+
+  @Public()
+  @Post("public/applications/:applicationId/resume")
+  @UseInterceptors(
+    FileInterceptor(RESUME_UPLOAD_FIELD_NAME, {
+      storage: memoryStorage(),
+      limits: {
+        fileSize: getResumeUploadMaxFileSizeBytes(),
+      },
+    }),
+  )
+  uploadPublicApplicationResume(
+    @Param("applicationId") applicationId: string,
+    @UploadedFile() file: UploadedResumeFile | undefined,
+  ) {
+    return this.uploadsService.uploadPublicApplicationResume(applicationId, file);
   }
 
   @Get("resumes/:resumeId/file")

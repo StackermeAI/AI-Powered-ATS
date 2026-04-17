@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { apiClient, getApiBaseUrl } from "@/lib/api-client";
+import { ResumeUploadField, type ResumeUploadRules } from "@/components/shared/resume-upload-field";
+import { apiClient, getApiBaseUrl, uploadFileWithProgress } from "@/lib/api-client";
 import {
   formatEmploymentType,
   type Job,
@@ -32,6 +33,25 @@ type PublicApplicationResponse = {
   };
 };
 
+type UploadedResumeResponse = {
+  id: string;
+  fileName: string;
+  storagePath: string;
+};
+
+type ResumeUploadOutcome =
+  | {
+      status: "skipped";
+    }
+  | {
+      status: "uploaded";
+      fileName: string;
+    }
+  | {
+      status: "failed";
+      message: string;
+    };
+
 const initialFormState: PublicApplyFormState = {
   fullName: "",
   email: "",
@@ -43,27 +63,49 @@ export function PublicApplyPage({ jobId }: PublicApplyPageProps) {
   const [job, setJob] = useState<Job | null>(null);
   const [isLoadingJob, setIsLoadingJob] = useState(true);
   const [jobError, setJobError] = useState<string | null>(null);
+  const [resumeUploadRules, setResumeUploadRules] = useState<ResumeUploadRules | null>(null);
+  const [resumeRulesError, setResumeRulesError] = useState<string | null>(null);
+  const [selectedResumeFile, setSelectedResumeFile] = useState<File | null>(null);
+  const [resumeValidationError, setResumeValidationError] = useState<string | null>(null);
+  const [resumeUploadProgress, setResumeUploadProgress] = useState<number | null>(null);
+  const [resumeUploadStatus, setResumeUploadStatus] = useState<string | null>(null);
   const [formValues, setFormValues] = useState(initialFormState);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [submittedApplication, setSubmittedApplication] =
     useState<PublicApplicationResponse | null>(null);
+  const [resumeUploadOutcome, setResumeUploadOutcome] = useState<ResumeUploadOutcome | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     let isActive = true;
 
-    async function loadJob() {
+    async function loadPublicApplyContext() {
       setIsLoadingJob(true);
       setJobError(null);
+      setResumeRulesError(null);
 
       try {
-        const publishedJob = await apiClient<Job>(`${getApiBaseUrl()}/jobs/public/${jobId}`);
+        const [publishedJob, uploadRules] = await Promise.all([
+          apiClient<Job>(`${getApiBaseUrl()}/jobs/public/${jobId}`),
+          apiClient<ResumeUploadRules>(`${getApiBaseUrl()}/uploads/resumes/rules`).catch((error) => {
+            if (isActive) {
+              setResumeRulesError(
+                error instanceof Error
+                  ? error.message
+                  : "Resume uploads are temporarily unavailable.",
+              );
+            }
+
+            return null;
+          }),
+        ]);
 
         if (!isActive) {
           return;
         }
 
         setJob(publishedJob);
+        setResumeUploadRules(uploadRules);
       } catch (error) {
         if (!isActive) {
           return;
@@ -81,16 +123,57 @@ export function PublicApplyPage({ jobId }: PublicApplyPageProps) {
       }
     }
 
-    void loadJob();
+    void loadPublicApplyContext();
 
     return () => {
       isActive = false;
     };
   }, [jobId]);
 
+  function validateResumeFile(file: File | null) {
+    if (!file) {
+      return null;
+    }
+
+    if (!resumeUploadRules) {
+      return "Resume uploads are temporarily unavailable. Try again in a moment.";
+    }
+
+    const normalizedFileName = file.name.trim().toLowerCase();
+    const acceptedExtensions = resumeUploadRules.acceptedFormats.map((format) => format.extension);
+    const matchedFormat = resumeUploadRules.acceptedFormats.find((format) =>
+      normalizedFileName.endsWith(format.extension),
+    );
+
+    if (!matchedFormat) {
+      return `Resume format must be one of: ${acceptedExtensions.join(", ")}.`;
+    }
+
+    if (file.type && !matchedFormat.mimeTypes.includes(file.type)) {
+      return `Resume type must match ${matchedFormat.label}.`;
+    }
+
+    if (file.size > resumeUploadRules.maxFileSizeBytes) {
+      return `Resume must be ${resumeUploadRules.maxFileSizeMb} MB or smaller.`;
+    }
+
+    return null;
+  }
+
+  function handleResumeFileChange(file: File | null) {
+    setSelectedResumeFile(file);
+    setResumeValidationError(validateResumeFile(file));
+    setResumeUploadProgress(null);
+    setResumeUploadStatus(null);
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmissionError(null);
+    setResumeValidationError(null);
+    setResumeUploadProgress(null);
+    setResumeUploadStatus(null);
+    setResumeUploadOutcome(null);
 
     if (!formValues.fullName.trim()) {
       setSubmissionError("Please add your full name.");
@@ -99,6 +182,13 @@ export function PublicApplyPage({ jobId }: PublicApplyPageProps) {
 
     if (!formValues.email.trim()) {
       setSubmissionError("Please add your email address.");
+      return;
+    }
+
+    const nextResumeValidationError = validateResumeFile(selectedResumeFile);
+
+    if (nextResumeValidationError) {
+      setResumeValidationError(nextResumeValidationError);
       return;
     }
 
@@ -123,8 +213,44 @@ export function PublicApplyPage({ jobId }: PublicApplyPageProps) {
         },
       );
 
+      let nextResumeUploadOutcome: ResumeUploadOutcome = { status: "skipped" };
+
+      if (selectedResumeFile && resumeUploadRules) {
+        const formData = new FormData();
+        formData.append(resumeUploadRules.fieldName, selectedResumeFile);
+        setResumeUploadStatus("Uploading resume...");
+        setResumeUploadProgress(0);
+
+        try {
+          const uploadedResume = await uploadFileWithProgress<UploadedResumeResponse>(
+            `${getApiBaseUrl()}/uploads/public/applications/${response.id}/resume`,
+            formData,
+            (progressPercent) => setResumeUploadProgress(progressPercent),
+          );
+
+          setResumeUploadProgress(100);
+          setResumeUploadStatus("Resume attached.");
+          nextResumeUploadOutcome = {
+            status: "uploaded",
+            fileName: uploadedResume.fileName,
+          };
+        } catch (error) {
+          setResumeUploadStatus(null);
+          nextResumeUploadOutcome = {
+            status: "failed",
+            message:
+              error instanceof Error
+                ? error.message
+                : "Your application was submitted, but we could not attach the resume.",
+          };
+        }
+      }
+
       setSubmittedApplication(response);
+      setResumeUploadOutcome(nextResumeUploadOutcome);
       setFormValues(initialFormState);
+      setSelectedResumeFile(null);
+      setResumeValidationError(null);
     } catch (error) {
       setSubmissionError(
         error instanceof Error ? error.message : "We could not submit your application right now.",
@@ -168,6 +294,14 @@ export function PublicApplyPage({ jobId }: PublicApplyPageProps) {
             Thanks, {submittedApplication.candidate.fullName}. Your application for{" "}
             {submittedApplication.job.title} has been submitted successfully.
           </p>
+          {resumeUploadOutcome?.status === "uploaded" ? (
+            <div className="upload-status-note">
+              Resume attached: <strong>{resumeUploadOutcome.fileName}</strong>
+            </div>
+          ) : null}
+          {resumeUploadOutcome?.status === "failed" ? (
+            <div className="job-form-error">{resumeUploadOutcome.message}</div>
+          ) : null}
           <div className="public-job-actions">
             <Link className="hero-primary" href="/jobs">
               Browse more jobs
@@ -249,11 +383,27 @@ export function PublicApplyPage({ jobId }: PublicApplyPageProps) {
                 />
               </label>
 
+              <ResumeUploadField
+                disabled={isSubmitting || !resumeUploadRules}
+                errorMessage={resumeValidationError}
+                file={selectedResumeFile}
+                isBusy={isSubmitting}
+                onFileChange={handleResumeFileChange}
+                progressPercent={resumeUploadProgress}
+                rules={resumeUploadRules}
+                rulesError={resumeRulesError}
+                statusMessage={resumeUploadStatus}
+              />
+
               {submissionError ? <div className="job-form-error">{submissionError}</div> : null}
 
               <div className="public-job-actions">
                 <button className="hero-primary" disabled={isSubmitting} type="submit">
-                  {isSubmitting ? "Submitting..." : "Submit application"}
+                  {isSubmitting
+                    ? selectedResumeFile
+                      ? "Submitting + uploading..."
+                      : "Submitting..."
+                    : "Submit application"}
                 </button>
                 <Link className="hero-secondary" href={`/jobs/${job.id}`}>
                   Back to role
@@ -270,7 +420,7 @@ export function PublicApplyPage({ jobId }: PublicApplyPageProps) {
           </div>
           <div className="public-stat-card">
             <span>Form outcome</span>
-            <strong>Candidate + application</strong>
+            <strong>{selectedResumeFile ? "Candidate + application + resume" : "Candidate + application"}</strong>
           </div>
           <div className="public-stat-card">
             <span>Submission path</span>
