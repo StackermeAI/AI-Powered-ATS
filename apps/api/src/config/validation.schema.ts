@@ -8,6 +8,31 @@ export const validationSchema = Joi.object({
   JWT_SECRET: Joi.string().min(16).default("development-only-jwt-secret"),
   JWT_EXPIRES_IN: Joi.string().default("7d"),
   SEED_ADMIN_PASSWORD: Joi.string().min(8).optional(),
+  FILE_STORAGE_PROVIDER: Joi.string().valid("local", "s3").default("local"),
   UPLOAD_MAX_FILE_SIZE_MB: Joi.number().positive().default(5),
   UPLOAD_STORAGE_DIR: Joi.string().trim().default("storage/uploads"),
+  S3_REGION: Joi.when("FILE_STORAGE_PROVIDER", {
+    is: "s3",
+    then: Joi.string().trim().required(),
+    otherwise: Joi.string().trim().allow("").optional(),
+  }),
+  S3_BUCKET_NAME: Joi.when("FILE_STORAGE_PROVIDER", {
+    is: "s3",
+    then: Joi.string().trim().required(),
+    otherwise: Joi.string().trim().allow("").optional(),
+  }),
+  S3_ACCESS_KEY_ID: Joi.when("FILE_STORAGE_PROVIDER", {
+    is: "s3",
+    then: Joi.string().trim().required(),
+    otherwise: Joi.string().trim().allow("").optional(),
+  }),
+  S3_SECRET_ACCESS_KEY: Joi.when("FILE_STORAGE_PROVIDER", {
+    is: "s3",
+    then: Joi.string().trim().required(),
+    otherwise: Joi.string().trim().allow("").optional(),
+  }),
+  S3_ENDPOINT: Joi.string().uri({ scheme: [/https?/] }).allow("").optional(),
+  S3_FORCE_PATH_STYLE: Joi.boolean().default(false),
+  S3_KEY_PREFIX: Joi.string().trim().default("ats"),
+  S3_SIGNED_URL_EXPIRES_IN_SECONDS: Joi.number().integer().positive().default(900),
 });

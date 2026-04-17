@@ -19,6 +19,7 @@ import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { OrganizationAccess } from "../common/decorators/organization-access.decorator";
 import { Public } from "../common/decorators/public.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
+import { CreateSignedResumeUploadDto } from "./dto/create-signed-resume-upload.dto";
 import { UploadResumeDto } from "./dto/upload-resume.dto";
 import { getResumeUploadMaxFileSizeBytes, RESUME_UPLOAD_FIELD_NAME } from "./uploads.constants";
 import { UploadsService } from "./uploads.service";
@@ -31,6 +32,7 @@ type UploadedResumeFile = {
 };
 
 type ResponseWithHeaders = {
+  redirect(url: string): void;
   setHeader(name: string, value: string): void;
 };
 
@@ -66,6 +68,20 @@ export class UploadsController {
   }
 
   @Roles(UserRole.ADMIN, UserRole.RECRUITER)
+  @Post("resumes/candidates/:candidateId/signed-upload")
+  createCandidateSignedUpload(
+    @Param("candidateId") candidateId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Body() createSignedResumeUploadDto: CreateSignedResumeUploadDto,
+  ) {
+    return this.uploadsService.createCandidateSignedUpload(
+      currentUser,
+      candidateId,
+      createSignedResumeUploadDto,
+    );
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
   @Post("resumes/applications/:applicationId")
   @UseInterceptors(
     FileInterceptor(RESUME_UPLOAD_FIELD_NAME, {
@@ -81,6 +97,20 @@ export class UploadsController {
     @UploadedFile() file: UploadedResumeFile | undefined,
   ) {
     return this.uploadsService.uploadApplicationResume(currentUser, applicationId, file);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
+  @Post("resumes/applications/:applicationId/signed-upload")
+  createApplicationSignedUpload(
+    @Param("applicationId") applicationId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Body() createSignedResumeUploadDto: CreateSignedResumeUploadDto,
+  ) {
+    return this.uploadsService.createApplicationSignedUpload(
+      currentUser,
+      applicationId,
+      createSignedResumeUploadDto,
+    );
   }
 
   @Public()
@@ -100,6 +130,18 @@ export class UploadsController {
     return this.uploadsService.uploadPublicApplicationResume(applicationId, file);
   }
 
+  @Public()
+  @Post("public/applications/:applicationId/resume/signed-upload")
+  createPublicApplicationSignedUpload(
+    @Param("applicationId") applicationId: string,
+    @Body() createSignedResumeUploadDto: CreateSignedResumeUploadDto,
+  ) {
+    return this.uploadsService.createPublicApplicationSignedUpload(
+      applicationId,
+      createSignedResumeUploadDto,
+    );
+  }
+
   @Get("resumes/:resumeId/file")
   @Header("Cache-Control", "no-store")
   async downloadResumeFile(
@@ -108,6 +150,11 @@ export class UploadsController {
     @Res({ passthrough: true }) response: ResponseWithHeaders,
   ) {
     const download = await this.uploadsService.downloadResumeFile(resumeId, currentUser);
+
+    if (download.kind === "redirect") {
+      response.redirect(download.url);
+      return;
+    }
 
     response.setHeader(
       "Content-Disposition",

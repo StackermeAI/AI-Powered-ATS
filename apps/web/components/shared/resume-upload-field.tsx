@@ -4,6 +4,7 @@ import { useId, useRef } from "react";
 
 export type ResumeUploadRules = {
   fieldName: string;
+  uploadMode: "server" | "signed";
   maxFileSizeBytes: number;
   maxFileSizeMb: number;
   acceptedFormats: Array<{

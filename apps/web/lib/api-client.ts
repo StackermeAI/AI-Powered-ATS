@@ -89,3 +89,51 @@ export function uploadFileWithProgress<T>(
     request.send(formData);
   });
 }
+
+export function uploadBinaryWithProgress(
+  url: string,
+  body: Blob,
+  options?: {
+    headers?: Record<string, string>;
+    method?: string;
+    onProgress?: (progressPercent: number) => void;
+  },
+) {
+  return new Promise<void>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+
+    request.open(options?.method ?? "PUT", url);
+
+    Object.entries(options?.headers ?? {}).forEach(([key, value]) => {
+      request.setRequestHeader(key, value);
+    });
+
+    request.upload.addEventListener("progress", (event) => {
+      if (!event.lengthComputable) {
+        return;
+      }
+
+      const progressPercent = Math.round((event.loaded / event.total) * 100);
+      options?.onProgress?.(progressPercent);
+    });
+
+    request.addEventListener("load", () => {
+      if (request.status < 200 || request.status >= 300) {
+        reject(new Error(resolveApiErrorMessage(request.status, request.responseText ?? "")));
+        return;
+      }
+
+      resolve();
+    });
+
+    request.addEventListener("error", () => {
+      reject(new Error("We could not upload the file right now."));
+    });
+
+    request.addEventListener("abort", () => {
+      reject(new Error("The upload was cancelled before it finished."));
+    });
+
+    request.send(body);
+  });
+}
