@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { ResumeUploadField, type ResumeUploadRules } from "@/components/shared/resume-upload-field";
-import { apiClient, getApiBaseUrl, uploadFileWithProgress } from "@/lib/api-client";
+import {
+  apiClient,
+  getApiBaseUrl,
+  uploadBinaryWithProgress,
+  uploadFileWithProgress,
+} from "@/lib/api-client";
 import {
   formatEmploymentType,
   type Job,
@@ -37,6 +42,13 @@ type UploadedResumeResponse = {
   id: string;
   fileName: string;
   storagePath: string;
+};
+
+type SignedResumeUploadPlan = UploadedResumeResponse & {
+  uploadUrl: string;
+  uploadMethod: "PUT";
+  uploadHeaders: Record<string, string>;
+  expiresAt: string;
 };
 
 type ResumeUploadOutcome =
@@ -160,6 +172,15 @@ export function PublicApplyPage({ jobId }: PublicApplyPageProps) {
     return null;
   }
 
+  function resolveResumeMimeType(file: File) {
+    const normalizedFileName = file.name.trim().toLowerCase();
+    const matchedFormat = resumeUploadRules?.acceptedFormats.find((format) =>
+      normalizedFileName.endsWith(format.extension),
+    );
+
+    return file.type || matchedFormat?.mimeTypes[0] || "application/octet-stream";
+  }
+
   function handleResumeFileChange(file: File | null) {
     setSelectedResumeFile(file);
     setResumeValidationError(validateResumeFile(file));
@@ -216,20 +237,56 @@ export function PublicApplyPage({ jobId }: PublicApplyPageProps) {
       let nextResumeUploadOutcome: ResumeUploadOutcome = { status: "skipped" };
 
       if (selectedResumeFile && resumeUploadRules) {
-        const formData = new FormData();
-        formData.append(resumeUploadRules.fieldName, selectedResumeFile);
-        setResumeUploadStatus("Uploading resume...");
-        setResumeUploadProgress(0);
-
         try {
-          const uploadedResume = await uploadFileWithProgress<UploadedResumeResponse>(
-            `${getApiBaseUrl()}/uploads/public/applications/${response.id}/resume`,
-            formData,
-            (progressPercent) => setResumeUploadProgress(progressPercent),
-          );
+          let uploadedResume: UploadedResumeResponse;
+
+          if (resumeUploadRules.uploadMode === "signed") {
+            setResumeUploadStatus("Preparing secure resume upload...");
+
+            const signedUpload = await apiClient<SignedResumeUploadPlan>(
+              `${getApiBaseUrl()}/uploads/public/applications/${response.id}/resume/signed-upload`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  fileName: selectedResumeFile.name,
+                  mimeType: resolveResumeMimeType(selectedResumeFile),
+                  fileSizeBytes: selectedResumeFile.size,
+                }),
+              },
+            );
+
+            setResumeUploadStatus("Uploading resume securely...");
+            setResumeUploadProgress(0);
+
+            await uploadBinaryWithProgress(signedUpload.uploadUrl, selectedResumeFile, {
+              headers: signedUpload.uploadHeaders,
+              method: signedUpload.uploadMethod,
+              onProgress: (progressPercent) => setResumeUploadProgress(progressPercent),
+            });
+
+            uploadedResume = signedUpload;
+          } else {
+            const formData = new FormData();
+            formData.append(resumeUploadRules.fieldName, selectedResumeFile);
+            setResumeUploadStatus("Uploading resume...");
+            setResumeUploadProgress(0);
+
+            uploadedResume = await uploadFileWithProgress<UploadedResumeResponse>(
+              `${getApiBaseUrl()}/uploads/public/applications/${response.id}/resume`,
+              formData,
+              (progressPercent) => setResumeUploadProgress(progressPercent),
+            );
+          }
 
           setResumeUploadProgress(100);
-          setResumeUploadStatus("Resume attached.");
+          setResumeUploadStatus(
+            resumeUploadRules.uploadMode === "signed"
+              ? "Resume uploaded securely."
+              : "Resume attached.",
+          );
           nextResumeUploadOutcome = {
             status: "uploaded",
             fileName: uploadedResume.fileName,

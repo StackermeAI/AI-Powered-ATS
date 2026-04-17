@@ -1,25 +1,27 @@
 import { randomUUID } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { access, mkdir, rm, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 import {
   BadRequestException,
   Injectable,
   NotFoundException,
   PayloadTooLargeException,
-  StreamableFile,
 } from "@nestjs/common";
 import { JobStatus } from "@ai-powered-ats/db";
+import type { StreamableFile } from "@nestjs/common";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
+import { CreateSignedResumeUploadDto } from "./dto/create-signed-resume-upload.dto";
 import {
   ACCEPTED_RESUME_EXTENSIONS,
   ACCEPTED_RESUME_MIME_TYPES,
   getResumeUploadMaxFileSizeBytes,
   getResumeUploadRules,
-  getUploadsStorageRoot,
 } from "./uploads.constants";
+import {
+  type SignedUploadTarget,
+  UploadsStorageService,
+} from "./uploads-storage.service";
 
 type UploadedResumeFile = {
   buffer: Buffer;
@@ -41,11 +43,24 @@ export type SerializedUploadedResume = {
   createdAt: string;
 };
 
-export type ResumeDownload = {
-  file: StreamableFile;
-  fileName: string;
-  mimeType: string;
+export type SignedResumeUploadPlan = SerializedUploadedResume & {
+  expiresAt: string;
+  uploadHeaders: Record<string, string>;
+  uploadMethod: "PUT";
+  uploadUrl: string;
 };
+
+export type ResumeDownload =
+  | {
+      kind: "stream";
+      file: StreamableFile;
+      fileName: string;
+      mimeType: string;
+    }
+  | {
+      kind: "redirect";
+      url: string;
+    };
 
 type ResumeRecord = {
   id: string;
@@ -75,7 +90,10 @@ type ResumeDownloadRecord = {
 
 @Injectable()
 export class UploadsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly uploadsStorageService: UploadsStorageService,
+  ) {}
 
   getResumeUploadRules() {
     return getResumeUploadRules();
@@ -96,10 +114,31 @@ export class UploadsService {
     );
 
     return this.persistResumeUpload({
-      organizationId: candidate.organizationId,
-      candidateId: candidate.id,
       applicationId,
+      candidateId: candidate.id,
       file: validatedFile,
+      organizationId: candidate.organizationId,
+    });
+  }
+
+  async createCandidateSignedUpload(
+    currentUser: AuthenticatedUser,
+    candidateId: string,
+    createSignedResumeUploadDto: CreateSignedResumeUploadDto,
+  ) {
+    const candidate = await this.findOrganizationCandidateOrFail(candidateId, currentUser.organizationId);
+    const metadata = this.validateSignedUploadMetadata(createSignedResumeUploadDto);
+    const applicationId = await this.validateApplicationLink(
+      currentUser.organizationId,
+      candidate.id,
+      createSignedResumeUploadDto?.applicationId,
+    );
+
+    return this.createSignedResumeUploadPlan({
+      applicationId,
+      candidateId: candidate.id,
+      file: metadata,
+      organizationId: candidate.organizationId,
     });
   }
 
@@ -115,10 +154,29 @@ export class UploadsService {
     const validatedFile = this.validateResumeFile(file);
 
     return this.persistResumeUpload({
-      organizationId: application.candidate.organizationId,
-      candidateId: application.candidateId,
       applicationId: application.id,
+      candidateId: application.candidateId,
       file: validatedFile,
+      organizationId: application.candidate.organizationId,
+    });
+  }
+
+  async createApplicationSignedUpload(
+    currentUser: AuthenticatedUser,
+    applicationId: string,
+    createSignedResumeUploadDto: CreateSignedResumeUploadDto,
+  ) {
+    const application = await this.findOrganizationApplicationOrFail(
+      applicationId,
+      currentUser.organizationId,
+    );
+    const metadata = this.validateSignedUploadMetadata(createSignedResumeUploadDto);
+
+    return this.createSignedResumeUploadPlan({
+      applicationId: application.id,
+      candidateId: application.candidateId,
+      file: metadata,
+      organizationId: application.candidate.organizationId,
     });
   }
 
@@ -127,10 +185,25 @@ export class UploadsService {
     const validatedFile = this.validateResumeFile(file);
 
     return this.persistResumeUpload({
-      organizationId: application.candidate.organizationId,
-      candidateId: application.candidateId,
       applicationId: application.id,
+      candidateId: application.candidateId,
       file: validatedFile,
+      organizationId: application.candidate.organizationId,
+    });
+  }
+
+  async createPublicApplicationSignedUpload(
+    applicationId: string,
+    createSignedResumeUploadDto: CreateSignedResumeUploadDto,
+  ) {
+    const application = await this.findPublishedApplicationOrFail(applicationId);
+    const metadata = this.validateSignedUploadMetadata(createSignedResumeUploadDto);
+
+    return this.createSignedResumeUploadPlan({
+      applicationId: application.id,
+      candidateId: application.candidateId,
+      file: metadata,
+      organizationId: application.candidate.organizationId,
     });
   }
 
@@ -151,27 +224,45 @@ export class UploadsService {
       throw new NotFoundException("Resume not found");
     }
 
-    const storagePath = this.resolveAbsoluteStoragePath(
+    const storagePath =
       resume.storagePath ||
-        this.buildResumeStoragePath(
-          resume.candidate.organizationId,
-          resume.candidateId,
-          resume.id,
-          path.extname(resume.fileName).toLowerCase(),
-        ),
-    );
+      this.uploadsStorageService.buildResumeObjectKey({
+        applicationId: null,
+        candidateId: resume.candidateId,
+        fileName: resume.fileName,
+        organizationId: resume.candidate.organizationId,
+        resumeId: resume.id,
+      });
+    const mimeType = resume.mimeType || this.resolveMimeType(path.extname(resume.fileName).toLowerCase());
+
+    if (this.uploadsStorageService.getProvider() === "s3") {
+      const signedDownload = await this.uploadsStorageService.createSignedDownloadTarget({
+        contentType: mimeType,
+        fileName: resume.fileName,
+        key: storagePath,
+      });
+
+      return {
+        kind: "redirect",
+        url: signedDownload.url,
+      } satisfies ResumeDownload;
+    }
 
     try {
-      await access(storagePath);
+      const localDownload = await this.uploadsStorageService.openLocalObject({
+        contentType: mimeType,
+        key: storagePath,
+      });
+
+      return {
+        kind: "stream",
+        file: localDownload.file,
+        fileName: resume.fileName,
+        mimeType,
+      } satisfies ResumeDownload;
     } catch {
       throw new NotFoundException("Resume file not found");
     }
-
-    return {
-      file: new StreamableFile(createReadStream(storagePath)),
-      fileName: resume.fileName,
-      mimeType: resume.mimeType || this.resolveMimeType(path.extname(resume.fileName).toLowerCase()),
-    } satisfies ResumeDownload;
   }
 
   private async findOrganizationCandidateOrFail(id: string, organizationId: string) {
@@ -241,64 +332,57 @@ export class UploadsService {
       throw new BadRequestException("file must not be empty");
     }
 
-    const originalName = this.requireString(file.originalname, "file");
-    const fileExtension = path.extname(originalName).toLowerCase();
-    const acceptedExtensions: readonly string[] = ACCEPTED_RESUME_EXTENSIONS;
-
-    if (!acceptedExtensions.includes(fileExtension)) {
-      throw new BadRequestException(
-        `file format must be one of: ${ACCEPTED_RESUME_EXTENSIONS.join(", ")}`,
-      );
-    }
-
-    const normalizedMimeType = this.requireString(file.mimetype, "file mimetype").toLowerCase();
-    const acceptedMimeTypes: readonly string[] = ACCEPTED_RESUME_MIME_TYPES;
-
-    if (!acceptedMimeTypes.includes(normalizedMimeType)) {
-      throw new BadRequestException(
-        `file type must be one of: ${ACCEPTED_RESUME_MIME_TYPES.join(", ")}`,
-      );
-    }
-
-    const maxFileSizeBytes = getResumeUploadMaxFileSizeBytes();
-
-    if (file.size > maxFileSizeBytes) {
-      throw new PayloadTooLargeException(
-        `file must be ${Number((maxFileSizeBytes / (1024 * 1024)).toFixed(2))} MB or smaller`,
-      );
-    }
+    const metadata = this.validateResumeMetadata({
+      fileName: file.originalname,
+      fileSizeBytes: file.size,
+      mimeType: file.mimetype,
+    });
 
     return {
       buffer: file.buffer,
-      mimeType: normalizedMimeType,
-      originalName,
-      size: file.size,
+      mimeType: metadata.mimeType,
+      originalName: metadata.originalName,
+      size: metadata.size,
     };
   }
 
+  private validateSignedUploadMetadata(createSignedResumeUploadDto: CreateSignedResumeUploadDto) {
+    if (this.uploadsStorageService.getProvider() !== "s3") {
+      throw new BadRequestException("Signed uploads require FILE_STORAGE_PROVIDER to be set to s3");
+    }
+
+    return this.validateResumeMetadata({
+      fileName: createSignedResumeUploadDto?.fileName,
+      fileSizeBytes: createSignedResumeUploadDto?.fileSizeBytes,
+      mimeType: createSignedResumeUploadDto?.mimeType,
+    });
+  }
+
   private async persistResumeUpload(input: {
-    organizationId: string;
-    candidateId: string;
     applicationId: string | null;
+    candidateId: string;
     file: {
       buffer: Buffer;
       mimeType: string;
       originalName: string;
       size: number;
     };
+    organizationId: string;
   }) {
     const resumeId = randomUUID();
-    const fileExtension = path.extname(input.file.originalName).toLowerCase();
-    const relativeStoragePath = this.buildResumeStoragePath(
-      input.organizationId,
-      input.candidateId,
+    const storagePath = this.uploadsStorageService.buildResumeObjectKey({
+      applicationId: input.applicationId,
+      candidateId: input.candidateId,
+      fileName: input.file.originalName,
+      organizationId: input.organizationId,
       resumeId,
-      fileExtension,
-    );
-    const absoluteStoragePath = this.resolveAbsoluteStoragePath(relativeStoragePath);
+    });
 
-    await mkdir(path.dirname(absoluteStoragePath), { recursive: true });
-    await writeFile(absoluteStoragePath, input.file.buffer);
+    await this.uploadsStorageService.uploadObject({
+      body: input.file.buffer,
+      contentType: input.file.mimeType,
+      key: storagePath,
+    });
 
     try {
       const resume = await this.prisma.$transaction(async (tx) => {
@@ -309,7 +393,7 @@ export class UploadsService {
             applicationId: input.applicationId,
             fileName: input.file.originalName,
             fileUrl: this.buildResumeFileUrl(resumeId),
-            storagePath: relativeStoragePath,
+            storagePath,
             mimeType: input.file.mimeType,
             fileSizeBytes: input.file.size,
           },
@@ -325,9 +409,69 @@ export class UploadsService {
 
       return this.serializeResume(resume);
     } catch (error) {
-      await rm(absoluteStoragePath, { force: true });
+      await this.uploadsStorageService.deleteObject(storagePath);
       throw error;
     }
+  }
+
+  private async createSignedResumeUploadPlan(input: {
+    applicationId: string | null;
+    candidateId: string;
+    file: {
+      mimeType: string;
+      originalName: string;
+      size: number;
+    };
+    organizationId: string;
+  }) {
+    const resumeId = randomUUID();
+    const storagePath = this.uploadsStorageService.buildResumeObjectKey({
+      applicationId: input.applicationId,
+      candidateId: input.candidateId,
+      fileName: input.file.originalName,
+      organizationId: input.organizationId,
+      resumeId,
+    });
+
+    const resume = await this.prisma.$transaction(async (tx) => {
+      const createdResume = await tx.resume.create({
+        data: {
+          id: resumeId,
+          candidateId: input.candidateId,
+          applicationId: input.applicationId,
+          fileName: input.file.originalName,
+          fileUrl: this.buildResumeFileUrl(resumeId),
+          storagePath,
+          mimeType: input.file.mimeType,
+          fileSizeBytes: input.file.size,
+        },
+      });
+
+      await tx.candidate.update({
+        where: { id: input.candidateId },
+        data: { updatedAt: new Date() },
+      });
+
+      return createdResume;
+    });
+
+    let signedUpload: SignedUploadTarget;
+
+    try {
+      signedUpload = await this.uploadsStorageService.createSignedUploadTarget({
+        contentType: input.file.mimeType,
+        key: storagePath,
+      });
+    } catch (error) {
+      await this.prisma.resume.deleteMany({
+        where: {
+          id: resumeId,
+        },
+      });
+      throw error;
+    }
+
+    return this.serializeSignedUploadPlan(resume, signedUpload);
   }
 
   private async validateApplicationLink(
@@ -359,23 +503,6 @@ export class UploadsService {
     }
 
     return application.id;
-  }
-
-  private buildResumeStoragePath(
-    organizationId: string,
-    candidateId: string,
-    resumeId: string,
-    fileExtension: string,
-  ) {
-    return path.join(
-      organizationId,
-      candidateId,
-      `${resumeId}${fileExtension}`,
-    );
-  }
-
-  private resolveAbsoluteStoragePath(storagePath: string) {
-    return path.join(getUploadsStorageRoot(), storagePath);
   }
 
   private buildResumeFileUrl(resumeId: string) {
@@ -427,6 +554,53 @@ export class UploadsService {
     return normalized;
   }
 
+  private validateResumeMetadata(input: {
+    fileName: unknown;
+    fileSizeBytes: unknown;
+    mimeType: unknown;
+  }) {
+    const originalName = this.requireString(input.fileName, "file");
+    const fileExtension = path.extname(originalName).toLowerCase();
+    const acceptedExtensions: readonly string[] = ACCEPTED_RESUME_EXTENSIONS;
+
+    if (!acceptedExtensions.includes(fileExtension)) {
+      throw new BadRequestException(
+        `file format must be one of: ${ACCEPTED_RESUME_EXTENSIONS.join(", ")}`,
+      );
+    }
+
+    const normalizedMimeType = this.requireString(input.mimeType, "file mimetype").toLowerCase();
+    const acceptedMimeTypes: readonly string[] = ACCEPTED_RESUME_MIME_TYPES;
+
+    if (!acceptedMimeTypes.includes(normalizedMimeType)) {
+      throw new BadRequestException(
+        `file type must be one of: ${ACCEPTED_RESUME_MIME_TYPES.join(", ")}`,
+      );
+    }
+
+    if (typeof input.fileSizeBytes !== "number" || Number.isNaN(input.fileSizeBytes)) {
+      throw new BadRequestException("fileSizeBytes must be a number");
+    }
+
+    if (input.fileSizeBytes <= 0) {
+      throw new BadRequestException("fileSizeBytes must be greater than zero");
+    }
+
+    const maxFileSizeBytes = getResumeUploadMaxFileSizeBytes();
+
+    if (input.fileSizeBytes > maxFileSizeBytes) {
+      throw new PayloadTooLargeException(
+        `file must be ${Number((maxFileSizeBytes / (1024 * 1024)).toFixed(2))} MB or smaller`,
+      );
+    }
+
+    return {
+      mimeType: normalizedMimeType,
+      originalName,
+      size: input.fileSizeBytes,
+    };
+  }
+
   private serializeResume(resume: ResumeRecord): SerializedUploadedResume {
     return {
       id: resume.id,
@@ -439,6 +613,19 @@ export class UploadsService {
       fileSizeBytes: resume.fileSizeBytes ?? 0,
       extractedText: resume.extractedText,
       createdAt: resume.createdAt.toISOString(),
+    };
+  }
+
+  private serializeSignedUploadPlan(
+    resume: ResumeRecord,
+    signedUpload: SignedUploadTarget,
+  ): SignedResumeUploadPlan {
+    return {
+      ...this.serializeResume(resume),
+      expiresAt: signedUpload.expiresAt,
+      uploadHeaders: signedUpload.headers,
+      uploadMethod: signedUpload.method,
+      uploadUrl: signedUpload.url,
     };
   }
 }
