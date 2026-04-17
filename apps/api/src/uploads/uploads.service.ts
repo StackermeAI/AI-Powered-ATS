@@ -9,7 +9,6 @@ import {
   PayloadTooLargeException,
   StreamableFile,
 } from "@nestjs/common";
-import type { Resume } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
@@ -31,8 +30,11 @@ type UploadedResumeFile = {
 export type SerializedUploadedResume = {
   id: string;
   candidateId: string;
+  applicationId: string | null;
   fileName: string;
   fileUrl: string;
+  mimeType: string;
+  fileSizeBytes: number;
   extractedText: string | null;
   createdAt: string;
 };
@@ -41,6 +43,32 @@ export type ResumeDownload = {
   file: StreamableFile;
   fileName: string;
   mimeType: string;
+};
+
+type ResumeRecord = {
+  id: string;
+  candidateId: string;
+  fileName: string;
+  fileUrl: string;
+  extractedText: string | null;
+  createdAt: Date;
+  applicationId?: string | null;
+  mimeType?: string | null;
+  fileSizeBytes?: number | null;
+  storagePath?: string | null;
+};
+
+type ResumeDownloadRecord = {
+  id: string;
+  candidateId: string;
+  fileName: string;
+  extractedText: string | null;
+  createdAt: Date;
+  storagePath?: string | null;
+  mimeType?: string | null;
+  candidate: {
+    organizationId: string;
+  };
 };
 
 @Injectable()
@@ -54,16 +82,28 @@ export class UploadsService {
   async uploadCandidateResume(
     currentUser: AuthenticatedUser,
     candidateId: string,
+    uploadResumeInput: { applicationId?: string | null } | undefined,
     file: UploadedResumeFile | undefined,
   ) {
     const candidate = await this.findOrganizationCandidateOrFail(candidateId, currentUser.organizationId);
     const validatedFile = this.validateResumeFile(file);
+    const applicationId = await this.validateApplicationLink(
+      currentUser.organizationId,
+      candidate.id,
+      uploadResumeInput?.applicationId,
+    );
     const resumeId = randomUUID();
     const fileExtension = path.extname(validatedFile.originalName).toLowerCase();
-    const storagePath = this.buildResumeStoragePath(candidate.organizationId, candidate.id, resumeId, fileExtension);
+    const relativeStoragePath = this.buildResumeStoragePath(
+      candidate.organizationId,
+      candidate.id,
+      resumeId,
+      fileExtension,
+    );
+    const absoluteStoragePath = this.resolveAbsoluteStoragePath(relativeStoragePath);
 
-    await mkdir(path.dirname(storagePath), { recursive: true });
-    await writeFile(storagePath, validatedFile.buffer);
+    await mkdir(path.dirname(absoluteStoragePath), { recursive: true });
+    await writeFile(absoluteStoragePath, validatedFile.buffer);
 
     try {
       const resume = await this.prisma.$transaction(async (tx) => {
@@ -71,8 +111,12 @@ export class UploadsService {
           data: {
             id: resumeId,
             candidateId: candidate.id,
+            applicationId,
             fileName: validatedFile.originalName,
             fileUrl: this.buildResumeFileUrl(resumeId),
+            storagePath: relativeStoragePath,
+            mimeType: validatedFile.mimeType,
+            fileSizeBytes: validatedFile.size,
           },
         });
 
@@ -86,13 +130,13 @@ export class UploadsService {
 
       return this.serializeResume(resume);
     } catch (error) {
-      await rm(storagePath, { force: true });
+      await rm(absoluteStoragePath, { force: true });
       throw error;
     }
   }
 
   async downloadResumeFile(resumeId: string, currentUser: AuthenticatedUser) {
-    const resume = await this.prisma.resume.findFirst({
+    const resume = (await this.prisma.resume.findFirst({
       where: {
         id: this.requireString(resumeId, "resumeId"),
         candidate: {
@@ -102,18 +146,20 @@ export class UploadsService {
       include: {
         candidate: true,
       },
-    });
+    })) as ResumeDownloadRecord | null;
 
     if (!resume) {
       throw new NotFoundException("Resume not found");
     }
 
-    const fileExtension = path.extname(resume.fileName).toLowerCase();
-    const storagePath = this.buildResumeStoragePath(
-      resume.candidate.organizationId,
-      resume.candidateId,
-      resume.id,
-      fileExtension,
+    const storagePath = this.resolveAbsoluteStoragePath(
+      resume.storagePath ||
+        this.buildResumeStoragePath(
+          resume.candidate.organizationId,
+          resume.candidateId,
+          resume.id,
+          path.extname(resume.fileName).toLowerCase(),
+        ),
     );
 
     try {
@@ -125,7 +171,7 @@ export class UploadsService {
     return {
       file: new StreamableFile(createReadStream(storagePath)),
       fileName: resume.fileName,
-      mimeType: this.resolveMimeType(fileExtension),
+      mimeType: resume.mimeType || this.resolveMimeType(path.extname(resume.fileName).toLowerCase()),
     } satisfies ResumeDownload;
   }
 
@@ -182,9 +228,41 @@ export class UploadsService {
 
     return {
       buffer: file.buffer,
+      mimeType: normalizedMimeType,
       originalName,
       size: file.size,
     };
+  }
+
+  private async validateApplicationLink(
+    organizationId: string,
+    candidateId: string,
+    applicationId: unknown,
+  ) {
+    const normalizedApplicationId = this.normalizeOptionalId(applicationId, "applicationId");
+
+    if (!normalizedApplicationId) {
+      return null;
+    }
+
+    const application = await this.prisma.application.findFirst({
+      where: {
+        id: normalizedApplicationId,
+        candidateId,
+        candidate: {
+          organizationId,
+        },
+        job: {
+          organizationId,
+        },
+      },
+    });
+
+    if (!application) {
+      throw new NotFoundException("Application not found for this candidate");
+    }
+
+    return application.id;
   }
 
   private buildResumeStoragePath(
@@ -194,11 +272,14 @@ export class UploadsService {
     fileExtension: string,
   ) {
     return path.join(
-      getUploadsStorageRoot(),
       organizationId,
       candidateId,
       `${resumeId}${fileExtension}`,
     );
+  }
+
+  private resolveAbsoluteStoragePath(storagePath: string) {
+    return path.join(getUploadsStorageRoot(), storagePath);
   }
 
   private buildResumeFileUrl(resumeId: string) {
@@ -232,12 +313,33 @@ export class UploadsService {
     return normalized;
   }
 
-  private serializeResume(resume: Resume): SerializedUploadedResume {
+  private normalizeOptionalId(value: unknown, fieldName: string) {
+    if (value === undefined || value === null) {
+      return undefined;
+    }
+
+    if (typeof value !== "string") {
+      throw new BadRequestException(`${fieldName} must be a string`);
+    }
+
+    const normalized = value.trim();
+
+    if (normalized.length === 0) {
+      return undefined;
+    }
+
+    return normalized;
+  }
+
+  private serializeResume(resume: ResumeRecord): SerializedUploadedResume {
     return {
       id: resume.id,
       candidateId: resume.candidateId,
+      applicationId: resume.applicationId ?? null,
       fileName: resume.fileName,
       fileUrl: resume.fileUrl,
+      mimeType: resume.mimeType ?? "application/octet-stream",
+      fileSizeBytes: resume.fileSizeBytes ?? 0,
       extractedText: resume.extractedText,
       createdAt: resume.createdAt.toISOString(),
     };
