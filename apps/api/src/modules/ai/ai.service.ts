@@ -1,18 +1,28 @@
 import { Injectable } from "@nestjs/common";
 
+import loadEnvConfig from "../../config/env.config";
+
 export type AiConfigurationSnapshot = {
   configured: boolean;
+  baseURL?: string;
   defaultEmbeddingModel: string;
   defaultResponseModel: string;
+  maxRetries: number;
+  timeoutMs: number;
 };
 
 @Injectable()
 export class AiModuleService {
   getConfiguration(): AiConfigurationSnapshot {
+    const config = loadEnvConfig();
+
     return {
-      configured: Boolean(process.env.OPENAI_API_KEY),
-      defaultEmbeddingModel: process.env.OPENAI_EMBEDDING_MODEL ?? "text-embedding-3-small",
-      defaultResponseModel: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+      configured: Boolean(config.openai.apiKey),
+      baseURL: config.openai.baseURL,
+      defaultEmbeddingModel: config.openai.embeddingModel,
+      defaultResponseModel: config.openai.model,
+      maxRetries: config.openai.maxRetries,
+      timeoutMs: config.openai.timeoutMs,
     };
   }
 }
