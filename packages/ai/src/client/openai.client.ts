@@ -1,19 +1,101 @@
-import OpenAI from "openai";
+import OpenAI, { type ClientOptions } from "openai";
 
-export const DEFAULT_OPENAI_MODEL = process.env.OPENAI_MODEL ?? "gpt-4o-mini";
-export const DEFAULT_EMBEDDING_MODEL =
-  process.env.OPENAI_EMBEDDING_MODEL ?? "text-embedding-3-small";
+import { assertOpenAIConfigured, getOpenAIConfig, type OpenAIConfig } from "../config/openai.config";
+
+export type AiPromptMessage = {
+  role: "system" | "user" | "assistant";
+  content: string;
+};
+
+type ResponseRequest = {
+  messages: readonly AiPromptMessage[];
+  model?: string;
+};
+
+type EmbeddingRequest = {
+  input: string;
+  model?: string;
+};
+
+function getClientCacheKey(config: OpenAIConfig) {
+  return JSON.stringify({
+    apiKey: config.apiKey,
+    baseURL: config.baseURL,
+    organization: config.organization,
+    project: config.project,
+    timeoutMs: config.timeoutMs,
+    maxRetries: config.maxRetries,
+    defaultModel: config.defaultModel,
+    defaultEmbeddingModel: config.defaultEmbeddingModel,
+  });
+}
+
+export function formatPromptMessages(messages: readonly AiPromptMessage[]) {
+  return messages.map((message) => `${message.role.toUpperCase()}: ${message.content}`).join("\n\n");
+}
+
+export function createOpenAIClient(config: OpenAIConfig = getOpenAIConfig()) {
+  assertOpenAIConfigured(config);
+
+  const options: ClientOptions = {
+    apiKey: config.apiKey,
+    baseURL: config.baseURL,
+    organization: config.organization,
+    project: config.project,
+    timeout: config.timeoutMs,
+    maxRetries: config.maxRetries,
+  };
+
+  return new OpenAI(options);
+}
 
 let openAIClient: OpenAI | undefined;
+let openAIClientCacheKey: string | undefined;
 
 export function getOpenAIClient() {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const config = getOpenAIConfig();
+  const cacheKey = getClientCacheKey(config);
 
-  if (!apiKey) {
-    throw new Error("OPENAI_API_KEY is not set.");
+  if (!openAIClient || openAIClientCacheKey !== cacheKey) {
+    openAIClient = createOpenAIClient(config);
+    openAIClientCacheKey = cacheKey;
   }
 
-  openAIClient ??= new OpenAI({ apiKey });
-
   return openAIClient;
+}
+
+export class OpenAIClientWrapper {
+  constructor(
+    private readonly client: OpenAI = getOpenAIClient(),
+    private readonly config: OpenAIConfig = getOpenAIConfig(),
+  ) {}
+
+  async createResponse(request: ResponseRequest) {
+    return this.client.responses.create({
+      model: request.model ?? this.config.defaultModel,
+      input: formatPromptMessages(request.messages),
+    });
+  }
+
+  async createEmbedding(request: EmbeddingRequest) {
+    return this.client.embeddings.create({
+      model: request.model ?? this.config.defaultEmbeddingModel,
+      input: request.input,
+    });
+  }
+}
+
+let openAIClientWrapper: OpenAIClientWrapper | undefined;
+let openAIClientWrapperCacheKey: string | undefined;
+
+export function getOpenAIClientWrapper() {
+  const config = getOpenAIConfig();
+  const cacheKey = getClientCacheKey(config);
+
+  if (!openAIClientWrapper || openAIClientWrapperCacheKey !== cacheKey) {
+    openAIClientWrapper = new OpenAIClientWrapper(getOpenAIClient(), config);
+    openAIClientWrapperCacheKey = cacheKey;
+  }
+
+  return openAIClientWrapper;
 }

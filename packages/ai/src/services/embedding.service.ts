@@ -1,14 +1,10 @@
-import { DEFAULT_EMBEDDING_MODEL, getOpenAIClient } from "../client/openai.client";
+import { requestEmbedding } from "../client/openai-request.helper";
 
 export class EmbeddingService {
   async createEmbedding(input: string): Promise<number[]> {
-    const client = getOpenAIClient();
-
-    const response = await client.embeddings.create({
-      model: DEFAULT_EMBEDDING_MODEL,
+    return requestEmbedding({
+      operation: "embedding.create",
       input,
     });
-
-    return response.data[0]?.embedding ?? [];
   }
 }
