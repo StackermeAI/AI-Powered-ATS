@@ -36,8 +36,11 @@ const demoJobs: Job[] = [
     department: "Design",
     location: "Remote, US",
     employmentType: "FULL_TIME",
+    experienceLevel: null,
     description:
       "Lead product and systems design across the recruiter workspace, partner with engineering on interaction details, and translate research into crisp shipping decisions.",
+    requiredSkills: [],
+    preferredSkills: [],
     status: "DRAFT",
     createdAt: "2026-04-05T08:30:00.000Z",
     updatedAt: "2026-04-15T13:10:00.000Z",
@@ -50,8 +53,11 @@ const demoJobs: Job[] = [
     department: "Engineering",
     location: "Colombo Hybrid",
     employmentType: "FULL_TIME",
+    experienceLevel: null,
     description:
       "Build recruiter-facing product flows from brief to production, collaborate closely with backend teammates, and help harden the ATS experience for growing hiring teams.",
+    requiredSkills: [],
+    preferredSkills: [],
     status: "PUBLISHED",
     createdAt: "2026-03-22T10:00:00.000Z",
     updatedAt: "2026-04-16T06:45:00.000Z",
@@ -64,8 +70,11 @@ const demoJobs: Job[] = [
     department: "Operations",
     location: "Remote, EMEA",
     employmentType: "FULL_TIME",
+    experienceLevel: null,
     description:
       "Own planning rhythms, pipeline analytics, and cross-functional forecasting while partnering with recruiting and leadership on hiring demand visibility.",
+    requiredSkills: [],
+    preferredSkills: [],
     status: "PUBLISHED",
     createdAt: "2026-03-11T09:20:00.000Z",
     updatedAt: "2026-04-14T16:05:00.000Z",
@@ -78,8 +87,11 @@ const demoJobs: Job[] = [
     department: "People",
     location: "Remote, APAC",
     employmentType: "CONTRACT",
+    experienceLevel: null,
     description:
       "Support candidate logistics, recruiter scheduling, and day-to-day recruiting operations for high-volume openings with careful process ownership.",
+    requiredSkills: [],
+    preferredSkills: [],
     status: "CLOSED",
     createdAt: "2026-02-18T12:15:00.000Z",
     updatedAt: "2026-04-08T11:00:00.000Z",
@@ -97,16 +109,26 @@ function normalizeOptionalText(value?: string | null) {
   return nextValue ? nextValue : null;
 }
 
+function normalizeJob(job: Job): Job {
+  return {
+    ...job,
+    experienceLevel: normalizeOptionalText(job.experienceLevel),
+    requiredSkills: job.requiredSkills ?? [],
+    preferredSkills: job.preferredSkills ?? [],
+  };
+}
+
 function ensureStorageSeed() {
   if (typeof window === "undefined") {
-    return sortJobs(demoJobs);
+    return sortJobs(demoJobs.map((job) => normalizeJob(job)));
   }
 
   const existing = window.localStorage.getItem(JOBS_STORAGE_KEY);
 
   if (!existing) {
-    window.localStorage.setItem(JOBS_STORAGE_KEY, JSON.stringify(demoJobs));
-    return sortJobs(demoJobs);
+    const seededJobs = sortJobs(demoJobs.map((job) => normalizeJob(job)));
+    window.localStorage.setItem(JOBS_STORAGE_KEY, JSON.stringify(seededJobs));
+    return seededJobs;
   }
 
   return null;
@@ -161,7 +183,7 @@ export function readJobsFromStorage() {
   }
 
   if (typeof window === "undefined") {
-    return sortJobs(demoJobs);
+    return sortJobs(demoJobs.map((job) => normalizeJob(job)));
   }
 
   const rawValue = window.localStorage.getItem(JOBS_STORAGE_KEY);
@@ -174,13 +196,14 @@ export function readJobsFromStorage() {
     const parsed = JSON.parse(rawValue) as Job[];
 
     if (!Array.isArray(parsed)) {
-      return sortJobs(demoJobs);
+      return sortJobs(demoJobs.map((job) => normalizeJob(job)));
     }
 
-    return sortJobs(parsed);
+    return sortJobs(parsed.map((job) => normalizeJob(job)));
   } catch {
-    window.localStorage.setItem(JOBS_STORAGE_KEY, JSON.stringify(demoJobs));
-    return sortJobs(demoJobs);
+    const seededJobs = sortJobs(demoJobs.map((job) => normalizeJob(job)));
+    window.localStorage.setItem(JOBS_STORAGE_KEY, JSON.stringify(seededJobs));
+    return seededJobs;
   }
 }
 
@@ -253,11 +276,15 @@ export function createJobInStorage(input: CreateJobInput) {
     status: "DRAFT",
     createdAt: now,
     updatedAt: now,
+    experienceLevel: null,
+    requiredSkills: [],
+    preferredSkills: [],
     ...normalized,
   };
 
-  writeJobsToStorage([newJob, ...jobs]);
-  return newJob;
+  const normalizedJob = normalizeJob(newJob);
+  writeJobsToStorage([normalizedJob, ...jobs]);
+  return normalizedJob;
 }
 
 export function updateJobInStorage(jobId: string, input: UpdateJobInput) {
