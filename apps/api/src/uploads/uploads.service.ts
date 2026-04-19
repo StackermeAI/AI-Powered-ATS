@@ -12,6 +12,7 @@ import type { Prisma } from "@ai-powered-ats/db";
 import type { StreamableFile } from "@nestjs/common";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { EmbeddingVectorService } from "../modules/ai/embedding-vector.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateSignedResumeUploadDto } from "./dto/create-signed-resume-upload.dto";
 import { parseStoredResumeData } from "./resume-parsed-data";
@@ -108,6 +109,7 @@ export class UploadsService {
     private readonly prisma: PrismaService,
     private readonly uploadsStorageService: UploadsStorageService,
     private readonly resumeParserService: ResumeParserService,
+    private readonly embeddingVectorService: EmbeddingVectorService,
   ) {}
 
   getResumeUploadRules() {
@@ -404,6 +406,13 @@ export class UploadsService {
       originalName: input.file.originalName,
     });
     const resumeId = randomUUID();
+    const preparedVectorRecord = await this.embeddingVectorService.prepareResumeVectorRecord({
+      entityId: resumeId,
+      organizationId: input.organizationId,
+      fileName: input.file.originalName,
+      extractedText: parsedResume.extractedText,
+      parsedData: parsedResume.parsedData,
+    });
     const storagePath = this.uploadsStorageService.buildResumeObjectKey({
       applicationId: input.applicationId,
       candidateId: input.candidateId,
@@ -448,6 +457,7 @@ export class UploadsService {
             parsedData: parsedResume.parsedData as Prisma.InputJsonValue,
           },
         });
+        await this.embeddingVectorService.savePreparedRecord(preparedVectorRecord, tx);
 
         await tx.candidate.update({
           where: { id: input.candidateId },
