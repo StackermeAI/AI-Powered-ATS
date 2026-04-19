@@ -46,10 +46,13 @@ export type RecruiterSummaryResult = {
   recruiterSummary: string;
 };
 
+export type InterviewQuestionCategory = "technical" | "behavioral";
+
 export type InterviewPlan = {
   opening: string;
   focusAreas: string[];
   questions: Array<{
+    category: InterviewQuestionCategory;
     question: string;
     competency: string;
     rationale: string;

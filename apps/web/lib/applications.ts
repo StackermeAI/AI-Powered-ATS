@@ -46,6 +46,7 @@ const demoApplications: Application[] = [
     gaps: [],
     recommendationSummary: null,
     recruiterSummary: null,
+    interviewKit: null,
     source: "Referral",
     appliedAt: "2026-04-11T10:00:00.000Z",
     updatedAt: "2026-04-16T07:30:00.000Z",
@@ -63,6 +64,7 @@ const demoApplications: Application[] = [
     gaps: [],
     recommendationSummary: null,
     recruiterSummary: null,
+    interviewKit: null,
     source: "Inbound",
     appliedAt: "2026-04-10T15:00:00.000Z",
     updatedAt: "2026-04-15T12:45:00.000Z",
@@ -80,6 +82,7 @@ const demoApplications: Application[] = [
     gaps: [],
     recommendationSummary: null,
     recruiterSummary: null,
+    interviewKit: null,
     source: "Sourced",
     appliedAt: "2026-04-08T09:30:00.000Z",
     updatedAt: "2026-04-13T09:00:00.000Z",
@@ -97,6 +100,7 @@ const demoApplications: Application[] = [
     gaps: [],
     recommendationSummary: null,
     recruiterSummary: null,
+    interviewKit: null,
     source: "Recruiter outreach",
     appliedAt: "2026-04-04T13:20:00.000Z",
     updatedAt: "2026-04-14T11:20:00.000Z",
@@ -204,6 +208,7 @@ function normalizeApplication(application: Application): Application {
     gaps: application.gaps ?? [],
     recommendationSummary: application.recommendationSummary ?? null,
     recruiterSummary: application.recruiterSummary ?? null,
+    interviewKit: application.interviewKit ?? null,
   };
 }
 
