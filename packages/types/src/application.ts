@@ -46,6 +46,7 @@ export type Application = {
   strengths: string[];
   gaps: string[];
   recommendationSummary: string | null;
+  recruiterSummary: string | null;
   source: string | null;
   appliedAt: string;
   updatedAt: string;

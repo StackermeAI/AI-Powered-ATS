@@ -56,6 +56,12 @@ export class ApplicationsController {
   }
 
   @Roles(UserRole.ADMIN, UserRole.RECRUITER)
+  @Post(":id/summary")
+  generateSummary(@Param("id") id: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    return this.applicationsService.generateSummary(id, currentUser);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
   @Patch(":id/stage")
   updateStage(
     @Param("id") id: string,

@@ -18,6 +18,7 @@ import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
 import { parseStoredResumeData } from "../uploads/resume-parsed-data";
 import { ApplicationScoringService } from "./application-scoring.service";
+import { ApplicationSummaryService } from "./application-summary.service";
 import { DEFAULT_APPLICATION_PIPELINE, TERMINAL_APPLICATION_STATUSES } from "./application-stage.constants";
 import { ApplyToJobDto } from "./dto/apply-to-job.dto";
 import { ListApplicationsDto } from "./dto/list-applications.dto";
@@ -36,6 +37,7 @@ export type SerializedApplication = {
   strengths: string[];
   gaps: string[];
   recommendationSummary: string | null;
+  recruiterSummary: string | null;
   source: string | null;
   appliedAt: string;
   updatedAt: string;
@@ -125,6 +127,7 @@ export class ApplicationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly applicationScoringService: ApplicationScoringService,
+    private readonly applicationSummaryService: ApplicationSummaryService,
   ) {}
 
   getDefaultPipeline() {
@@ -316,15 +319,25 @@ export class ApplicationsService {
   }
 
   async scoreApplication(id: string, currentUser: AuthenticatedUser) {
-    const application = await this.prisma.application.findFirst({
-      where: {
-        id,
-        candidate: {
-          organizationId: currentUser.organizationId,
-        },
-        job: {
-          organizationId: currentUser.organizationId,
-        },
+    const application = await this.findOrganizationApplicationOrFail(id, currentUser.organizationId);
+    const parsedResume = this.getParsedApplicationResume(application);
+    const parsedJob = this.buildParsedJobForAi(application.job);
+
+    const scoreResult = await this.applicationScoringService.scoreApplication({
+      parsedJob,
+      parsedResume,
+    });
+    const recruiterSummary = await this.applicationSummaryService.generateSummary({
+      parsedJob,
+      parsedResume,
+      scoreResult,
+    });
+
+    const updatedApplication = await this.prisma.application.update({
+      where: { id: application.id },
+      data: {
+        ...this.buildApplicationScoreUpdate(scoreResult),
+        recruiterSummary: recruiterSummary.recruiterSummary,
       },
       include: {
         candidate: {
@@ -342,41 +355,31 @@ export class ApplicationsService {
       },
     });
 
-    if (!application) {
-      throw new NotFoundException("Application not found");
-    }
+    return this.serializeApplicationDetail(updatedApplication);
+  }
 
-    const currentResume = application.candidate.resumes.find((resume) => resume.isCurrent)
-      ?? application.candidate.resumes[0]
-      ?? null;
-
-    if (!currentResume) {
-      throw new BadRequestException("A scored application requires a resume.");
-    }
-
-    const parsedResume = parseStoredResumeData(currentResume.parsedData);
-
-    if (!parsedResume) {
-      throw new BadRequestException("The current resume has not been parsed yet.");
-    }
-
-    const scoreResult = await this.applicationScoringService.scoreApplication({
-      parsedJob: {
-        title: application.job.title,
-        department: application.job.department,
-        location: application.job.location,
-        employmentType: application.job.employmentType,
-        experienceLevel: application.job.experienceLevel,
-        requiredSkills: application.job.requiredSkills,
-        preferredSkills: application.job.preferredSkills,
-        description: application.job.description,
-      },
+  async generateSummary(id: string, currentUser: AuthenticatedUser) {
+    const application = await this.findOrganizationApplicationOrFail(id, currentUser.organizationId);
+    const parsedResume = this.getParsedApplicationResume(application);
+    const parsedJob = this.buildParsedJobForAi(application.job);
+    const scoreResult =
+      this.buildStoredCandidateScoreResult(application)
+      ?? (await this.applicationScoringService.scoreApplication({
+        parsedJob,
+        parsedResume,
+      }));
+    const recruiterSummary = await this.applicationSummaryService.generateSummary({
+      parsedJob,
       parsedResume,
+      scoreResult,
     });
 
     const updatedApplication = await this.prisma.application.update({
       where: { id: application.id },
-      data: this.buildApplicationScoreUpdate(scoreResult),
+      data: {
+        ...(application.score === null ? this.buildApplicationScoreUpdate(scoreResult) : {}),
+        recruiterSummary: recruiterSummary.recruiterSummary,
+      },
       include: {
         candidate: {
           include: {
@@ -641,6 +644,7 @@ export class ApplicationsService {
       strengths: application.strengths,
       gaps: application.gaps,
       recommendationSummary: application.recommendationSummary,
+      recruiterSummary: application.recruiterSummary,
       source: application.source,
       appliedAt: application.appliedAt.toISOString(),
       updatedAt: application.updatedAt.toISOString(),
@@ -719,6 +723,93 @@ export class ApplicationsService {
       strengths: scoreResult.strengths,
       gaps: scoreResult.gaps,
       recommendationSummary: scoreResult.recommendationSummary,
+    };
+  }
+
+  private async findOrganizationApplicationOrFail(id: string, organizationId: string) {
+    const application = await this.prisma.application.findFirst({
+      where: {
+        id,
+        candidate: {
+          organizationId,
+        },
+        job: {
+          organizationId,
+        },
+      },
+      include: {
+        candidate: {
+          include: {
+            resumes: {
+              orderBy: [
+                { isCurrent: "desc" },
+                { version: "desc" },
+                { createdAt: "desc" },
+              ],
+            },
+          },
+        },
+        job: true,
+      },
+    });
+
+    if (!application) {
+      throw new NotFoundException("Application not found");
+    }
+
+    return application;
+  }
+
+  private getParsedApplicationResume(
+    application: Application & { candidate: Candidate & { resumes: ResumeRecord[] }; job: Job },
+  ) {
+    const currentResume = application.candidate.resumes.find((resume) => resume.isCurrent)
+      ?? application.candidate.resumes[0]
+      ?? null;
+
+    if (!currentResume) {
+      throw new BadRequestException("An AI summary requires a resume.");
+    }
+
+    const parsedResume = parseStoredResumeData(currentResume.parsedData);
+
+    if (!parsedResume) {
+      throw new BadRequestException("The current resume has not been parsed yet.");
+    }
+
+    return parsedResume;
+  }
+
+  private buildParsedJobForAi(job: Job) {
+    return {
+      title: job.title,
+      department: job.department,
+      location: job.location,
+      employmentType: job.employmentType,
+      experienceLevel: job.experienceLevel,
+      requiredSkills: job.requiredSkills,
+      preferredSkills: job.preferredSkills,
+      description: job.description,
+    };
+  }
+
+  private buildStoredCandidateScoreResult(application: Application): CandidateScoreResult | null {
+    if (
+      application.score === null
+      || !application.scoreRecommendation
+      || !application.recommendationSummary
+    ) {
+      return null;
+    }
+
+    return {
+      overallScore: application.score,
+      recommendation: application.scoreRecommendation as CandidateScoreResult["recommendation"],
+      matchedSkills: application.matchedSkills,
+      missingSkills: application.missingSkills,
+      strengths: application.strengths,
+      gaps: application.gaps,
+      recommendationSummary: application.recommendationSummary,
     };
   }
 }
