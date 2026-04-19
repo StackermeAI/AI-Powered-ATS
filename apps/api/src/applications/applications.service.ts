@@ -8,10 +8,8 @@ import type { CandidateScoreResult, InterviewPlan, ResumeParseResult } from "@ai
 import {
   ApplicationStatus,
   JobStatus,
-  type Prisma,
+  Prisma,
   type Application,
-  type Candidate,
-  type Job,
 } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
@@ -125,6 +123,25 @@ type ResumeRecord = {
   isCurrent?: boolean | null;
 };
 
+const applicationDetailInclude = Prisma.validator<Prisma.ApplicationInclude>()({
+  candidate: {
+    include: {
+      resumes: {
+        orderBy: [
+          { isCurrent: "desc" },
+          { version: "desc" },
+          { createdAt: "desc" },
+        ],
+      },
+    },
+  },
+  job: true,
+});
+
+type ApplicationDetailRecord = Prisma.ApplicationGetPayload<{
+  include: typeof applicationDetailInclude;
+}>;
+
 @Injectable()
 export class ApplicationsService {
   constructor(
@@ -163,20 +180,7 @@ export class ApplicationsService {
         score: input.score,
         status: ApplicationStatus.APPLIED,
       },
-      include: {
-        candidate: {
-          include: {
-            resumes: {
-              orderBy: [
-                { isCurrent: "desc" },
-                { version: "desc" },
-                { createdAt: "desc" },
-              ],
-            },
-          },
-        },
-        job: true,
-      },
+      include: applicationDetailInclude,
     });
 
     return this.serializeApplicationDetail(application);
@@ -232,20 +236,7 @@ export class ApplicationsService {
         source: input.source ?? "Career site",
         status: ApplicationStatus.APPLIED,
       },
-      include: {
-        candidate: {
-          include: {
-            resumes: {
-              orderBy: [
-                { isCurrent: "desc" },
-                { version: "desc" },
-                { createdAt: "desc" },
-              ],
-            },
-          },
-        },
-        job: true,
-      },
+      include: applicationDetailInclude,
     });
 
     return this.serializeApplicationDetail(application);
@@ -265,20 +256,7 @@ export class ApplicationsService {
           organizationId: currentUser.organizationId,
         },
       },
-      include: {
-        candidate: {
-          include: {
-            resumes: {
-              orderBy: [
-                { isCurrent: "desc" },
-                { version: "desc" },
-                { createdAt: "desc" },
-              ],
-            },
-          },
-        },
-        job: true,
-      },
+      include: applicationDetailInclude,
       orderBy: [
         { appliedAt: "desc" },
         { updatedAt: "desc" },
@@ -299,20 +277,7 @@ export class ApplicationsService {
           organizationId: currentUser.organizationId,
         },
       },
-      include: {
-        candidate: {
-          include: {
-            resumes: {
-              orderBy: [
-                { isCurrent: "desc" },
-                { version: "desc" },
-                { createdAt: "desc" },
-              ],
-            },
-          },
-        },
-        job: true,
-      },
+      include: applicationDetailInclude,
     });
 
     if (!application) {
@@ -343,20 +308,7 @@ export class ApplicationsService {
         ...this.buildApplicationScoreUpdate(scoreResult),
         recruiterSummary: recruiterSummary.recruiterSummary,
       },
-      include: {
-        candidate: {
-          include: {
-            resumes: {
-              orderBy: [
-                { isCurrent: "desc" },
-                { version: "desc" },
-                { createdAt: "desc" },
-              ],
-            },
-          },
-        },
-        job: true,
-      },
+      include: applicationDetailInclude,
     });
 
     return this.serializeApplicationDetail(updatedApplication);
@@ -384,20 +336,7 @@ export class ApplicationsService {
         ...(application.score === null ? this.buildApplicationScoreUpdate(scoreResult) : {}),
         recruiterSummary: recruiterSummary.recruiterSummary,
       },
-      include: {
-        candidate: {
-          include: {
-            resumes: {
-              orderBy: [
-                { isCurrent: "desc" },
-                { version: "desc" },
-                { createdAt: "desc" },
-              ],
-            },
-          },
-        },
-        job: true,
-      },
+      include: applicationDetailInclude,
     });
 
     return this.serializeApplicationDetail(updatedApplication);
@@ -417,20 +356,7 @@ export class ApplicationsService {
       data: {
         interviewKit,
       },
-      include: {
-        candidate: {
-          include: {
-            resumes: {
-              orderBy: [
-                { isCurrent: "desc" },
-                { version: "desc" },
-                { createdAt: "desc" },
-              ],
-            },
-          },
-        },
-        job: true,
-      },
+      include: applicationDetailInclude,
     });
 
     return this.serializeApplicationDetail(updatedApplication);
@@ -452,20 +378,7 @@ export class ApplicationsService {
           organizationId: currentUser.organizationId,
         },
       },
-      include: {
-        candidate: {
-          include: {
-            resumes: {
-              orderBy: [
-                { isCurrent: "desc" },
-                { version: "desc" },
-                { createdAt: "desc" },
-              ],
-            },
-          },
-        },
-        job: true,
-      },
+      include: applicationDetailInclude,
     });
 
     if (!application) {
@@ -487,20 +400,7 @@ export class ApplicationsService {
       data: {
         status: nextStatus,
       },
-      include: {
-        candidate: {
-          include: {
-            resumes: {
-              orderBy: [
-                { isCurrent: "desc" },
-                { version: "desc" },
-                { createdAt: "desc" },
-              ],
-            },
-          },
-        },
-        job: true,
-      },
+      include: applicationDetailInclude,
     });
 
     return this.serializeApplicationDetail(updatedApplication);
@@ -690,7 +590,7 @@ export class ApplicationsService {
   }
 
   private serializeApplicationDetail(
-    application: Application & { candidate: Candidate & { resumes: ResumeRecord[] }; job: Job },
+    application: ApplicationDetailRecord,
   ): SerializedApplicationDetail {
     const serializedResumes = application.candidate.resumes.map((resume) => this.serializeResume(resume));
     const currentResume =
@@ -775,20 +675,7 @@ export class ApplicationsService {
           organizationId,
         },
       },
-      include: {
-        candidate: {
-          include: {
-            resumes: {
-              orderBy: [
-                { isCurrent: "desc" },
-                { version: "desc" },
-                { createdAt: "desc" },
-              ],
-            },
-          },
-        },
-        job: true,
-      },
+      include: applicationDetailInclude,
     });
 
     if (!application) {
@@ -799,7 +686,7 @@ export class ApplicationsService {
   }
 
   private getParsedApplicationResume(
-    application: Application & { candidate: Candidate & { resumes: ResumeRecord[] }; job: Job },
+    application: ApplicationDetailRecord,
     purpose = "AI summary",
   ) {
     const currentResume = application.candidate.resumes.find((resume) => resume.isCurrent)
@@ -819,7 +706,7 @@ export class ApplicationsService {
     return parsedResume;
   }
 
-  private buildParsedJobForAi(job: Job) {
+  private buildParsedJobForAi(job: ApplicationDetailRecord["job"]) {
     return {
       title: job.title,
       department: job.department,
