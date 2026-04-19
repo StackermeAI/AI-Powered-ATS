@@ -10,6 +10,7 @@ import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
 import { slugify } from "../utils/slugify";
 import { CreateJobDto } from "./dto/create-job.dto";
+import { JobParserService } from "./job-parser.service";
 import { ListJobsDto } from "./dto/list-jobs.dto";
 import { UpdateJobDto } from "./dto/update-job.dto";
 
@@ -25,7 +26,10 @@ export type SerializedJob = {
   department: string | null;
   location: string | null;
   employmentType: string | null;
+  experienceLevel: string | null;
   description: string;
+  requiredSkills: string[];
+  preferredSkills: string[];
   status: JobStatus;
   createdAt: string;
   updatedAt: string;
@@ -41,19 +45,26 @@ const EMPLOYMENT_TYPES: EmploymentType[] = [
 
 @Injectable()
 export class JobsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jobParserService: JobParserService,
+  ) {}
 
   async createJob(currentUser: AuthenticatedUser, createJobDto: CreateJobDto) {
     const input = await this.validateCreateJobInput(createJobDto, currentUser.organizationId);
+    const parsedJob = await this.jobParserService.parseJobDescription(input.description);
     const job = await this.prisma.job.create({
       data: {
         organizationId: currentUser.organizationId,
         title: input.title,
         slug: input.slug,
-        department: input.department,
-        location: input.location,
-        employmentType: input.employmentType,
+        department: input.department ?? parsedJob.department,
+        location: input.location ?? parsedJob.location,
+        employmentType: input.employmentType ?? this.coerceEmploymentType(parsedJob.employmentType),
+        experienceLevel: parsedJob.experienceLevel,
         description: input.description,
+        requiredSkills: parsedJob.requiredSkills,
+        preferredSkills: parsedJob.preferredSkills,
         status: JobStatus.DRAFT,
       },
     });
@@ -122,6 +133,26 @@ export class JobsService {
 
     if (Object.keys(updateData).length === 0) {
       throw new BadRequestException("At least one job field must be provided");
+    }
+
+    if (updateData.description !== undefined) {
+      const parsedJob = await this.jobParserService.parseJobDescription(updateData.description);
+
+      updateData.requiredSkills = parsedJob.requiredSkills;
+      updateData.preferredSkills = parsedJob.preferredSkills;
+      updateData.experienceLevel = parsedJob.experienceLevel;
+
+      if (updateData.department === undefined && !existingJob.department) {
+        updateData.department = parsedJob.department;
+      }
+
+      if (updateData.location === undefined && !existingJob.location) {
+        updateData.location = parsedJob.location;
+      }
+
+      if (updateData.employmentType === undefined && !existingJob.employmentType) {
+        updateData.employmentType = this.coerceEmploymentType(parsedJob.employmentType);
+      }
     }
 
     const updatedJob = await this.prisma.job.update({
@@ -205,7 +236,10 @@ export class JobsService {
       department?: string | null;
       location?: string | null;
       employmentType?: string | null;
+      experienceLevel?: string | null;
       description?: string;
+      requiredSkills?: string[];
+      preferredSkills?: string[];
     } = {};
 
     if (updateJobDto.title !== undefined) {
@@ -329,6 +363,21 @@ export class JobsService {
     return value;
   }
 
+  private coerceEmploymentType(value: string | null) {
+    if (!value) {
+      return null;
+    }
+
+    const normalized = value
+      .trim()
+      .toUpperCase()
+      .replace(/[\s-]+/g, "_");
+
+    return EMPLOYMENT_TYPES.includes(normalized as EmploymentType)
+      ? (normalized as EmploymentType)
+      : null;
+  }
+
   private requireString(value: unknown, fieldName: string, minLength = 1) {
     if (typeof value !== "string") {
       throw new BadRequestException(`${fieldName} is required`);
@@ -354,7 +403,10 @@ export class JobsService {
       department: job.department,
       location: job.location,
       employmentType: job.employmentType,
+      experienceLevel: job.experienceLevel,
       description: job.description,
+      requiredSkills: job.requiredSkills,
+      preferredSkills: job.preferredSkills,
       status: job.status,
       createdAt: job.createdAt.toISOString(),
       updatedAt: job.updatedAt.toISOString(),

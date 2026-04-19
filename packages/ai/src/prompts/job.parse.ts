@@ -6,7 +6,7 @@ export function buildJobParsePrompt(jobDescription: string) {
     {
       role: "system",
       content:
-        "You extract structured hiring data from job descriptions. Return valid JSON only.",
+        "You extract structured hiring data from job descriptions, especially required skills, preferred skills, and experience level. Return valid JSON only.",
     },
     {
       role: "user",
