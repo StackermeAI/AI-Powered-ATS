@@ -1,0 +1,7 @@
+ALTER TABLE "Application"
+ADD COLUMN "scoreRecommendation" TEXT,
+ADD COLUMN "matchedSkills" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+ADD COLUMN "missingSkills" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+ADD COLUMN "strengths" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+ADD COLUMN "gaps" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+ADD COLUMN "recommendationSummary" TEXT;

@@ -50,6 +50,12 @@ export class ApplicationsController {
   }
 
   @Roles(UserRole.ADMIN, UserRole.RECRUITER)
+  @Post(":id/score")
+  scoreApplication(@Param("id") id: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    return this.applicationsService.scoreApplication(id, currentUser);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
   @Patch(":id/stage")
   updateStage(
     @Param("id") id: string,

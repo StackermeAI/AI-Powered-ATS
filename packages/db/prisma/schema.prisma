@@ -97,19 +97,25 @@ model Candidate {
 }
 
 model Application {
-  id            String            @id @default(uuid())
-  jobId         String
-  candidateId   String
-  status        ApplicationStatus @default(APPLIED)
-  score         Float?
-  source        String?
-  appliedAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
-  job           Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  candidate     Candidate         @relation(fields: [candidateId], references: [id], onDelete: Cascade)
-  resumes       Resume[]
-  interviews    Interview[]
-  notes         Note[]
+  id                    String            @id @default(uuid())
+  jobId                 String
+  candidateId           String
+  status                ApplicationStatus @default(APPLIED)
+  score                 Float?
+  scoreRecommendation   String?
+  matchedSkills         String[]          @default([])
+  missingSkills         String[]          @default([])
+  strengths             String[]          @default([])
+  gaps                  String[]          @default([])
+  recommendationSummary String?
+  source                String?
+  appliedAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  job                   Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidate             Candidate         @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  resumes               Resume[]
+  interviews            Interview[]
+  notes                 Note[]
 
   @@unique([candidateId, jobId])
 }

@@ -6,8 +6,8 @@ export type CandidateScoreResult = {
   matchedSkills: string[];
   missingSkills: string[];
   strengths: string[];
-  risks: string[];
-  summary: string;
+  gaps: string[];
+  recommendationSummary: string;
 };
 
 export const scoreSchema: JsonSchema = {
@@ -19,8 +19,8 @@ export const scoreSchema: JsonSchema = {
     "matchedSkills",
     "missingSkills",
     "strengths",
-    "risks",
-    "summary",
+    "gaps",
+    "recommendationSummary",
   ],
   properties: {
     overallScore: {
@@ -44,10 +44,10 @@ export const scoreSchema: JsonSchema = {
       type: "array",
       items: { type: "string" },
     },
-    risks: {
+    gaps: {
       type: "array",
       items: { type: "string" },
     },
-    summary: { type: "string" },
+    recommendationSummary: { type: "string" },
   },
 };

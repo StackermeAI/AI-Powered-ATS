@@ -38,8 +38,8 @@ export type CandidateScoreResult = {
   matchedSkills: string[];
   missingSkills: string[];
   strengths: string[];
-  risks: string[];
-  summary: string;
+  gaps: string[];
+  recommendationSummary: string;
 };
 
 export type InterviewPlan = {

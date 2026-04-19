@@ -2,8 +2,8 @@ import { scoreSchema } from "../schemas/score.schema";
 import { stringifySchema } from "../utils/json-schema";
 
 type CandidateScorePromptInput = {
-  jobSummary: string;
-  candidateSummary: string;
+  parsedJob: string;
+  parsedResume: string;
 };
 
 export function buildCandidateScorePrompt(input: CandidateScorePromptInput) {
@@ -11,17 +11,17 @@ export function buildCandidateScorePrompt(input: CandidateScorePromptInput) {
     {
       role: "system",
       content:
-        "You evaluate candidate-job fit for recruiters. Return valid JSON only and keep reasoning concise.",
+        "You compare parsed resume data with parsed job data for recruiters. Return valid JSON only and keep reasoning concise.",
     },
     {
       role: "user",
       content: [
         "Score the candidate against the role using this schema exactly:",
         stringifySchema(scoreSchema),
-        "Job summary:",
-        input.jobSummary,
-        "Candidate summary:",
-        input.candidateSummary,
+        "Parsed job data:",
+        input.parsedJob,
+        "Parsed resume data:",
+        input.parsedResume,
       ].join("\n\n"),
     },
   ] as const;

@@ -3,8 +3,8 @@ import { buildCandidateScorePrompt } from "../prompts/candidate.score";
 import type { CandidateScoreResult } from "../schemas/score.schema";
 
 type ScoreCandidateInput = {
-  jobSummary: string;
-  candidateSummary: string;
+  parsedJob: string;
+  parsedResume: string;
 };
 
 export class ScoringService {
