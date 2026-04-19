@@ -5,9 +5,15 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import {
+  APPLICATION_RANKING_OPTIONS,
   APPLICATION_STATUSES,
   DEFAULT_APPLICATION_PIPELINE,
+  formatApplicationScore,
   formatApplicationRelativeUpdate,
+  formatScoreRecommendation,
+  getApplicationRankingScore,
+  sortApplicationsByRanking,
+  type ApplicationRankingOption,
   type ApplicationStage,
   type ApplicationStatus,
 } from "@/lib/applications";
@@ -16,6 +22,7 @@ import { useApplications } from "@/hooks/useApplications";
 import { ApplicationStatusPill } from "./application-status-pill";
 
 const allStatuses = ["ALL", ...APPLICATION_STATUSES] as const;
+const applicationViews = ["pipeline", "ranking"] as const;
 
 export function ApplicationsListPage() {
   const { applications, isLoading, updateApplicationStatus } = useApplications();
@@ -24,6 +31,8 @@ export function ApplicationsListPage() {
   const searchParams = useSearchParams();
   const [searchValue, setSearchValue] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | ApplicationStatus>("ALL");
+  const [activeView, setActiveView] = useState<(typeof applicationViews)[number]>("pipeline");
+  const [rankingMode, setRankingMode] = useState<ApplicationRankingOption>("hybrid");
   const [pendingStatuses, setPendingStatuses] = useState<Record<string, ApplicationStage>>({});
   const [busyApplicationId, setBusyApplicationId] = useState<string | null>(null);
 
@@ -74,11 +83,17 @@ export function ApplicationsListPage() {
     }));
   }, [filteredApplications]);
 
+  const rankedApplications = useMemo(
+    () => sortApplicationsByRanking(filteredApplications, rankingMode),
+    [filteredApplications, rankingMode],
+  );
+
   const screeningCount = applications.filter((application) => application.status === "SCREENING").length;
   const offerCount = applications.filter((application) => application.status === "OFFER").length;
   const terminalCount = applications.filter(
     (application) => application.status === "HIRED" || application.status === "REJECTED",
   ).length;
+  const leadingApplication = rankedApplications[0] ?? null;
 
   function updateJobFilter(jobId: string) {
     const nextParams = new URLSearchParams(searchParams.toString());
@@ -166,8 +181,12 @@ export function ApplicationsListPage() {
       <section className="section-card">
         <div className="section-heading">
           <div>
-            <h2>Applications view</h2>
-            <p>Search, filter, and review grouped application flow by job.</p>
+            <h2>{activeView === "pipeline" ? "Applications view" : "Candidate ranking view"}</h2>
+            <p>
+              {activeView === "pipeline"
+                ? "Search, filter, and review grouped application flow by job."
+                : "See the strongest candidates first with recruiter-friendly AI signals kept in one ranked board."}
+            </p>
           </div>
           <span className="section-badge">{filteredApplications.length} showing</span>
         </div>
@@ -215,6 +234,43 @@ export function ApplicationsListPage() {
               ))}
             </select>
           </label>
+
+          <label className="job-field applications-filter-field">
+            <span>Display</span>
+            <select
+              className="job-select"
+              onChange={(event) =>
+                setActiveView(event.target.value as (typeof applicationViews)[number])
+              }
+              value={activeView}
+            >
+              <option value="pipeline">Pipeline</option>
+              <option value="ranking">Ranking</option>
+            </select>
+          </label>
+
+          <label className="job-field applications-filter-field">
+            <span>Rank by</span>
+            <select
+              className="job-select"
+              onChange={(event) =>
+                setRankingMode(event.target.value as ApplicationRankingOption)
+              }
+              value={rankingMode}
+            >
+              {APPLICATION_RANKING_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option === "updated"
+                    ? "Recently updated"
+                    : option === "score"
+                      ? "AI score"
+                      : option === "semantic"
+                        ? "Semantic score"
+                        : "Hybrid score"}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
         {selectedJobId !== "ALL" ? (
@@ -235,6 +291,127 @@ export function ApplicationsListPage() {
           <div className="jobs-empty-state">
             <h3>No applications match this view</h3>
             <p>Try another job filter or a broader search term.</p>
+          </div>
+        ) : activeView === "ranking" ? (
+          <div className="application-ranking-shell">
+            {leadingApplication ? (
+              <article className="application-ranking-feature">
+                <div>
+                  <span className="section-badge">Top candidate</span>
+                  <h3>{leadingApplication.candidate.fullName}</h3>
+                  <p>
+                    {leadingApplication.recruiterSummary ??
+                      leadingApplication.recommendationSummary ??
+                      "AI summary is still being generated for this application."}
+                  </p>
+                </div>
+                <div className="application-score-grid">
+                  <div className="application-score-card">
+                    <span>AI score</span>
+                    <strong>{formatApplicationScore(leadingApplication.score)}</strong>
+                  </div>
+                  <div className="application-score-card">
+                    <span>Semantic</span>
+                    <strong>{formatApplicationScore(leadingApplication.semanticScore)}</strong>
+                  </div>
+                  <div className="application-score-card">
+                    <span>Hybrid</span>
+                    <strong>{formatApplicationScore(leadingApplication.hybridScore)}</strong>
+                  </div>
+                </div>
+              </article>
+            ) : null}
+
+            <div className="application-ranking-list">
+              {rankedApplications.map((application, index) => {
+                const rankingScore = getApplicationRankingScore(application, rankingMode);
+
+                return (
+                  <article className="application-ranking-card" key={application.id}>
+                    <div className="application-ranking-card-top">
+                      <div className="application-ranking-index">#{index + 1}</div>
+                      <div>
+                        <h3>{application.candidate.fullName}</h3>
+                        <div className="application-card-meta">
+                          <span>{application.job.title}</span>
+                          <span>{application.source ?? "Source pending"}</span>
+                          <span>{formatScoreRecommendation(application.scoreRecommendation)}</span>
+                        </div>
+                      </div>
+                      <ApplicationStatusPill status={application.status} />
+                    </div>
+
+                    <div className="application-score-grid">
+                      <div className="application-score-card">
+                        <span>{rankingMode === "updated" ? "AI score" : `${rankingMode} rank`}</span>
+                        <strong>{formatApplicationScore(rankingScore)}</strong>
+                      </div>
+                      <div className="application-score-card">
+                        <span>AI score</span>
+                        <strong>{formatApplicationScore(application.score)}</strong>
+                      </div>
+                      <div className="application-score-card">
+                        <span>Hybrid</span>
+                        <strong>{formatApplicationScore(application.hybridScore)}</strong>
+                      </div>
+                    </div>
+
+                    <p className="candidate-headline">
+                      {application.recruiterSummary ??
+                        application.recommendationSummary ??
+                        application.candidate.headline ??
+                        "Recruiter summary has not been added for this candidate yet."}
+                    </p>
+
+                    <div className="application-insight-grid">
+                      <div className="application-insight-card">
+                        <span>Strengths</span>
+                        <ul className="application-insight-list">
+                          {(application.strengths.length > 0
+                            ? application.strengths
+                            : ["AI strengths will appear here once scoring is available."]
+                          ).slice(0, 3).map((strength) => (
+                            <li key={strength}>{strength}</li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="application-insight-card">
+                        <span>Gaps</span>
+                        <ul className="application-insight-list">
+                          {(application.gaps.length > 0
+                            ? application.gaps
+                            : ["No major risk callouts are stored for this candidate yet."]
+                          ).slice(0, 3).map((gap) => (
+                            <li key={gap}>{gap}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div className="application-card-footer">
+                      <span className="line-item-meta">
+                        {formatApplicationRelativeUpdate(application.updatedAt)}
+                      </span>
+                      <div className="application-actions">
+                        <Link
+                          className="hero-secondary"
+                          href={`/dashboard/candidates/${application.candidate.id}`}
+                        >
+                          Candidate
+                        </Link>
+                        <Link
+                          className="hero-primary"
+                          href={`/dashboard/applications/${application.id}`}
+                        >
+                          View AI review
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           </div>
         ) : (
           <div className="applications-group-list">
@@ -268,20 +445,59 @@ export function ApplicationsListPage() {
                             <div className="application-card-meta">
                               <span>{application.candidate.email}</span>
                               <span>{application.source ?? "Source pending"}</span>
-                              <span>
-                                {application.score !== null
-                                  ? `Score ${application.score}`
-                                  : "Score pending"}
-                              </span>
+                              <span>{formatScoreRecommendation(application.scoreRecommendation)}</span>
                             </div>
                           </div>
                           <ApplicationStatusPill status={application.status} />
                         </div>
 
+                        <div className="application-score-grid">
+                          <div className="application-score-card">
+                            <span>AI score</span>
+                            <strong>{formatApplicationScore(application.score)}</strong>
+                          </div>
+                          <div className="application-score-card">
+                            <span>Semantic</span>
+                            <strong>{formatApplicationScore(application.semanticScore)}</strong>
+                          </div>
+                          <div className="application-score-card">
+                            <span>Hybrid</span>
+                            <strong>{formatApplicationScore(application.hybridScore)}</strong>
+                          </div>
+                        </div>
+
                         <p className="candidate-headline">
-                          {application.candidate.headline ??
+                          {application.recruiterSummary ??
+                            application.recommendationSummary ??
+                            application.candidate.headline ??
                             "Recruiter summary has not been added for this candidate yet."}
                         </p>
+
+                        <div className="application-insight-grid">
+                          <div className="application-insight-card">
+                            <span>Strengths</span>
+                            <ul className="application-insight-list">
+                              {(application.strengths.length > 0
+                                ? application.strengths
+                                : ["AI strengths will appear here once scoring is available."]
+                              ).slice(0, 2).map((strength) => (
+                                <li key={strength}>{strength}</li>
+                              ))}
+                            </ul>
+                          </div>
+
+                          <div className="application-insight-card">
+                            <span>Gaps</span>
+                            <ul className="application-insight-list">
+                              {(application.gaps.length > 0
+                                ? application.gaps
+                                : ["No major risk callouts are stored for this candidate yet."]
+                              ).slice(0, 2).map((gap) => (
+                                <li key={gap}>{gap}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
 
                         <div className="application-card-footer">
                           <span className="line-item-meta">

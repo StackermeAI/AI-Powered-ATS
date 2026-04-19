@@ -25,6 +25,9 @@ export {
 };
 
 export const APPLICATIONS_STORAGE_KEY = "ats-dashboard-applications";
+export const APPLICATION_RANKING_OPTIONS = ["updated", "score", "semantic", "hybrid"] as const;
+
+export type ApplicationRankingOption = (typeof APPLICATION_RANKING_OPTIONS)[number];
 
 const dateFormatter = new Intl.DateTimeFormat("en", {
   month: "short",
@@ -39,15 +42,23 @@ const demoApplications: Application[] = [
     candidateId: "candidate-rina-solis",
     status: "INTERVIEW",
     score: 91,
-    semanticScore: null,
-    hybridScore: null,
+    semanticScore: 88,
+    hybridScore: 90,
     scoreRecommendation: "strong_yes",
-    matchedSkills: [],
-    missingSkills: [],
-    strengths: [],
-    gaps: [],
-    recommendationSummary: null,
-    recruiterSummary: null,
+    matchedSkills: ["Design systems", "Cross-functional collaboration", "Prototyping"],
+    missingSkills: ["People management at scale"],
+    strengths: [
+      "Brings strong design systems depth that lines up with the platform design brief.",
+      "Portfolio narrative shows repeated partnership with engineering on shipped workflow improvements.",
+      "Interview-ready communication style is already visible in prior cross-functional leadership work.",
+    ],
+    gaps: [
+      "Managerial scope is lighter than the longest-range team planning expected in this role.",
+    ],
+    recommendationSummary:
+      "Strong match for the core product and systems work. Recruiter conversation should test leadership range and organizational influence.",
+    recruiterSummary:
+      "High-signal platform design candidate with deep systems thinking, credible engineering partnership, and a portfolio that maps cleanly to recruiter tooling. Best next step is a focused panel on design leadership scope.",
     interviewKit: null,
     source: "Referral",
     appliedAt: "2026-04-11T10:00:00.000Z",
@@ -59,15 +70,23 @@ const demoApplications: Application[] = [
     candidateId: "candidate-elliot-tan",
     status: "SCREENING",
     score: 87,
-    semanticScore: null,
-    hybridScore: null,
+    semanticScore: 92,
+    hybridScore: 90,
     scoreRecommendation: "yes",
-    matchedSkills: [],
-    missingSkills: [],
-    strengths: [],
-    gaps: [],
-    recommendationSummary: null,
-    recruiterSummary: null,
+    matchedSkills: ["TypeScript", "Distributed systems", "Internal tooling"],
+    missingSkills: ["Hands-on AI product delivery"],
+    strengths: [
+      "Resume shows direct ATS and workflow platform experience instead of adjacent backend work only.",
+      "Strong technical overlap in TypeScript, API design, and queue-backed ingestion pipelines.",
+      "Semantic match is especially high because prior projects mirror the job's internal-tooling focus.",
+    ],
+    gaps: [
+      "OpenAI or LLM integration experience is implied but not clearly proven in shipped product work.",
+    ],
+    recommendationSummary:
+      "Worth moving forward quickly. Technical fit is high, with one recruiter note to probe applied AI delivery depth.",
+    recruiterSummary:
+      "Very strong engineering fit for the ATS roadmap. The profile is especially compelling for platform-minded execution, though the screen should verify recent production AI integration ownership.",
     interviewKit: null,
     source: "Inbound",
     appliedAt: "2026-04-10T15:00:00.000Z",
@@ -79,15 +98,21 @@ const demoApplications: Application[] = [
     candidateId: "candidate-khadija-noor",
     status: "HIRED",
     score: 93,
-    semanticScore: null,
-    hybridScore: null,
+    semanticScore: 89,
+    hybridScore: 91,
     scoreRecommendation: "strong_yes",
-    matchedSkills: [],
+    matchedSkills: ["Interview coordination", "Stakeholder communication", "Process ownership"],
     missingSkills: [],
-    strengths: [],
+    strengths: [
+      "Operational background aligns closely with the high-volume recruiting support needs in the job.",
+      "Resume examples show clear ownership of logistics, communications, and handoff reliability.",
+      "Low-risk recruiter recommendation because the candidate already operates in similar team rhythms.",
+    ],
     gaps: [],
-    recommendationSummary: null,
-    recruiterSummary: null,
+    recommendationSummary:
+      "Clear hire. The candidate covers the execution-heavy workflow needs with very little ramp risk.",
+    recruiterSummary:
+      "Exceptionally recruiter-friendly profile: organized, execution-oriented, and already fluent in the kinds of handoffs that keep high-volume hiring on track.",
     interviewKit: null,
     source: "Sourced",
     appliedAt: "2026-04-08T09:30:00.000Z",
@@ -99,15 +124,22 @@ const demoApplications: Application[] = [
     candidateId: "candidate-mateo-vargas",
     status: "OFFER",
     score: 89,
-    semanticScore: null,
-    hybridScore: null,
+    semanticScore: 84,
+    hybridScore: 87,
     scoreRecommendation: "yes",
-    matchedSkills: [],
-    missingSkills: [],
-    strengths: [],
-    gaps: [],
-    recommendationSummary: null,
-    recruiterSummary: null,
+    matchedSkills: ["Revenue operations", "Forecasting", "Cross-functional planning"],
+    missingSkills: ["Recruiting-adjacent operations exposure"],
+    strengths: [
+      "Strong operational rigor and cross-functional planning history make the late-stage case easy to support.",
+      "Candidate has enough systems and process leadership to ramp into complex tooling quickly.",
+    ],
+    gaps: [
+      "Less direct evidence of working in recruiting or talent-adjacent operational environments.",
+    ],
+    recommendationSummary:
+      "Good offer-stage candidate with transferable systems strength. Final conversations should validate domain adaptability.",
+    recruiterSummary:
+      "Solid late-stage revops profile with reliable operating depth. Recruiter positioning should focus on systems leadership and confirm comfort with talent-side workflows.",
     interviewKit: null,
     source: "Recruiter outreach",
     appliedAt: "2026-04-04T13:20:00.000Z",
@@ -115,7 +147,7 @@ const demoApplications: Application[] = [
   },
 ];
 
-function sortApplications(applications: Application[]) {
+function sortApplications<T extends Application>(applications: T[]) {
   return [...applications].sort(
     (left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
   );
@@ -138,6 +170,17 @@ function ensureStorageSeed() {
 
 export function formatApplicationStatus(status: ApplicationStatus) {
   return status.toLowerCase().replace(/^./, (character) => character.toUpperCase());
+}
+
+export function formatScoreRecommendation(recommendation: string | null) {
+  if (!recommendation) {
+    return "Awaiting AI recommendation";
+  }
+
+  return recommendation
+    .split("_")
+    .map((part) => part.replace(/^./, (character) => character.toUpperCase()))
+    .join(" ");
 }
 
 export function formatApplicationDate(timestamp: string) {
@@ -167,6 +210,49 @@ export function formatApplicationRelativeUpdate(timestamp: string) {
 
 export function isTerminalApplicationStatus(status: ApplicationStatus) {
   return status === "HIRED" || status === "REJECTED";
+}
+
+export function getApplicationRankingScore(
+  application: Application,
+  ranking: ApplicationRankingOption,
+) {
+  if (ranking === "semantic") {
+    return application.semanticScore;
+  }
+
+  if (ranking === "hybrid") {
+    return application.hybridScore;
+  }
+
+  return application.score;
+}
+
+export function formatApplicationScore(value: number | null) {
+  return value === null ? "Pending" : `${Math.round(value)}/100`;
+}
+
+export function sortApplicationsByRanking<T extends Application>(
+  applications: T[],
+  ranking: ApplicationRankingOption,
+): T[];
+export function sortApplicationsByRanking<T extends Application>(
+  applications: T[],
+  ranking: ApplicationRankingOption,
+) {
+  if (ranking === "updated") {
+    return sortApplications(applications);
+  }
+
+  return [...applications].sort((left, right) => {
+    const leftScore = getApplicationRankingScore(left, ranking) ?? Number.NEGATIVE_INFINITY;
+    const rightScore = getApplicationRankingScore(right, ranking) ?? Number.NEGATIVE_INFINITY;
+
+    if (rightScore !== leftScore) {
+      return rightScore - leftScore;
+    }
+
+    return new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime();
+  });
 }
 
 export function readApplicationsFromStorage() {
@@ -209,6 +295,7 @@ function writeApplicationsToStorage(applications: Application[]) {
 function normalizeApplication(application: Application): Application {
   return {
     ...application,
+    score: application.score ?? null,
     semanticScore: application.semanticScore ?? null,
     hybridScore: application.hybridScore ?? null,
     scoreRecommendation: application.scoreRecommendation ?? null,

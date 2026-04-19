@@ -704,7 +704,12 @@ button {
 
 .applications-toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(180px, 220px) minmax(180px, 240px);
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(170px, 210px)
+    minmax(170px, 230px)
+    minmax(160px, 200px)
+    minmax(160px, 200px);
   gap: 18px;
 }
 
@@ -839,6 +844,129 @@ button {
   padding: 22px;
   border: 1px solid rgba(20, 38, 29, 0.08);
   background: rgba(255, 255, 255, 0.56);
+}
+
+.application-ranking-shell,
+.application-ranking-list,
+.application-score-grid,
+.application-insight-grid,
+.application-ai-summary {
+  display: grid;
+  gap: 18px;
+}
+
+.application-ranking-feature,
+.application-ranking-card,
+.application-score-card,
+.application-insight-card,
+.application-ai-summary-card {
+  border-radius: 22px;
+}
+
+.application-ranking-feature,
+.application-ranking-card {
+  padding: 22px;
+  border: 1px solid rgba(20, 38, 29, 0.08);
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.application-ranking-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 360px);
+  gap: 20px;
+  background:
+    linear-gradient(160deg, rgba(214, 107, 45, 0.12), rgba(255, 255, 255, 0.72)),
+    rgba(255, 255, 255, 0.56);
+}
+
+.application-ranking-feature h3,
+.application-ranking-card h3 {
+  margin: 10px 0 0;
+}
+
+.application-ranking-feature p,
+.application-ranking-card p,
+.application-insight-card li,
+.application-ai-summary-card strong {
+  color: var(--text-muted);
+  line-height: 1.7;
+}
+
+.application-ranking-card-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+}
+
+.application-ranking-index {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.2rem;
+  background: rgba(214, 107, 45, 0.14);
+  color: #8a4319;
+}
+
+.application-score-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.application-score-grid-detail {
+  margin-top: 18px;
+}
+
+.application-score-card,
+.application-insight-card,
+.application-ai-summary-card {
+  padding: 18px;
+  border: 1px solid rgba(20, 38, 29, 0.08);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.application-score-card {
+  display: grid;
+  gap: 8px;
+}
+
+.application-score-card span,
+.application-insight-card span,
+.application-ai-summary-card span {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.application-score-card strong {
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.7rem;
+  letter-spacing: -0.05em;
+}
+
+.application-insight-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.application-insight-grid-detail {
+  margin-top: 18px;
+}
+
+.application-insight-list {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 10px;
+}
+
+.application-ai-summary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.application-ai-summary-card {
+  display: grid;
+  gap: 10px;
 }
 
 .candidate-card h3 {
@@ -1181,7 +1309,11 @@ button {
   .candidate-detail-grid,
   .candidate-profile-grid,
   .application-detail-grid,
-  .application-profile-grid {
+  .application-profile-grid,
+  .application-score-grid,
+  .application-insight-grid,
+  .application-ai-summary,
+  .application-ranking-feature {
     grid-template-columns: 1fr;
   }
 
@@ -1225,6 +1357,10 @@ button {
   .application-card-footer {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .application-ranking-card-top {
+    grid-template-columns: 1fr;
   }
 
   .upload-field-shell {

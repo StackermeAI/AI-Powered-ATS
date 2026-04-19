@@ -5,8 +5,10 @@ import { useEffect, useState } from "react";
 
 import {
   DEFAULT_APPLICATION_PIPELINE,
+  formatApplicationScore,
   formatApplicationDate,
   formatApplicationRelativeUpdate,
+  formatScoreRecommendation,
   isTerminalApplicationStatus,
   type ApplicationStage,
 } from "@/lib/applications";
@@ -131,10 +133,8 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
               <strong>{application.candidate.email}</strong>
             </div>
             <div className="candidate-profile-card">
-              <span>Score</span>
-              <strong>
-                {application.score !== null ? application.score : "Awaiting recruiter score"}
-              </strong>
+              <span>Recommendation</span>
+              <strong>{formatScoreRecommendation(application.scoreRecommendation)}</strong>
             </div>
             <div className="candidate-profile-card candidate-profile-card-wide">
               <span>Candidate headline</span>
@@ -142,6 +142,21 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
                 {application.candidate.headline ??
                   "Recruiter summary has not been added for this candidate yet."}
               </strong>
+            </div>
+          </div>
+
+          <div className="application-score-grid application-score-grid-detail">
+            <div className="application-score-card">
+              <span>AI score</span>
+              <strong>{formatApplicationScore(application.score)}</strong>
+            </div>
+            <div className="application-score-card">
+              <span>Semantic score</span>
+              <strong>{formatApplicationScore(application.semanticScore)}</strong>
+            </div>
+            <div className="application-score-card">
+              <span>Hybrid score</span>
+              <strong>{formatApplicationScore(application.hybridScore)}</strong>
             </div>
           </div>
         </article>
@@ -191,6 +206,86 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
             ))}
           </ul>
         </article>
+      </section>
+
+      <section className="section-card">
+        <div className="section-heading">
+          <div>
+            <h2>AI assessment</h2>
+            <p>Give recruiters a concise read on why this candidate is rising or slipping.</p>
+          </div>
+          <span className="section-badge">AI review</span>
+        </div>
+
+        <div className="application-ai-summary">
+          <div className="application-ai-summary-card">
+            <span>Recruiter summary</span>
+            <strong>
+              {application.recruiterSummary ??
+                "A recruiter-friendly summary will appear here after AI summary generation runs."}
+            </strong>
+          </div>
+
+          <div className="application-ai-summary-card">
+            <span>Concise explanation</span>
+            <strong>
+              {application.recommendationSummary ??
+                "A concise explanation will appear here after scoring is complete."}
+            </strong>
+          </div>
+        </div>
+
+        <div className="application-insight-grid application-insight-grid-detail">
+          <div className="application-insight-card">
+            <span>Strengths</span>
+            <ul className="application-insight-list">
+              {(application.strengths.length > 0
+                ? application.strengths
+                : ["AI strengths will appear here once a score has been generated."]
+              ).map((strength) => (
+                <li key={strength}>{strength}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="application-insight-card">
+            <span>Gaps</span>
+            <ul className="application-insight-list">
+              {(application.gaps.length > 0
+                ? application.gaps
+                : ["No major recruiter-facing gaps are stored for this application yet."]
+              ).map((gap) => (
+                <li key={gap}>{gap}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className="application-insight-grid application-insight-grid-detail">
+          <div className="application-insight-card">
+            <span>Matched skills</span>
+            <ul className="application-insight-list">
+              {(application.matchedSkills.length > 0
+                ? application.matchedSkills
+                : ["Matched skills will appear once parsed resume and job data are compared."]
+              ).map((skill) => (
+                <li key={skill}>{skill}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="application-insight-card">
+            <span>Missing skills</span>
+            <ul className="application-insight-list">
+              {(application.missingSkills.length > 0
+                ? application.missingSkills
+                : ["No missing skills are recorded for this application yet."]
+              ).map((skill) => (
+                <li key={skill}>{skill}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
       </section>
 
       <section className="section-card">
