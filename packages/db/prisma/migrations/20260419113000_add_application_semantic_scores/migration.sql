@@ -1,0 +1,3 @@
+ALTER TABLE "Application"
+ADD COLUMN "semanticScore" DOUBLE PRECISION,
+ADD COLUMN "hybridScore" DOUBLE PRECISION;
