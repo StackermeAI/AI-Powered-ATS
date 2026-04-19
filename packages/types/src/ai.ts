@@ -42,6 +42,10 @@ export type CandidateScoreResult = {
   recommendationSummary: string;
 };
 
+export type RecruiterSummaryResult = {
+  recruiterSummary: string;
+};
+
 export type InterviewPlan = {
   opening: string;
   focusAreas: string[];

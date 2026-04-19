@@ -39,6 +39,13 @@ const demoApplications: Application[] = [
     candidateId: "candidate-rina-solis",
     status: "INTERVIEW",
     score: 91,
+    scoreRecommendation: "strong_yes",
+    matchedSkills: [],
+    missingSkills: [],
+    strengths: [],
+    gaps: [],
+    recommendationSummary: null,
+    recruiterSummary: null,
     source: "Referral",
     appliedAt: "2026-04-11T10:00:00.000Z",
     updatedAt: "2026-04-16T07:30:00.000Z",
@@ -49,6 +56,13 @@ const demoApplications: Application[] = [
     candidateId: "candidate-elliot-tan",
     status: "SCREENING",
     score: 87,
+    scoreRecommendation: "yes",
+    matchedSkills: [],
+    missingSkills: [],
+    strengths: [],
+    gaps: [],
+    recommendationSummary: null,
+    recruiterSummary: null,
     source: "Inbound",
     appliedAt: "2026-04-10T15:00:00.000Z",
     updatedAt: "2026-04-15T12:45:00.000Z",
@@ -59,6 +73,13 @@ const demoApplications: Application[] = [
     candidateId: "candidate-khadija-noor",
     status: "HIRED",
     score: 93,
+    scoreRecommendation: "strong_yes",
+    matchedSkills: [],
+    missingSkills: [],
+    strengths: [],
+    gaps: [],
+    recommendationSummary: null,
+    recruiterSummary: null,
     source: "Sourced",
     appliedAt: "2026-04-08T09:30:00.000Z",
     updatedAt: "2026-04-13T09:00:00.000Z",
@@ -69,6 +90,13 @@ const demoApplications: Application[] = [
     candidateId: "candidate-mateo-vargas",
     status: "OFFER",
     score: 89,
+    scoreRecommendation: "yes",
+    matchedSkills: [],
+    missingSkills: [],
+    strengths: [],
+    gaps: [],
+    recommendationSummary: null,
+    recruiterSummary: null,
     source: "Recruiter outreach",
     appliedAt: "2026-04-04T13:20:00.000Z",
     updatedAt: "2026-04-14T11:20:00.000Z",
@@ -153,7 +181,7 @@ export function readApplicationsFromStorage() {
       return sortApplications(demoApplications);
     }
 
-    return sortApplications(parsed);
+    return sortApplications(parsed.map((application) => normalizeApplication(application)));
   } catch {
     window.localStorage.setItem(APPLICATIONS_STORAGE_KEY, JSON.stringify(demoApplications));
     return sortApplications(demoApplications);
@@ -164,6 +192,19 @@ function writeApplicationsToStorage(applications: Application[]) {
   const nextApplications = sortApplications(applications);
   window.localStorage.setItem(APPLICATIONS_STORAGE_KEY, JSON.stringify(nextApplications));
   return nextApplications;
+}
+
+function normalizeApplication(application: Application): Application {
+  return {
+    ...application,
+    scoreRecommendation: application.scoreRecommendation ?? null,
+    matchedSkills: application.matchedSkills ?? [],
+    missingSkills: application.missingSkills ?? [],
+    strengths: application.strengths ?? [],
+    gaps: application.gaps ?? [],
+    recommendationSummary: application.recommendationSummary ?? null,
+    recruiterSummary: application.recruiterSummary ?? null,
+  };
 }
 
 export function readApplicationDetailsFromStorage() {

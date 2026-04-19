@@ -4,3 +4,4 @@ export * from "./interview.service";
 export * from "./job.service";
 export * from "./resume.service";
 export * from "./scoring.service";
+export * from "./summary.service";
