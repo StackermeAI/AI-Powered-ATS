@@ -3,8 +3,8 @@ import { buildInterviewGeneratePrompt } from "../prompts/interview.generate";
 import type { InterviewPlan } from "../schemas/interview.schema";
 
 type InterviewPlanInput = {
-  jobSummary: string;
-  candidateSummary: string;
+  parsedJob: string;
+  parsedResume: string;
 };
 
 export class InterviewService {
