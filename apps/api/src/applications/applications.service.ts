@@ -4,9 +4,11 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import type { ResumeParseResult } from "@ai-powered-ats/ai";
 import {
   ApplicationStatus,
   JobStatus,
+  type Prisma,
   type Application,
   type Candidate,
   type Job,
@@ -14,6 +16,7 @@ import {
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
+import { parseStoredResumeData } from "../uploads/resume-parsed-data";
 import { DEFAULT_APPLICATION_PIPELINE, TERMINAL_APPLICATION_STATUSES } from "./application-stage.constants";
 import { ApplyToJobDto } from "./dto/apply-to-job.dto";
 import { ListApplicationsDto } from "./dto/list-applications.dto";
@@ -53,6 +56,7 @@ export type SerializedApplicationDetail = SerializedApplication & {
       version: number;
       isCurrent: boolean;
       extractedText: string | null;
+      parsedData: ResumeParseResult | null;
       createdAt: string;
     }>;
     currentResume: {
@@ -69,6 +73,7 @@ export type SerializedApplicationDetail = SerializedApplication & {
       version: number;
       isCurrent: boolean;
       extractedText: string | null;
+      parsedData: ResumeParseResult | null;
       createdAt: string;
     } | null;
     createdAt: string;
@@ -95,6 +100,7 @@ type ResumeRecord = {
   fileName: string;
   fileUrl: string;
   extractedText: string | null;
+  parsedData?: Prisma.JsonValue | null;
   createdAt: Date;
   applicationId?: string | null;
   mimeType?: string | null;
@@ -596,6 +602,7 @@ export class ApplicationsService {
       version: resume.version ?? 1,
       isCurrent: resume.isCurrent ?? false,
       extractedText: resume.extractedText,
+      parsedData: parseStoredResumeData(resume.parsedData),
       createdAt: resume.createdAt.toISOString(),
     };
   }

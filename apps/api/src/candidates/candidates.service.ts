@@ -4,11 +4,14 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import type { ResumeParseResult } from "@ai-powered-ats/ai";
 import type { Candidate } from "@ai-powered-ats/db";
+import type { Prisma } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateCandidateDto } from "./dto/create-candidate.dto";
+import { parseStoredResumeData } from "../uploads/resume-parsed-data";
 
 export type SerializedResume = {
   id: string;
@@ -24,6 +27,7 @@ export type SerializedResume = {
   version: number;
   isCurrent: boolean;
   extractedText: string | null;
+  parsedData: ResumeParseResult | null;
   createdAt: string;
 };
 
@@ -49,6 +53,7 @@ type ResumeRecord = {
   fileName: string;
   fileUrl: string;
   extractedText: string | null;
+  parsedData?: Prisma.JsonValue | null;
   createdAt: Date;
   applicationId?: string | null;
   mimeType?: string | null;
@@ -256,6 +261,7 @@ export class CandidatesService {
       version: resume.version ?? 1,
       isCurrent: resume.isCurrent ?? false,
       extractedText: resume.extractedText,
+      parsedData: parseStoredResumeData(resume.parsedData),
       createdAt: resume.createdAt.toISOString(),
     };
   }
