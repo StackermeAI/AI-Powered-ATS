@@ -109,6 +109,7 @@ model Application {
   gaps                  String[]          @default([])
   recommendationSummary String?
   recruiterSummary      String?
+  interviewKit          Json?
   source                String?
   appliedAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
