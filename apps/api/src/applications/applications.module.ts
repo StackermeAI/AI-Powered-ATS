@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 
+import { AiModule } from "../modules/ai/ai.module";
 import { ApplicationInterviewKitService } from "./application-interview-kit.service";
 import { ApplicationScoringService } from "./application-scoring.service";
 import { ApplicationSummaryService } from "./application-summary.service";
@@ -7,6 +8,7 @@ import { ApplicationsController } from "./applications.controller";
 import { ApplicationsService } from "./applications.service";
 
 @Module({
+  imports: [AiModule],
   controllers: [ApplicationsController],
   providers: [
     ApplicationsService,
