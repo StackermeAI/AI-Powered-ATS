@@ -7,6 +7,7 @@ import {
 import { JobStatus, type Job, type Prisma } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { EmbeddingVectorService } from "../modules/ai/embedding-vector.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { slugify } from "../utils/slugify";
 import { CreateJobDto } from "./dto/create-job.dto";
@@ -48,6 +49,7 @@ export class JobsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jobParserService: JobParserService,
+    private readonly embeddingVectorService: EmbeddingVectorService,
   ) {}
 
   async createJob(currentUser: AuthenticatedUser, createJobDto: CreateJobDto) {
@@ -67,6 +69,18 @@ export class JobsService {
         preferredSkills: parsedJob.preferredSkills,
         status: JobStatus.DRAFT,
       },
+    });
+    await this.embeddingVectorService.upsertJobVector({
+      entityId: job.id,
+      organizationId: job.organizationId,
+      title: job.title,
+      department: job.department,
+      location: job.location,
+      employmentType: job.employmentType,
+      experienceLevel: job.experienceLevel,
+      description: job.description,
+      requiredSkills: job.requiredSkills,
+      preferredSkills: job.preferredSkills,
     });
 
     return this.serializeJob(job);
@@ -158,6 +172,18 @@ export class JobsService {
     const updatedJob = await this.prisma.job.update({
       where: { id: existingJob.id },
       data: updateData,
+    });
+    await this.embeddingVectorService.upsertJobVector({
+      entityId: updatedJob.id,
+      organizationId: updatedJob.organizationId,
+      title: updatedJob.title,
+      department: updatedJob.department,
+      location: updatedJob.location,
+      employmentType: updatedJob.employmentType,
+      experienceLevel: updatedJob.experienceLevel,
+      description: updatedJob.description,
+      requiredSkills: updatedJob.requiredSkills,
+      preferredSkills: updatedJob.preferredSkills,
     });
 
     return this.serializeJob(updatedJob);

@@ -34,6 +34,12 @@ enum InterviewStatus {
   CANCELLED
 }
 
+enum EmbeddingEntityType {
+  JOB
+  RESUME
+  CANDIDATE
+}
+
 model Organization {
   id         String      @id @default(uuid())
   name       String
@@ -43,6 +49,7 @@ model Organization {
   users      User[]
   jobs       Job[]
   candidates Candidate[]
+  embeddings EmbeddingVector[]
 }
 
 model User {
@@ -167,4 +174,22 @@ model Note {
   author        User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
   candidate     Candidate?   @relation(fields: [candidateId], references: [id], onDelete: SetNull)
   application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+}
+
+model EmbeddingVector {
+  id             String              @id @default(uuid())
+  organizationId String
+  entityType     EmbeddingEntityType
+  entityId       String
+  sourceText     String
+  contentHash    String
+  model          String
+  dimensions     Int
+  vector         Float[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([entityType, entityId])
+  @@index([organizationId, entityType])
 }
