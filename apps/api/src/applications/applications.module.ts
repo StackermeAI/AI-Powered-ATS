@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 
+import { ApplicationInterviewKitService } from "./application-interview-kit.service";
 import { ApplicationScoringService } from "./application-scoring.service";
 import { ApplicationSummaryService } from "./application-summary.service";
 import { ApplicationsController } from "./applications.controller";
@@ -7,7 +8,17 @@ import { ApplicationsService } from "./applications.service";
 
 @Module({
   controllers: [ApplicationsController],
-  providers: [ApplicationsService, ApplicationScoringService, ApplicationSummaryService],
-  exports: [ApplicationsService, ApplicationScoringService, ApplicationSummaryService],
+  providers: [
+    ApplicationsService,
+    ApplicationScoringService,
+    ApplicationSummaryService,
+    ApplicationInterviewKitService,
+  ],
+  exports: [
+    ApplicationsService,
+    ApplicationScoringService,
+    ApplicationSummaryService,
+    ApplicationInterviewKitService,
+  ],
 })
 export class ApplicationsModule {}

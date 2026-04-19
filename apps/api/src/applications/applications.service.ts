@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import type { CandidateScoreResult, ResumeParseResult } from "@ai-powered-ats/ai";
+import type { CandidateScoreResult, InterviewPlan, ResumeParseResult } from "@ai-powered-ats/ai";
 import {
   ApplicationStatus,
   JobStatus,
@@ -17,6 +17,8 @@ import {
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
 import { parseStoredResumeData } from "../uploads/resume-parsed-data";
+import { parseStoredInterviewKit } from "./application-interview-kit";
+import { ApplicationInterviewKitService } from "./application-interview-kit.service";
 import { ApplicationScoringService } from "./application-scoring.service";
 import { ApplicationSummaryService } from "./application-summary.service";
 import { DEFAULT_APPLICATION_PIPELINE, TERMINAL_APPLICATION_STATUSES } from "./application-stage.constants";
@@ -38,6 +40,7 @@ export type SerializedApplication = {
   gaps: string[];
   recommendationSummary: string | null;
   recruiterSummary: string | null;
+  interviewKit: InterviewPlan | null;
   source: string | null;
   appliedAt: string;
   updatedAt: string;
@@ -128,6 +131,7 @@ export class ApplicationsService {
     private readonly prisma: PrismaService,
     private readonly applicationScoringService: ApplicationScoringService,
     private readonly applicationSummaryService: ApplicationSummaryService,
+    private readonly applicationInterviewKitService: ApplicationInterviewKitService,
   ) {}
 
   getDefaultPipeline() {
@@ -399,6 +403,39 @@ export class ApplicationsService {
     return this.serializeApplicationDetail(updatedApplication);
   }
 
+  async generateInterviewKit(id: string, currentUser: AuthenticatedUser) {
+    const application = await this.findOrganizationApplicationOrFail(id, currentUser.organizationId);
+    const parsedResume = this.getParsedApplicationResume(application, "interview kit");
+    const parsedJob = this.buildParsedJobForAi(application.job);
+    const interviewKit = await this.applicationInterviewKitService.generateInterviewKit({
+      parsedJob,
+      parsedResume,
+    });
+
+    const updatedApplication = await this.prisma.application.update({
+      where: { id: application.id },
+      data: {
+        interviewKit,
+      },
+      include: {
+        candidate: {
+          include: {
+            resumes: {
+              orderBy: [
+                { isCurrent: "desc" },
+                { version: "desc" },
+                { createdAt: "desc" },
+              ],
+            },
+          },
+        },
+        job: true,
+      },
+    });
+
+    return this.serializeApplicationDetail(updatedApplication);
+  }
+
   async updateStage(
     id: string,
     currentUser: AuthenticatedUser,
@@ -645,6 +682,7 @@ export class ApplicationsService {
       gaps: application.gaps,
       recommendationSummary: application.recommendationSummary,
       recruiterSummary: application.recruiterSummary,
+      interviewKit: parseStoredInterviewKit(application.interviewKit),
       source: application.source,
       appliedAt: application.appliedAt.toISOString(),
       updatedAt: application.updatedAt.toISOString(),
@@ -762,13 +800,14 @@ export class ApplicationsService {
 
   private getParsedApplicationResume(
     application: Application & { candidate: Candidate & { resumes: ResumeRecord[] }; job: Job },
+    purpose = "AI summary",
   ) {
     const currentResume = application.candidate.resumes.find((resume) => resume.isCurrent)
       ?? application.candidate.resumes[0]
       ?? null;
 
     if (!currentResume) {
-      throw new BadRequestException("An AI summary requires a resume.");
+      throw new BadRequestException(`An ${purpose} requires a resume.`);
     }
 
     const parsedResume = parseStoredResumeData(currentResume.parsedData);

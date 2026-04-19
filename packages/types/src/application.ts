@@ -1,3 +1,4 @@
+import type { InterviewPlan } from "./ai";
 import type { CandidateProfile } from "./candidate";
 import type { Job } from "./job";
 
@@ -47,6 +48,7 @@ export type Application = {
   gaps: string[];
   recommendationSummary: string | null;
   recruiterSummary: string | null;
+  interviewKit: InterviewPlan | null;
   source: string | null;
   appliedAt: string;
   updatedAt: string;

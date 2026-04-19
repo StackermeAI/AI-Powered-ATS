@@ -62,6 +62,12 @@ export class ApplicationsController {
   }
 
   @Roles(UserRole.ADMIN, UserRole.RECRUITER)
+  @Post(":id/interview-kit")
+  generateInterviewKit(@Param("id") id: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    return this.applicationsService.generateInterviewKit(id, currentUser);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
   @Patch(":id/stage")
   updateStage(
     @Param("id") id: string,
