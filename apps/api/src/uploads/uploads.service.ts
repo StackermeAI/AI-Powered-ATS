@@ -133,6 +133,12 @@ export class UploadsService {
     return this.persistResumeUpload({
       applicationId,
       candidateId: candidate.id,
+      candidateProfile: {
+        fullName: candidate.fullName,
+        email: candidate.email,
+        phone: candidate.phone,
+        headline: candidate.headline,
+      },
       file: validatedFile,
       organizationId: candidate.organizationId,
     });
@@ -173,6 +179,12 @@ export class UploadsService {
     return this.persistResumeUpload({
       applicationId: application.id,
       candidateId: application.candidateId,
+      candidateProfile: {
+        fullName: application.candidate.fullName,
+        email: application.candidate.email,
+        phone: application.candidate.phone,
+        headline: application.candidate.headline,
+      },
       file: validatedFile,
       organizationId: application.candidate.organizationId,
     });
@@ -204,6 +216,12 @@ export class UploadsService {
     return this.persistResumeUpload({
       applicationId: application.id,
       candidateId: application.candidateId,
+      candidateProfile: {
+        fullName: application.candidate.fullName,
+        email: application.candidate.email,
+        phone: application.candidate.phone,
+        headline: application.candidate.headline,
+      },
       file: validatedFile,
       organizationId: application.candidate.organizationId,
     });
@@ -392,6 +410,12 @@ export class UploadsService {
   private async persistResumeUpload(input: {
     applicationId: string | null;
     candidateId: string;
+    candidateProfile: {
+      fullName: string;
+      email: string;
+      phone: string | null;
+      headline: string | null;
+    };
     file: {
       buffer: Buffer;
       mimeType: string;
@@ -410,6 +434,16 @@ export class UploadsService {
       entityId: resumeId,
       organizationId: input.organizationId,
       fileName: input.file.originalName,
+      extractedText: parsedResume.extractedText,
+      parsedData: parsedResume.parsedData,
+    });
+    const preparedCandidateVectorRecord = await this.embeddingVectorService.prepareCandidateVectorRecord({
+      entityId: input.candidateId,
+      organizationId: input.organizationId,
+      fullName: input.candidateProfile.fullName,
+      email: input.candidateProfile.email,
+      phone: input.candidateProfile.phone,
+      headline: input.candidateProfile.headline,
       extractedText: parsedResume.extractedText,
       parsedData: parsedResume.parsedData,
     });
@@ -458,6 +492,7 @@ export class UploadsService {
           },
         });
         await this.embeddingVectorService.savePreparedRecord(preparedVectorRecord, tx);
+        await this.embeddingVectorService.savePreparedRecord(preparedCandidateVectorRecord, tx);
 
         await tx.candidate.update({
           where: { id: input.candidateId },

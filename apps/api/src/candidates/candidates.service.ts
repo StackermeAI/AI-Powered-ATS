@@ -9,6 +9,7 @@ import type { Candidate } from "@ai-powered-ats/db";
 import type { Prisma } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { EmbeddingVectorService } from "../modules/ai/embedding-vector.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateCandidateDto } from "./dto/create-candidate.dto";
 import { parseStoredResumeData } from "../uploads/resume-parsed-data";
@@ -65,7 +66,10 @@ type ResumeRecord = {
 
 @Injectable()
 export class CandidatesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly embeddingVectorService: EmbeddingVectorService,
+  ) {}
 
   async createCandidate(currentUser: AuthenticatedUser, createCandidateDto: CreateCandidateDto) {
     const input = this.validateCreateCandidateInput(createCandidateDto);
@@ -88,6 +92,16 @@ export class CandidatesService {
         phone: input.phone,
         headline: input.headline,
       },
+    });
+    await this.embeddingVectorService.upsertCandidateVector({
+      entityId: candidate.id,
+      organizationId: candidate.organizationId,
+      fullName: candidate.fullName,
+      email: candidate.email,
+      phone: candidate.phone,
+      headline: candidate.headline,
+      extractedText: null,
+      parsedData: null,
     });
 
     return this.serializeCandidate(candidate);
