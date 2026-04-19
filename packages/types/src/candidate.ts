@@ -1,3 +1,5 @@
+import type { ResumeParseResult } from "./ai";
+
 export type Candidate = {
   id: string;
   organizationId: string;
@@ -23,6 +25,7 @@ export type Resume = {
   version: number;
   isCurrent: boolean;
   extractedText: string | null;
+  parsedData: ResumeParseResult | null;
   createdAt: string;
 };
 

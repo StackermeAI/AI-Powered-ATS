@@ -134,6 +134,7 @@ model Resume {
   version       Int          @default(1)
   isCurrent     Boolean      @default(false)
   extractedText String?
+  parsedData    Json?
   createdAt     DateTime     @default(now())
   candidate     Candidate    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)

@@ -6,12 +6,16 @@ import {
   NotFoundException,
   PayloadTooLargeException,
 } from "@nestjs/common";
+import type { ResumeParseResult } from "@ai-powered-ats/ai";
 import { JobStatus } from "@ai-powered-ats/db";
+import type { Prisma } from "@ai-powered-ats/db";
 import type { StreamableFile } from "@nestjs/common";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateSignedResumeUploadDto } from "./dto/create-signed-resume-upload.dto";
+import { parseStoredResumeData } from "./resume-parsed-data";
+import { ResumeParserService } from "./resume-parser.service";
 import {
   ACCEPTED_RESUME_EXTENSIONS,
   ACCEPTED_RESUME_MIME_TYPES,
@@ -44,6 +48,7 @@ export type SerializedUploadedResume = {
   version: number;
   isCurrent: boolean;
   extractedText: string | null;
+  parsedData: ResumeParseResult | null;
   createdAt: string;
 };
 
@@ -73,6 +78,7 @@ type ResumeRecord = {
   fileName: string;
   fileUrl: string;
   extractedText: string | null;
+  parsedData?: Prisma.JsonValue | null;
   createdAt: Date;
   applicationId?: string | null;
   mimeType?: string | null;
@@ -90,6 +96,7 @@ type ResumeDownloadRecord = {
   createdAt: Date;
   storagePath?: string | null;
   mimeType?: string | null;
+  parsedData?: Prisma.JsonValue | null;
   candidate: {
     organizationId: string;
   };
@@ -100,6 +107,7 @@ export class UploadsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly uploadsStorageService: UploadsStorageService,
+    private readonly resumeParserService: ResumeParserService,
   ) {}
 
   getResumeUploadRules() {
@@ -390,6 +398,11 @@ export class UploadsService {
     };
     organizationId: string;
   }) {
+    const parsedResume = await this.resumeParserService.parseUploadedResume({
+      buffer: input.file.buffer,
+      mimeType: input.file.mimeType,
+      originalName: input.file.originalName,
+    });
     const resumeId = randomUUID();
     const storagePath = this.uploadsStorageService.buildResumeObjectKey({
       applicationId: input.applicationId,
@@ -431,6 +444,8 @@ export class UploadsService {
             fileSizeBytes: input.file.size,
             version: nextVersion,
             isCurrent: true,
+            extractedText: parsedResume.extractedText,
+            parsedData: parsedResume.parsedData as Prisma.InputJsonValue,
           },
         });
 
@@ -695,6 +710,7 @@ export class UploadsService {
       version: resume.version ?? 1,
       isCurrent: resume.isCurrent ?? false,
       extractedText: resume.extractedText,
+      parsedData: parseStoredResumeData(resume.parsedData),
       createdAt: resume.createdAt.toISOString(),
     };
   }
