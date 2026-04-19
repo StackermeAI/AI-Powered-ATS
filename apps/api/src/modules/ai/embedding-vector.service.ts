@@ -34,6 +34,17 @@ type ResumeEmbeddingInput = {
   parsedData: ResumeParseResult | null;
 };
 
+type CandidateEmbeddingInput = {
+  entityId: string;
+  organizationId: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  headline: string | null;
+  extractedText: string | null;
+  parsedData: ResumeParseResult | null;
+};
+
 type PreparedEmbeddingInput = {
   entityId: string;
   entityType: EmbeddingEntityType;
@@ -86,12 +97,35 @@ export class EmbeddingVectorService {
     return this.upsertPreparedRecord(preparedRecord, prismaClient);
   }
 
+  async upsertCandidateVector(
+    input: CandidateEmbeddingInput,
+    prismaClient: PrismaClientLike = this.prisma,
+  ): Promise<EmbeddingVector> {
+    const preparedRecord = await this.prepareEmbeddingRecord({
+      entityId: input.entityId,
+      entityType: EmbeddingEntityType.CANDIDATE,
+      organizationId: input.organizationId,
+      sourceText: this.embeddingContentService.buildCandidateContent(input),
+    });
+
+    return this.upsertPreparedRecord(preparedRecord, prismaClient);
+  }
+
   async prepareResumeVectorRecord(input: ResumeEmbeddingInput) {
     return this.prepareEmbeddingRecord({
       entityId: input.entityId,
       entityType: EmbeddingEntityType.RESUME,
       organizationId: input.organizationId,
       sourceText: this.embeddingContentService.buildResumeContent(input),
+    });
+  }
+
+  async prepareCandidateVectorRecord(input: CandidateEmbeddingInput) {
+    return this.prepareEmbeddingRecord({
+      entityId: input.entityId,
+      entityType: EmbeddingEntityType.CANDIDATE,
+      organizationId: input.organizationId,
+      sourceText: this.embeddingContentService.buildCandidateContent(input),
     });
   }
 

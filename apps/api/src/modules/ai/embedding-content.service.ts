@@ -18,6 +18,15 @@ type ResumeEmbeddingContentInput = {
   parsedData: ResumeParseResult | null;
 };
 
+type CandidateEmbeddingContentInput = {
+  fullName: string;
+  email: string;
+  phone: string | null;
+  headline: string | null;
+  extractedText: string | null;
+  parsedData: ResumeParseResult | null;
+};
+
 @Injectable()
 export class EmbeddingContentService {
   buildJobContent(input: JobEmbeddingContentInput) {
@@ -60,6 +69,43 @@ export class EmbeddingContentService {
         `Resume file: ${input.fileName}`,
         parsedSummary,
         input.extractedText ? `Extracted text:\n${input.extractedText}` : null,
+      ]
+        .filter((value): value is string => Boolean(value))
+        .join("\n\n"),
+    );
+  }
+
+  buildCandidateContent(input: CandidateEmbeddingContentInput) {
+    const parsedResumeSummary = input.parsedData
+      ? [
+          input.parsedData.summary ? `Summary: ${input.parsedData.summary}` : null,
+          input.parsedData.location ? `Location: ${input.parsedData.location}` : null,
+          input.parsedData.skills.length > 0
+            ? `Skills: ${input.parsedData.skills.join(", ")}`
+            : null,
+          input.parsedData.experience.length > 0
+            ? `Experience: ${input.parsedData.experience
+                .map((entry) => `${entry.title} at ${entry.company}`)
+                .join("; ")}`
+            : null,
+          input.parsedData.education.length > 0
+            ? `Education: ${input.parsedData.education
+                .map((entry) => `${entry.degree} at ${entry.institution}`)
+                .join("; ")}`
+            : null,
+        ]
+          .filter((value): value is string => Boolean(value))
+          .join("\n")
+      : null;
+
+    return this.normalizeContent(
+      [
+        `Candidate name: ${input.fullName}`,
+        `Email: ${input.email}`,
+        input.phone ? `Phone: ${input.phone}` : null,
+        input.headline ? `Headline: ${input.headline}` : null,
+        parsedResumeSummary,
+        input.extractedText ? `Resume text:\n${input.extractedText}` : null,
       ]
         .filter((value): value is string => Boolean(value))
         .join("\n\n"),
