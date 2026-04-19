@@ -25,7 +25,10 @@ export type Job = {
   department: string | null;
   location: string | null;
   employmentType: EmploymentType | null;
+  experienceLevel: string | null;
   description: string;
+  requiredSkills: string[];
+  preferredSkills: string[];
   status: JobStatus;
   createdAt: string;
   updatedAt: string;

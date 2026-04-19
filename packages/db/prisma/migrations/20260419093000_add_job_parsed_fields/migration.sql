@@ -1,0 +1,4 @@
+ALTER TABLE "Job"
+ADD COLUMN "experienceLevel" TEXT,
+ADD COLUMN "requiredSkills" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+ADD COLUMN "preferredSkills" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

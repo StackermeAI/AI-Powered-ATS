@@ -5,10 +5,10 @@ export type JobParseResult = {
   department: string | null;
   location: string | null;
   employmentType: string | null;
-  seniority: string | null;
+  experienceLevel: string | null;
   summary: string;
   responsibilities: string[];
-  requirements: string[];
+  requiredSkills: string[];
   preferredSkills: string[];
 };
 
@@ -20,10 +20,10 @@ export const jobSchema: JsonSchema = {
     "department",
     "location",
     "employmentType",
-    "seniority",
+    "experienceLevel",
     "summary",
     "responsibilities",
-    "requirements",
+    "requiredSkills",
     "preferredSkills",
   ],
   properties: {
@@ -31,13 +31,13 @@ export const jobSchema: JsonSchema = {
     department: { type: ["string", "null"] },
     location: { type: ["string", "null"] },
     employmentType: { type: ["string", "null"] },
-    seniority: { type: ["string", "null"] },
+    experienceLevel: { type: ["string", "null"] },
     summary: { type: "string" },
     responsibilities: {
       type: "array",
       items: { type: "string" },
     },
-    requirements: {
+    requiredSkills: {
       type: "array",
       items: { type: "string" },
     },

@@ -25,10 +25,10 @@ export type JobParseResult = {
   department: string | null;
   location: string | null;
   employmentType: string | null;
-  seniority: string | null;
+  experienceLevel: string | null;
   summary: string;
   responsibilities: string[];
-  requirements: string[];
+  requiredSkills: string[];
   preferredSkills: string[];
 };
 
