@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import type { ResumeParseResult } from "@ai-powered-ats/ai";
+import type { CandidateScoreResult, ResumeParseResult } from "@ai-powered-ats/ai";
 import {
   ApplicationStatus,
   JobStatus,
@@ -17,6 +17,7 @@ import {
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
 import { parseStoredResumeData } from "../uploads/resume-parsed-data";
+import { ApplicationScoringService } from "./application-scoring.service";
 import { DEFAULT_APPLICATION_PIPELINE, TERMINAL_APPLICATION_STATUSES } from "./application-stage.constants";
 import { ApplyToJobDto } from "./dto/apply-to-job.dto";
 import { ListApplicationsDto } from "./dto/list-applications.dto";
@@ -29,6 +30,12 @@ export type SerializedApplication = {
   candidateId: string;
   status: ApplicationStatus;
   score: number | null;
+  scoreRecommendation: string | null;
+  matchedSkills: string[];
+  missingSkills: string[];
+  strengths: string[];
+  gaps: string[];
+  recommendationSummary: string | null;
   source: string | null;
   appliedAt: string;
   updatedAt: string;
@@ -87,7 +94,10 @@ export type SerializedApplicationDetail = SerializedApplication & {
     department: string | null;
     location: string | null;
     employmentType: string | null;
+    experienceLevel: string | null;
     description: string;
+    requiredSkills: string[];
+    preferredSkills: string[];
     status: string;
     createdAt: string;
     updatedAt: string;
@@ -112,7 +122,10 @@ type ResumeRecord = {
 
 @Injectable()
 export class ApplicationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly applicationScoringService: ApplicationScoringService,
+  ) {}
 
   getDefaultPipeline() {
     return DEFAULT_APPLICATION_PIPELINE;
@@ -300,6 +313,87 @@ export class ApplicationsService {
     }
 
     return this.serializeApplicationDetail(application);
+  }
+
+  async scoreApplication(id: string, currentUser: AuthenticatedUser) {
+    const application = await this.prisma.application.findFirst({
+      where: {
+        id,
+        candidate: {
+          organizationId: currentUser.organizationId,
+        },
+        job: {
+          organizationId: currentUser.organizationId,
+        },
+      },
+      include: {
+        candidate: {
+          include: {
+            resumes: {
+              orderBy: [
+                { isCurrent: "desc" },
+                { version: "desc" },
+                { createdAt: "desc" },
+              ],
+            },
+          },
+        },
+        job: true,
+      },
+    });
+
+    if (!application) {
+      throw new NotFoundException("Application not found");
+    }
+
+    const currentResume = application.candidate.resumes.find((resume) => resume.isCurrent)
+      ?? application.candidate.resumes[0]
+      ?? null;
+
+    if (!currentResume) {
+      throw new BadRequestException("A scored application requires a resume.");
+    }
+
+    const parsedResume = parseStoredResumeData(currentResume.parsedData);
+
+    if (!parsedResume) {
+      throw new BadRequestException("The current resume has not been parsed yet.");
+    }
+
+    const scoreResult = await this.applicationScoringService.scoreApplication({
+      parsedJob: {
+        title: application.job.title,
+        department: application.job.department,
+        location: application.job.location,
+        employmentType: application.job.employmentType,
+        experienceLevel: application.job.experienceLevel,
+        requiredSkills: application.job.requiredSkills,
+        preferredSkills: application.job.preferredSkills,
+        description: application.job.description,
+      },
+      parsedResume,
+    });
+
+    const updatedApplication = await this.prisma.application.update({
+      where: { id: application.id },
+      data: this.buildApplicationScoreUpdate(scoreResult),
+      include: {
+        candidate: {
+          include: {
+            resumes: {
+              orderBy: [
+                { isCurrent: "desc" },
+                { version: "desc" },
+                { createdAt: "desc" },
+              ],
+            },
+          },
+        },
+        job: true,
+      },
+    });
+
+    return this.serializeApplicationDetail(updatedApplication);
   }
 
   async updateStage(
@@ -541,6 +635,12 @@ export class ApplicationsService {
       candidateId: application.candidateId,
       status: application.status,
       score: application.score,
+      scoreRecommendation: application.scoreRecommendation,
+      matchedSkills: application.matchedSkills,
+      missingSkills: application.missingSkills,
+      strengths: application.strengths,
+      gaps: application.gaps,
+      recommendationSummary: application.recommendationSummary,
       source: application.source,
       appliedAt: application.appliedAt.toISOString(),
       updatedAt: application.updatedAt.toISOString(),
@@ -576,7 +676,10 @@ export class ApplicationsService {
         department: application.job.department,
         location: application.job.location,
         employmentType: application.job.employmentType,
+        experienceLevel: application.job.experienceLevel,
         description: application.job.description,
+        requiredSkills: application.job.requiredSkills,
+        preferredSkills: application.job.preferredSkills,
         status: application.job.status,
         createdAt: application.job.createdAt.toISOString(),
         updatedAt: application.job.updatedAt.toISOString(),
@@ -604,6 +707,18 @@ export class ApplicationsService {
       extractedText: resume.extractedText,
       parsedData: parseStoredResumeData(resume.parsedData),
       createdAt: resume.createdAt.toISOString(),
+    };
+  }
+
+  private buildApplicationScoreUpdate(scoreResult: CandidateScoreResult) {
+    return {
+      score: scoreResult.overallScore,
+      scoreRecommendation: scoreResult.recommendation,
+      matchedSkills: scoreResult.matchedSkills,
+      missingSkills: scoreResult.missingSkills,
+      strengths: scoreResult.strengths,
+      gaps: scoreResult.gaps,
+      recommendationSummary: scoreResult.recommendationSummary,
     };
   }
 }

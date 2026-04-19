@@ -40,6 +40,12 @@ export type Application = {
   candidateId: string;
   status: ApplicationStatus;
   score: number | null;
+  scoreRecommendation: string | null;
+  matchedSkills: string[];
+  missingSkills: string[];
+  strengths: string[];
+  gaps: string[];
+  recommendationSummary: string | null;
   source: string | null;
   appliedAt: string;
   updatedAt: string;
