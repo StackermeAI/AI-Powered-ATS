@@ -14,6 +14,7 @@ import {
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { EmbeddingVectorService } from "../modules/ai/embedding-vector.service";
+import { SemanticMatchingService } from "../modules/ai/semantic-matching.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { parseStoredResumeData } from "../uploads/resume-parsed-data";
 import { parseStoredInterviewKit } from "./application-interview-kit";
@@ -32,6 +33,8 @@ export type SerializedApplication = {
   candidateId: string;
   status: ApplicationStatus;
   score: number | null;
+  semanticScore: number | null;
+  hybridScore: number | null;
   scoreRecommendation: string | null;
   matchedSkills: string[];
   missingSkills: string[];
@@ -143,6 +146,8 @@ type ApplicationDetailRecord = Prisma.ApplicationGetPayload<{
   include: typeof applicationDetailInclude;
 }>;
 
+type ApplicationRanking = "updated" | "semantic" | "hybrid";
+
 @Injectable()
 export class ApplicationsService {
   constructor(
@@ -151,6 +156,7 @@ export class ApplicationsService {
     private readonly applicationSummaryService: ApplicationSummaryService,
     private readonly applicationInterviewKitService: ApplicationInterviewKitService,
     private readonly embeddingVectorService: EmbeddingVectorService,
+    private readonly semanticMatchingService: SemanticMatchingService,
   ) {}
 
   getDefaultPipeline() {
@@ -278,7 +284,9 @@ export class ApplicationsService {
       ],
     });
 
-    return applications.map((application) => this.serializeApplicationDetail(application));
+    const rankedApplications = this.sortApplicationsForRanking(applications, filters.ranking);
+
+    return rankedApplications.map((application) => this.serializeApplicationDetail(application));
   }
 
   async getApplicationById(id: string, currentUser: AuthenticatedUser) {
@@ -316,11 +324,19 @@ export class ApplicationsService {
       parsedResume,
       scoreResult,
     });
+    const semanticMatch = await this.semanticMatchingService.matchCandidateToJob({
+      candidateId: application.candidateId,
+      jobId: application.jobId,
+      organizationId: application.candidate.organizationId,
+      aiScore: scoreResult.overallScore,
+    });
 
     const updatedApplication = await this.prisma.application.update({
       where: { id: application.id },
       data: {
         ...this.buildApplicationScoreUpdate(scoreResult),
+        semanticScore: semanticMatch.semanticScore,
+        hybridScore: semanticMatch.hybridScore,
         recruiterSummary: recruiterSummary.recruiterSummary,
       },
       include: applicationDetailInclude,
@@ -344,11 +360,19 @@ export class ApplicationsService {
       parsedResume,
       scoreResult,
     });
+    const semanticMatch = await this.semanticMatchingService.matchCandidateToJob({
+      candidateId: application.candidateId,
+      jobId: application.jobId,
+      organizationId: application.candidate.organizationId,
+      aiScore: scoreResult.overallScore,
+    });
 
     const updatedApplication = await this.prisma.application.update({
       where: { id: application.id },
       data: {
         ...(application.score === null ? this.buildApplicationScoreUpdate(scoreResult) : {}),
+        semanticScore: semanticMatch.semanticScore,
+        hybridScore: semanticMatch.hybridScore,
         recruiterSummary: recruiterSummary.recruiterSummary,
       },
       include: applicationDetailInclude,
@@ -370,6 +394,27 @@ export class ApplicationsService {
       where: { id: application.id },
       data: {
         interviewKit,
+      },
+      include: applicationDetailInclude,
+    });
+
+    return this.serializeApplicationDetail(updatedApplication);
+  }
+
+  async matchApplication(id: string, currentUser: AuthenticatedUser) {
+    const application = await this.findOrganizationApplicationOrFail(id, currentUser.organizationId);
+    const semanticMatch = await this.semanticMatchingService.matchCandidateToJob({
+      candidateId: application.candidateId,
+      jobId: application.jobId,
+      organizationId: application.candidate.organizationId,
+      aiScore: application.score,
+    });
+
+    const updatedApplication = await this.prisma.application.update({
+      where: { id: application.id },
+      data: {
+        semanticScore: semanticMatch.semanticScore,
+        hybridScore: semanticMatch.hybridScore,
       },
       include: applicationDetailInclude,
     });
@@ -476,6 +521,7 @@ export class ApplicationsService {
       status: this.normalizeOptionalStatus(listApplicationsDto?.status),
       jobId: this.normalizeOptionalId(listApplicationsDto?.jobId, "jobId"),
       candidateId: this.normalizeOptionalId(listApplicationsDto?.candidateId, "candidateId"),
+      ranking: this.normalizeApplicationRanking(listApplicationsDto?.ranking),
     };
   }
 
@@ -551,6 +597,18 @@ export class ApplicationsService {
     return value;
   }
 
+  private normalizeApplicationRanking(value: unknown): ApplicationRanking {
+    if (value === undefined || value === null || value === "") {
+      return "updated";
+    }
+
+    if (value !== "updated" && value !== "semantic" && value !== "hybrid") {
+      throw new BadRequestException("ranking must be one of: updated, semantic, hybrid");
+    }
+
+    return value;
+  }
+
   private normalizeEmail(value: unknown) {
     const email = this.requireString(value, "email", 5).toLowerCase();
 
@@ -590,6 +648,8 @@ export class ApplicationsService {
       candidateId: application.candidateId,
       status: application.status,
       score: application.score,
+      semanticScore: application.semanticScore,
+      hybridScore: application.hybridScore,
       scoreRecommendation: application.scoreRecommendation,
       matchedSkills: application.matchedSkills,
       missingSkills: application.missingSkills,
@@ -677,6 +737,28 @@ export class ApplicationsService {
       gaps: scoreResult.gaps,
       recommendationSummary: scoreResult.recommendationSummary,
     };
+  }
+
+  private sortApplicationsForRanking(
+    applications: ApplicationDetailRecord[],
+    ranking: ApplicationRanking,
+  ) {
+    if (ranking === "updated") {
+      return applications;
+    }
+
+    const scoreField = ranking === "semantic" ? "semanticScore" : "hybridScore";
+
+    return [...applications].sort((left, right) => {
+      const leftScore = left[scoreField] ?? Number.NEGATIVE_INFINITY;
+      const rightScore = right[scoreField] ?? Number.NEGATIVE_INFINITY;
+
+      if (rightScore !== leftScore) {
+        return rightScore - leftScore;
+      }
+
+      return right.updatedAt.getTime() - left.updatedAt.getTime();
+    });
   }
 
   private async findOrganizationApplicationOrFail(id: string, organizationId: string) {

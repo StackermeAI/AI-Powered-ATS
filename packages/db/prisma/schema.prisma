@@ -109,6 +109,8 @@ model Application {
   candidateId           String
   status                ApplicationStatus @default(APPLIED)
   score                 Float?
+  semanticScore         Float?
+  hybridScore           Float?
   scoreRecommendation   String?
   matchedSkills         String[]          @default([])
   missingSkills         String[]          @default([])

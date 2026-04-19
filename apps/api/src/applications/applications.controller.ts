@@ -68,6 +68,12 @@ export class ApplicationsController {
   }
 
   @Roles(UserRole.ADMIN, UserRole.RECRUITER)
+  @Post(":id/match")
+  matchApplication(@Param("id") id: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    return this.applicationsService.matchApplication(id, currentUser);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
   @Patch(":id/stage")
   updateStage(
     @Param("id") id: string,

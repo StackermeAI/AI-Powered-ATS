@@ -41,6 +41,8 @@ export type Application = {
   candidateId: string;
   status: ApplicationStatus;
   score: number | null;
+  semanticScore: number | null;
+  hybridScore: number | null;
   scoreRecommendation: string | null;
   matchedSkills: string[];
   missingSkills: string[];
@@ -90,6 +92,7 @@ export type ListApplicationsInput = {
   status?: ApplicationStatus;
   jobId?: string;
   candidateId?: string;
+  ranking?: "updated" | "semantic" | "hybrid";
 };
 
 export type UpdateApplicationStageInput = {
