@@ -1,17 +1,14 @@
 import { Queue, type JobsOptions } from "bullmq";
 
 import { createQueueOptions } from "../connection/redis";
+import { QUEUE_NAMES } from "../constants";
+import {
+  EMAIL_DIGEST_JOB_NAME,
+  EMAIL_SEND_JOB_NAME,
+  type EmailJobData,
+} from "../jobs/email.send.job";
 
-export const EMAIL_QUEUE_NAME = "email-delivery";
-export const EMAIL_SEND_JOB_NAME = "email.send";
-export const EMAIL_DIGEST_JOB_NAME = "email.daily-digest";
-
-export type EmailJobData = {
-  to: string;
-  subject: string;
-  template: string;
-  payload?: Record<string, unknown>;
-};
+export const EMAIL_QUEUE_NAME = QUEUE_NAMES.emailDelivery;
 
 export function createEmailQueue() {
   return new Queue<EmailJobData>(EMAIL_QUEUE_NAME, createQueueOptions());
