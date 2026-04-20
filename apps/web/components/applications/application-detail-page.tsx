@@ -378,9 +378,9 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
       <NotesPanel
         applicationId={application.id}
         candidateId={application.candidate.id}
-        description="Add recruiter notes, interview context, and ownership-aware handoff details for this application."
+        description="Add team comments, interview context, replies, and internal-only discussion threads for this application."
         onNoteCreated={() => setActivityRefreshKey((current) => current + 1)}
-        title="Application notes"
+        title="Application comments"
       />
     </div>
   );

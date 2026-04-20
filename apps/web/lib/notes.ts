@@ -4,9 +4,10 @@ import type {
   Note,
   NoteAuthor,
   NoteDetail,
+  NoteReply,
 } from "../../../packages/types/src/application";
 
-export type { CreateNoteInput, ListNotesInput, Note, NoteAuthor, NoteDetail };
+export type { CreateNoteInput, ListNotesInput, Note, NoteAuthor, NoteDetail, NoteReply };
 
 const noteDateFormatter = new Intl.DateTimeFormat("en", {
   month: "short",

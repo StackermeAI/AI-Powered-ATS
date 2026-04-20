@@ -581,9 +581,9 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
 
       <NotesPanel
         candidateId={candidate.id}
-        description="Capture recruiter context and ownership-aware notes that should travel with this candidate."
+        description="Capture team comments, recruiter context, replies, and internal discussion threads that should travel with this candidate."
         onNoteCreated={() => setActivityRefreshKey((current) => current + 1)}
-        title="Candidate notes"
+        title="Candidate comments"
       />
     </div>
   );

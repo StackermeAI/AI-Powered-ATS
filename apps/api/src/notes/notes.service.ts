@@ -8,28 +8,52 @@ import { PrismaService } from "../prisma/prisma.service";
 import { CreateNoteDto } from "./dto/create-note.dto";
 import { ListNotesDto } from "./dto/list-notes.dto";
 
-const noteInclude = Prisma.validator<Prisma.NoteInclude>()({
-  author: true,
+const noteDetailArgs = Prisma.validator<Prisma.NoteDefaultArgs>()({
+  include: {
+    author: true,
+  },
+});
+
+const noteThreadArgs = Prisma.validator<Prisma.NoteDefaultArgs>()({
+  include: {
+    author: true,
+    replies: {
+      include: {
+        author: true,
+      },
+      orderBy: [{ createdAt: "asc" }, { updatedAt: "asc" }],
+    },
+  },
 });
 
 type NoteRecord = Prisma.NoteGetPayload<{
-  include: typeof noteInclude;
+  include: typeof noteDetailArgs.include;
 }>;
 
-export type SerializedNote = {
+type NoteThreadRecord = Prisma.NoteGetPayload<typeof noteThreadArgs>;
+
+type SerializedNoteAuthor = {
+  id: string;
+  name: string | null;
+  email: string;
+  role: NoteRecord["author"]["role"];
+};
+
+export type SerializedNoteReply = {
   id: string;
   content: string;
   authorId: string;
   candidateId: string | null;
   applicationId: string | null;
+  parentId: string | null;
+  isInternal: boolean;
   createdAt: string;
   updatedAt: string;
-  author: {
-    id: string;
-    name: string | null;
-    email: string;
-    role: NoteRecord["author"]["role"];
-  };
+  author: SerializedNoteAuthor;
+};
+
+export type SerializedNote = SerializedNoteReply & {
+  replies: SerializedNoteReply[];
 };
 
 @Injectable()
@@ -55,10 +79,11 @@ export class NotesService {
         author: {
           organizationId: currentUser.organizationId,
         },
+        parentId: null,
         ...(filters.candidateId ? { candidateId: filters.candidateId } : {}),
         ...(filters.applicationId ? { applicationId: filters.applicationId } : {}),
       },
-      include: noteInclude,
+      ...noteThreadArgs,
       orderBy: [
         { createdAt: "desc" },
         { updatedAt: "desc" },
@@ -72,10 +97,7 @@ export class NotesService {
     const input = this.validateCreateNoteInput(createNoteDto);
     let candidateId = input.candidateId ?? null;
     let applicationId = input.applicationId ?? null;
-
-    if (!candidateId && !applicationId) {
-      throw new BadRequestException("candidateId or applicationId is required");
-    }
+    let isInternal = input.isInternal;
 
     if (applicationId) {
       const application = await this.findOrganizationApplicationOrFail(
@@ -97,6 +119,33 @@ export class NotesService {
       await this.findOrganizationCandidateOrFail(candidateId, currentUser.organizationId);
     }
 
+    let parentId: string | null = null;
+
+    if (input.parentId) {
+      const parentNote = await this.findOrganizationNoteOrFail(input.parentId, currentUser.organizationId);
+
+      if (parentNote.parentId) {
+        throw new BadRequestException("Replies can only be added to top-level comments");
+      }
+
+      if (candidateId && parentNote.candidateId !== candidateId) {
+        throw new BadRequestException("candidateId must match the parent comment candidate");
+      }
+
+      if (applicationId && parentNote.applicationId !== applicationId) {
+        throw new BadRequestException("applicationId must match the parent comment application");
+      }
+
+      candidateId = candidateId ?? parentNote.candidateId;
+      applicationId = applicationId ?? parentNote.applicationId;
+      isInternal = parentNote.isInternal;
+      parentId = parentNote.id;
+    }
+
+    if (!candidateId && !applicationId) {
+      throw new BadRequestException("candidateId or applicationId is required");
+    }
+
     const note = await this.prisma.$transaction(async (tx) => {
       const createdNote = await tx.note.create({
         data: {
@@ -104,8 +153,10 @@ export class NotesService {
           authorId: currentUser.id,
           candidateId,
           applicationId,
+          parentId,
+          isInternal,
         },
-        include: noteInclude,
+        ...noteDetailArgs,
       });
 
       await this.activityService.logNoteAdded(
@@ -122,7 +173,7 @@ export class NotesService {
       return createdNote;
     });
 
-    return this.serializeNote(note);
+    return this.serializeStandaloneNote(note);
   }
 
   private validateListFilters(listNotesDto: ListNotesDto) {
@@ -137,6 +188,8 @@ export class NotesService {
       content: this.requireString(createNoteDto?.content, "content", 2),
       candidateId: this.normalizeOptionalId(createNoteDto?.candidateId, "candidateId"),
       applicationId: this.normalizeOptionalId(createNoteDto?.applicationId, "applicationId"),
+      parentId: this.normalizeOptionalId(createNoteDto?.parentId, "parentId"),
+      isInternal: this.normalizeOptionalBoolean(createNoteDto?.isInternal, "isInternal"),
     };
   }
 
@@ -146,6 +199,18 @@ export class NotesService {
     }
 
     return this.requireString(value, fieldName, 1);
+  }
+
+  private normalizeOptionalBoolean(value: unknown, fieldName: string) {
+    if (value === undefined || value === null) {
+      return false;
+    }
+
+    if (typeof value !== "boolean") {
+      throw new BadRequestException(`${fieldName} must be a boolean`);
+    }
+
+    return value;
   }
 
   private requireString(value: unknown, fieldName: string, minLength = 1) {
@@ -207,25 +272,63 @@ export class NotesService {
     return application;
   }
 
-  private serializeNote(note: NoteRecord): SerializedNote {
-    return {
-      ...this.serializeBaseNote(note),
-      author: {
-        id: note.author.id,
-        name: note.author.name,
-        email: note.author.email,
-        role: note.author.role,
+  private async findOrganizationNoteOrFail(id: string, organizationId: string) {
+    const note = await this.prisma.note.findFirst({
+      where: {
+        id,
+        author: {
+          organizationId,
+        },
       },
+      ...noteDetailArgs,
+    });
+
+    if (!note) {
+      throw new NotFoundException("Comment not found");
+    }
+
+    return note;
+  }
+
+  private serializeNote(note: NoteThreadRecord): SerializedNote {
+    return {
+      ...this.serializeReply(note),
+      replies: note.replies.map((reply) => this.serializeReply(reply)),
     };
   }
 
-  private serializeBaseNote(note: Note): Omit<SerializedNote, "author"> {
+  private serializeStandaloneNote(note: NoteRecord): SerializedNote {
+    return {
+      ...this.serializeReply(note),
+      replies: [],
+    };
+  }
+
+  private serializeReply(note: NoteRecord): SerializedNoteReply {
+    return {
+      ...this.serializeBaseNote(note),
+      author: this.serializeAuthor(note),
+    };
+  }
+
+  private serializeAuthor(note: NoteRecord): SerializedNoteAuthor {
+    return {
+      id: note.author.id,
+      name: note.author.name,
+      email: note.author.email,
+      role: note.author.role,
+    };
+  }
+
+  private serializeBaseNote(note: Note): Omit<SerializedNoteReply, "author"> {
     return {
       id: note.id,
       content: note.content,
       authorId: note.authorId,
       candidateId: note.candidateId,
       applicationId: note.applicationId,
+      parentId: note.parentId,
+      isInternal: note.isInternal,
       createdAt: note.createdAt.toISOString(),
       updatedAt: note.updatedAt.toISOString(),
     };
