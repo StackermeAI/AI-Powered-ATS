@@ -8,6 +8,7 @@ import type { ResumeParseResult } from "@ai-powered-ats/ai";
 import type { Candidate } from "@ai-powered-ats/db";
 import type { Prisma } from "@ai-powered-ats/db";
 
+import { ActivityService } from "../activity/activity.service";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { EmbeddingVectorService } from "../modules/ai/embedding-vector.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -69,6 +70,7 @@ export class CandidatesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly embeddingVectorService: EmbeddingVectorService,
+    private readonly activityService: ActivityService,
   ) {}
 
   async createCandidate(currentUser: AuthenticatedUser, createCandidateDto: CreateCandidateDto) {
@@ -84,14 +86,28 @@ export class CandidatesService {
       throw new ConflictException("A candidate with that email already exists in this organization");
     }
 
-    const candidate = await this.prisma.candidate.create({
-      data: {
-        organizationId: currentUser.organizationId,
-        fullName: input.fullName,
-        email: input.email,
-        phone: input.phone,
-        headline: input.headline,
-      },
+    const candidate = await this.prisma.$transaction(async (tx) => {
+      const createdCandidate = await tx.candidate.create({
+        data: {
+          organizationId: currentUser.organizationId,
+          fullName: input.fullName,
+          email: input.email,
+          phone: input.phone,
+          headline: input.headline,
+        },
+      });
+
+      await this.activityService.logCandidateAdded(
+        {
+          actorId: currentUser.id,
+          candidateId: createdCandidate.id,
+          candidateName: createdCandidate.fullName,
+          candidateEmail: createdCandidate.email,
+        },
+        tx,
+      );
+
+      return createdCandidate;
     });
     await this.embeddingVectorService.upsertCandidateVector({
       entityId: candidate.id,

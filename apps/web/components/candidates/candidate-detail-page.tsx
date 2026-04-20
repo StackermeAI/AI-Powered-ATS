@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
+import { ActivityLogPanel } from "@/components/activity/activity-log-panel";
 import { ApplicationStatusPill } from "@/components/applications/application-status-pill";
 import { NotesPanel } from "@/components/notes/notes-panel";
 import { useApplications } from "@/hooks/useApplications";
@@ -140,6 +141,7 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
     error: applicationsError,
     isLoading: areApplicationsLoading,
   } = useApplications();
+  const [activityRefreshKey, setActivityRefreshKey] = useState(0);
   const candidate = getCandidateById(candidateId);
 
   const candidateApplications = useMemo(
@@ -570,9 +572,17 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
         )}
       </section>
 
+      <ActivityLogPanel
+        candidateId={candidate.id}
+        description="See recruiter-visible actions across this candidate's profile, notes, and linked application movement."
+        refreshKey={activityRefreshKey}
+        title="Candidate activity"
+      />
+
       <NotesPanel
         candidateId={candidate.id}
         description="Capture recruiter context and ownership-aware notes that should travel with this candidate."
+        onNoteCreated={() => setActivityRefreshKey((current) => current + 1)}
         title="Candidate notes"
       />
     </div>
