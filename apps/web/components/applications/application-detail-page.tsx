@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import {
+  canTransitionApplicationStage,
   DEFAULT_APPLICATION_PIPELINE,
   formatApplicationScore,
   formatApplicationDate,
   formatApplicationRelativeUpdate,
   formatScoreRecommendation,
+  formatApplicationStatus,
+  getAllowedApplicationStageTransitions,
   isTerminalApplicationStatus,
   type ApplicationStage,
 } from "@/lib/applications";
@@ -21,7 +24,7 @@ type ApplicationDetailPageProps = {
 };
 
 export function ApplicationDetailPage({ applicationId }: ApplicationDetailPageProps) {
-  const { getApplicationById, isLoading, updateApplicationStatus } = useApplications();
+  const { error, getApplicationById, isLoading, updateApplicationStatus } = useApplications();
   const [isUpdating, setIsUpdating] = useState(false);
   const application = getApplicationById(applicationId);
   const [selectedStage, setSelectedStage] = useState<ApplicationStage>(
@@ -41,10 +44,16 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
       return;
     }
 
+    if (!canTransitionApplicationStage(application.status, selectedStage)) {
+      return;
+    }
+
     setIsUpdating(true);
 
     try {
-      updateApplicationStatus(application.id, selectedStage);
+      await updateApplicationStatus(application.id, selectedStage);
+    } catch {
+      // The hook exposes the backend validation error for rendering.
     } finally {
       setIsUpdating(false);
     }
@@ -76,6 +85,10 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
   }
 
   const isTerminal = isTerminalApplicationStatus(application.status);
+  const allowedStageTransitions = getAllowedApplicationStageTransitions(application.status);
+  const canCommitStageChange =
+    selectedStage !== application.status
+    && canTransitionApplicationStage(application.status, selectedStage);
   const resumes = application.candidate.resumes ?? [];
 
   return (
@@ -167,6 +180,12 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
             Update the application stage here. Terminal states stay locked once the outcome is
             final.
           </p>
+          {error ? <div className="job-form-error">{error}</div> : null}
+          <div className="line-item-meta">
+            {allowedStageTransitions.length > 0
+              ? `Allowed next stages: ${allowedStageTransitions.map(formatApplicationStatus).join(", ")}`
+              : "Allowed next stages: Locked"}
+          </div>
           <select
             className="job-select application-detail-select"
             disabled={isTerminal || isUpdating}
@@ -174,15 +193,22 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
             value={selectedStage}
           >
             {DEFAULT_APPLICATION_PIPELINE.map((stage) => (
-              <option key={stage.key} value={stage.key}>
+              <option
+                disabled={
+                  stage.key !== application.status
+                  && !allowedStageTransitions.includes(stage.key)
+                }
+                key={stage.key}
+                value={stage.key}
+              >
                 {stage.label}
               </option>
             ))}
           </select>
           <button
             className="hero-primary"
-            disabled={isTerminal || isUpdating || selectedStage === application.status}
-            onClick={handleStageUpdate}
+            disabled={isTerminal || isUpdating || !canCommitStageChange}
+            onClick={() => void handleStageUpdate()}
             type="button"
           >
             {isTerminal
@@ -198,9 +224,11 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
                 <div className="line-item-meta">
                   {stage.key === application.status
                     ? "Current stage"
+                    : allowedStageTransitions.includes(stage.key)
+                      ? "Allowed next stage"
                     : stage.terminal
                       ? "Terminal stage"
-                      : "Available"}
+                      : "Unavailable from here"}
                 </div>
               </li>
             ))}

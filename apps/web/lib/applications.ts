@@ -1,10 +1,14 @@
 import {
+  APPLICATION_STAGE_TRANSITIONS,
   APPLICATION_STATUSES,
+  canTransitionApplicationStage,
   DEFAULT_APPLICATION_PIPELINE,
+  getAllowedApplicationStageTransitions,
   TERMINAL_APPLICATION_STAGES,
   type Application,
   type ApplicationDetail,
   type ApplicationStage,
+  type ApplicationStageTransitionMap,
   type ApplicationStatus,
 } from "../../../packages/types/src/application";
 
@@ -15,12 +19,16 @@ import {
 import { JOBS_STORAGE_KEY, readJobsFromStorage } from "./jobs";
 
 export {
+  APPLICATION_STAGE_TRANSITIONS,
   APPLICATION_STATUSES,
+  canTransitionApplicationStage,
   DEFAULT_APPLICATION_PIPELINE,
+  getAllowedApplicationStageTransitions,
   TERMINAL_APPLICATION_STAGES,
   type Application,
   type ApplicationDetail,
   type ApplicationStage,
+  type ApplicationStageTransitionMap,
   type ApplicationStatus,
 };
 

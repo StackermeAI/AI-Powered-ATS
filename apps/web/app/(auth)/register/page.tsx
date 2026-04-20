@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useAuthContext } from "@/components/shared/auth-provider";
+import { registerAccount } from "@/lib/auth-api";
 
 export default function RegisterPage() {
   const { signIn } = useAuthContext();
@@ -12,6 +13,9 @@ export default function RegisterPage() {
   const [name, setName] = useState("Maya Carter");
   const [email, setEmail] = useState("maya@stackhire.demo");
   const [organizationName, setOrganizationName] = useState("StackHire Labs");
+  const [password, setPassword] = useState("Recruiter123");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   return (
     <main className="auth-shell">
@@ -23,10 +27,10 @@ export default function RegisterPage() {
 
         <div>
           <span className="auth-eyebrow">Team setup</span>
-          <h1>Stand up the recruiter workspace before the full product arrives.</h1>
+          <h1>Stand up the recruiter workspace with a live account and org.</h1>
           <p>
-            Registration currently creates a local shell session so design, navigation, and
-            protected states are ready while backend flows continue to mature.
+            Registration creates an API-backed account, provisions an organization, and opens the
+            protected recruiter workspace immediately.
           </p>
         </div>
 
@@ -41,7 +45,7 @@ export default function RegisterPage() {
           </div>
           <div className="auth-highlight">
             <strong>Expandable</strong>
-            <span>This is structured so live auth can replace the local session later.</span>
+            <span>The same auth flow now unlocks protected recruiter APIs and stage updates.</span>
           </div>
         </div>
       </section>
@@ -49,14 +53,31 @@ export default function RegisterPage() {
       <section className="auth-panel">
         <div className="auth-card">
           <h2>Create recruiter shell</h2>
-          <p>Set up a local protected workspace and land directly in the dashboard.</p>
+          <p>Create an account, provision an organization, and land directly in the dashboard.</p>
 
           <form
             className="auth-form"
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
               event.preventDefault();
-              signIn({ email, name, role: "RECRUITER", organizationName });
-              router.push("/dashboard");
+              setErrorMessage(null);
+              setIsSubmitting(true);
+
+              try {
+                const session = await registerAccount({
+                  email,
+                  password,
+                  name,
+                  organizationName,
+                });
+                signIn(session);
+                router.push("/dashboard");
+              } catch (error) {
+                setErrorMessage(
+                  error instanceof Error ? error.message : "We could not create your account.",
+                );
+              } finally {
+                setIsSubmitting(false);
+              }
             }}
           >
             <div className="auth-field">
@@ -80,6 +101,17 @@ export default function RegisterPage() {
             </div>
 
             <div className="auth-field">
+              <label htmlFor="register-password">Password</label>
+              <input
+                className="auth-input"
+                id="register-password"
+                onChange={(event) => setPassword(event.target.value)}
+                type="password"
+                value={password}
+              />
+            </div>
+
+            <div className="auth-field">
               <label htmlFor="register-organization">Organization</label>
               <input
                 className="auth-input"
@@ -89,14 +121,15 @@ export default function RegisterPage() {
               />
             </div>
 
+            {errorMessage ? <div className="job-form-error">{errorMessage}</div> : null}
+
             <button className="auth-submit" type="submit">
-              Create dashboard shell
+              {isSubmitting ? "Creating account..." : "Create dashboard account"}
             </button>
           </form>
 
           <div className="auth-helper">
-            The current register experience is a UI shell for protected navigation, not a live API
-            registration flow yet.
+            Passwords must be at least 8 characters and include both letters and numbers.
           </div>
 
           <div className="auth-link-row">

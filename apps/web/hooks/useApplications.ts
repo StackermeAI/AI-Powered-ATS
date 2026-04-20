@@ -2,47 +2,173 @@
 
 import { useEffect, useState } from "react";
 
-import {
-  getApplicationStorageKeys,
-  readApplicationDetailsFromStorage,
-  type ApplicationDetail,
-  type ApplicationStage,
-  updateApplicationStatusInStorage,
-} from "@/lib/applications";
+import { getAccessToken } from "@/lib/auth";
+import { type ApplicationDetail, type ApplicationStage } from "@/lib/applications";
+import { apiClient, getApiBaseUrl } from "@/lib/api-client";
+
+type StageUpdateResponse = ApplicationDetail;
+
+function resolveErrorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "We could not load applications right now.";
+}
 
 export function useApplications() {
-  const [applications, setApplications] = useState<ApplicationDetail[]>(
-    readApplicationDetailsFromStorage,
-  );
+  const [applications, setApplications] = useState<ApplicationDetail[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadApplications() {
+    const accessToken = getAccessToken();
+
+    if (!accessToken) {
+      setApplications([]);
+      setError("Sign in again to load the recruiter applications workspace.");
+      setIsLoading(false);
+      return [];
+    }
+
+    setIsLoading(true);
+
+    try {
+      const nextApplications = await apiClient<ApplicationDetail[]>(
+        `${getApiBaseUrl()}/applications`,
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        },
+      );
+
+      setApplications(nextApplications);
+      setError(null);
+      return nextApplications;
+    } catch (loadError) {
+      setApplications([]);
+      setError(resolveErrorMessage(loadError));
+      return [];
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   useEffect(() => {
-    setApplications(readApplicationDetailsFromStorage());
-    setIsLoading(false);
+    let isActive = true;
 
-    function handleStorage(event: StorageEvent) {
-      if (event.key && !getApplicationStorageKeys().includes(event.key)) {
+    async function initializeApplications() {
+      const accessToken = getAccessToken();
+
+      if (!accessToken) {
+        if (isActive) {
+          setApplications([]);
+          setError("Sign in again to load the recruiter applications workspace.");
+          setIsLoading(false);
+        }
+
         return;
       }
 
-      setApplications(readApplicationDetailsFromStorage());
+      setIsLoading(true);
+
+      try {
+        const nextApplications = await apiClient<ApplicationDetail[]>(
+          `${getApiBaseUrl()}/applications`,
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          },
+        );
+
+        if (!isActive) {
+          return;
+        }
+
+        setApplications(nextApplications);
+        setError(null);
+      } catch (loadError) {
+        if (!isActive) {
+          return;
+        }
+
+        setApplications([]);
+        setError(resolveErrorMessage(loadError));
+      } finally {
+        if (isActive) {
+          setIsLoading(false);
+        }
+      }
     }
 
-    window.addEventListener("storage", handleStorage);
+    void initializeApplications();
 
     return () => {
-      window.removeEventListener("storage", handleStorage);
+      isActive = false;
     };
   }, []);
 
-  function refreshApplications() {
-    setApplications(readApplicationDetailsFromStorage());
+  async function refreshApplications() {
+    return loadApplications();
   }
 
-  function updateApplicationStatus(applicationId: string, status: ApplicationStage) {
-    const application = updateApplicationStatusInStorage(applicationId, status);
-    refreshApplications();
-    return application;
+  async function updateApplicationStatus(applicationId: string, status: ApplicationStage) {
+    const accessToken = getAccessToken();
+
+    if (!accessToken) {
+      const authenticationError = new Error(
+        "Your session has expired. Sign in again before moving an application.",
+      );
+      setError(authenticationError.message);
+      throw authenticationError;
+    }
+
+    const currentApplication = applications.find((application) => application.id === applicationId);
+
+    if (!currentApplication) {
+      const notFoundError = new Error("The selected application could not be found.");
+      setError(notFoundError.message);
+      throw notFoundError;
+    }
+
+    const previousApplications = applications;
+
+    setApplications((current) =>
+      current.map((application) =>
+        application.id === applicationId
+          ? {
+              ...application,
+              status,
+              updatedAt: new Date().toISOString(),
+            }
+          : application,
+      ),
+    );
+    setError(null);
+
+    try {
+      const updatedApplication = await apiClient<StageUpdateResponse>(
+        `${getApiBaseUrl()}/applications/${applicationId}/stage`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ status }),
+        },
+      );
+
+      setApplications((current) =>
+        current.map((application) =>
+          application.id === applicationId ? updatedApplication : application,
+        ),
+      );
+
+      return updatedApplication;
+    } catch (updateError) {
+      setApplications(previousApplications);
+      setError(resolveErrorMessage(updateError));
+      throw updateError;
+    }
   }
 
   function getApplicationById(applicationId: string) {
@@ -52,6 +178,7 @@ export function useApplications() {
   return {
     applications,
     isLoading,
+    error,
     refreshApplications,
     updateApplicationStatus,
     getApplicationById,

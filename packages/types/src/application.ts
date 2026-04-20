@@ -22,6 +22,11 @@ export type ApplicationStageDefinition = {
   terminal: boolean;
 };
 
+export type ApplicationStageTransitionMap = Record<
+  ApplicationStage,
+  readonly ApplicationStage[]
+>;
+
 export const TERMINAL_APPLICATION_STAGES = ["HIRED", "REJECTED"] as const;
 
 export const DEFAULT_APPLICATION_PIPELINE: ApplicationStageDefinition[] = [
@@ -32,6 +37,30 @@ export const DEFAULT_APPLICATION_PIPELINE: ApplicationStageDefinition[] = [
   { key: "HIRED", label: "Hired", order: 5, terminal: true },
   { key: "REJECTED", label: "Rejected", order: 6, terminal: true },
 ];
+
+export const APPLICATION_STAGE_TRANSITIONS: ApplicationStageTransitionMap = {
+  APPLIED: ["SCREENING", "REJECTED"],
+  SCREENING: ["APPLIED", "INTERVIEW", "REJECTED"],
+  INTERVIEW: ["SCREENING", "OFFER", "REJECTED"],
+  OFFER: ["INTERVIEW", "HIRED", "REJECTED"],
+  HIRED: [],
+  REJECTED: [],
+};
+
+export function getAllowedApplicationStageTransitions(stage: ApplicationStage) {
+  return APPLICATION_STAGE_TRANSITIONS[stage];
+}
+
+export function canTransitionApplicationStage(
+  fromStage: ApplicationStage,
+  toStage: ApplicationStage,
+) {
+  if (fromStage === toStage) {
+    return true;
+  }
+
+  return APPLICATION_STAGE_TRANSITIONS[fromStage].includes(toStage);
+}
 
 export type InterviewStatus = "SCHEDULED" | "COMPLETED" | "CANCELLED";
 
