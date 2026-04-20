@@ -1,11 +1,8 @@
-import { Worker } from "bullmq";
-
-import { createWorkerOptions } from "../connection/redis";
-import { processResumeParseJob } from "../jobs/resume.parse.job";
+import { createRegisteredWorker } from "./create-registered-worker";
 import { RESUME_QUEUE_NAME } from "../queues/resume.queue";
 
 export function createResumeWorker() {
-  return new Worker(RESUME_QUEUE_NAME, processResumeParseJob, createWorkerOptions());
+  return createRegisteredWorker(RESUME_QUEUE_NAME);
 }
 
 if (require.main === module) {

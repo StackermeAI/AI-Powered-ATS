@@ -1,6 +1,6 @@
 import type { Queue } from "bullmq";
 
-import { EMAIL_DIGEST_JOB_NAME, type EmailJobData } from "../queues/email.queue";
+import { EMAIL_DIGEST_JOB_NAME, type EmailJobData } from "../jobs/email.send.job";
 
 export async function registerCronJobs(emailQueue: Queue<EmailJobData>) {
   await emailQueue.add(
