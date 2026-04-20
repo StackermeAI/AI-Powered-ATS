@@ -11,6 +11,7 @@ import { ApplicationsService } from "./applications.service";
 import { ApplyToJobDto } from "./dto/apply-to-job.dto";
 import { ListApplicationsDto } from "./dto/list-applications.dto";
 import { PublicApplyDto } from "./dto/public-apply.dto";
+import { UpdateApplicationReviewDto } from "./dto/update-application-review.dto";
 import { UpdateApplicationStageDto } from "./dto/update-application-stage.dto";
 
 @Roles(...ORGANIZATION_MEMBER_ROLES)
@@ -81,5 +82,15 @@ export class ApplicationsController {
     @Body() updateApplicationStageDto: UpdateApplicationStageDto,
   ) {
     return this.applicationsService.updateStage(id, currentUser, updateApplicationStageDto);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
+  @Patch(":id/review")
+  updateReview(
+    @Param("id") id: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Body() updateApplicationReviewDto: UpdateApplicationReviewDto,
+  ) {
+    return this.applicationsService.updateReview(id, currentUser, updateApplicationReviewDto);
   }
 }

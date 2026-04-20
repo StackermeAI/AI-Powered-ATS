@@ -70,6 +70,8 @@ export type Application = {
   jobId: string;
   candidateId: string;
   status: ApplicationStatus;
+  recruiterRating: number | null;
+  recruiterEvaluationNotes: string | null;
   score: number | null;
   semanticScore: number | null;
   hybridScore: number | null;
@@ -158,4 +160,9 @@ export type ListApplicationsInput = {
 
 export type UpdateApplicationStageInput = {
   status: ApplicationStage;
+};
+
+export type UpdateApplicationReviewInput = {
+  recruiterRating?: number | null;
+  recruiterEvaluationNotes?: string | null;
 };

@@ -11,6 +11,7 @@ import {
   formatApplicationRelativeUpdate,
   formatScoreRecommendation,
   formatApplicationStatus,
+  formatRecruiterRating,
   getAllowedApplicationStageTransitions,
   isTerminalApplicationStatus,
   type ApplicationStage,
@@ -26,12 +27,27 @@ type ApplicationDetailPageProps = {
 };
 
 export function ApplicationDetailPage({ applicationId }: ApplicationDetailPageProps) {
-  const { error, getApplicationById, isLoading, updateApplicationStatus } = useApplications();
+  const {
+    error,
+    getApplicationById,
+    isLoading,
+    updateApplicationReview,
+    updateApplicationStatus,
+  } = useApplications();
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isSavingReview, setIsSavingReview] = useState(false);
   const [activityRefreshKey, setActivityRefreshKey] = useState(0);
   const application = getApplicationById(applicationId);
   const [selectedStage, setSelectedStage] = useState<ApplicationStage>(
     application?.status ?? "APPLIED",
+  );
+  const [selectedRecruiterRating, setSelectedRecruiterRating] = useState(
+    application?.recruiterRating === null || application?.recruiterRating === undefined
+      ? ""
+      : String(application.recruiterRating),
+  );
+  const [recruiterEvaluationNotes, setRecruiterEvaluationNotes] = useState(
+    application?.recruiterEvaluationNotes ?? "",
   );
 
   useEffect(() => {
@@ -40,6 +56,10 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
     }
 
     setSelectedStage(application.status);
+    setSelectedRecruiterRating(
+      application.recruiterRating === null ? "" : String(application.recruiterRating),
+    );
+    setRecruiterEvaluationNotes(application.recruiterEvaluationNotes ?? "");
   }, [application]);
 
   async function handleStageUpdate() {
@@ -60,6 +80,27 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
       // The hook exposes the backend validation error for rendering.
     } finally {
       setIsUpdating(false);
+    }
+  }
+
+  async function handleReviewUpdate() {
+    if (!application) {
+      return;
+    }
+
+    setIsSavingReview(true);
+
+    try {
+      await updateApplicationReview(application.id, {
+        recruiterRating:
+          selectedRecruiterRating.trim().length === 0 ? null : Number(selectedRecruiterRating),
+        recruiterEvaluationNotes,
+      });
+      setActivityRefreshKey((current) => current + 1);
+    } catch {
+      // The hook exposes the backend validation error for rendering.
+    } finally {
+      setIsSavingReview(false);
     }
   }
 
@@ -93,6 +134,10 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
   const canCommitStageChange =
     selectedStage !== application.status
     && canTransitionApplicationStage(application.status, selectedStage);
+  const canCommitReviewChange =
+    selectedRecruiterRating !==
+      (application.recruiterRating === null ? "" : String(application.recruiterRating))
+    || recruiterEvaluationNotes !== (application.recruiterEvaluationNotes ?? "");
   const resumes = application.candidate.resumes ?? [];
 
   return (
@@ -163,6 +208,10 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
           </div>
 
           <div className="application-score-grid application-score-grid-detail">
+            <div className="application-score-card">
+              <span>Recruiter score</span>
+              <strong>{formatRecruiterRating(application.recruiterRating)}</strong>
+            </div>
             <div className="application-score-card">
               <span>AI score</span>
               <strong>{formatApplicationScore(application.score)}</strong>
@@ -316,6 +365,75 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
                 <li key={skill}>{skill}</li>
               ))}
             </ul>
+          </div>
+        </div>
+      </section>
+
+      <section className="section-card">
+        <div className="section-heading">
+          <div>
+            <h2>Recruiter evaluation</h2>
+            <p>Store the manual recruiter score and role-specific evaluation notes here.</p>
+          </div>
+          <span className="section-badge">Manual review</span>
+        </div>
+
+        <div className="application-ai-summary">
+          <div className="application-ai-summary-card">
+            <span>Current recruiter score</span>
+            <strong>{formatRecruiterRating(application.recruiterRating)}</strong>
+          </div>
+
+          <div className="application-ai-summary-card">
+            <span>Saved evaluation notes</span>
+            <strong>
+              {application.recruiterEvaluationNotes ??
+                "No recruiter evaluation notes have been saved for this application yet."}
+            </strong>
+          </div>
+        </div>
+
+        <div className="application-review-form">
+          <label className="job-field">
+            <span>Manual recruiter score</span>
+            <select
+              className="job-select"
+              disabled={isSavingReview}
+              onChange={(event) => setSelectedRecruiterRating(event.target.value)}
+              value={selectedRecruiterRating}
+            >
+              <option value="">No score yet</option>
+              <option value="1">1 / 5</option>
+              <option value="2">2 / 5</option>
+              <option value="3">3 / 5</option>
+              <option value="4">4 / 5</option>
+              <option value="5">5 / 5</option>
+            </select>
+          </label>
+
+          <label className="job-field job-field-full">
+            <span>Recruiter evaluation notes</span>
+            <textarea
+              className="job-textarea application-review-textarea"
+              disabled={isSavingReview}
+              onChange={(event) => setRecruiterEvaluationNotes(event.target.value)}
+              placeholder="Add recruiter-specific takeaways, follow-up risks, and interview guidance."
+              value={recruiterEvaluationNotes}
+            />
+          </label>
+
+          <div className="application-review-actions">
+            <span className="line-item-meta">
+              Save a manual rating even when the AI score is still pending.
+            </span>
+            <button
+              className="hero-primary"
+              disabled={isSavingReview || !canCommitReviewChange}
+              onClick={() => void handleReviewUpdate()}
+              type="button"
+            >
+              {isSavingReview ? "Saving review..." : "Save recruiter review"}
+            </button>
           </div>
         </div>
       </section>

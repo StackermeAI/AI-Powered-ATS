@@ -12,6 +12,7 @@ import {
   formatApplicationScore,
   formatApplicationRelativeUpdate,
   formatApplicationStatus,
+  formatRecruiterRating,
   formatScoreRecommendation,
   getAllowedApplicationStageTransitions,
   getApplicationRankingScore,
@@ -361,6 +362,10 @@ export function ApplicationsListPage() {
                 </div>
                 <div className="application-score-grid">
                   <div className="application-score-card">
+                    <span>Recruiter</span>
+                    <strong>{formatRecruiterRating(leadingApplication.recruiterRating)}</strong>
+                  </div>
+                  <div className="application-score-card">
                     <span>AI score</span>
                     <strong>{formatApplicationScore(leadingApplication.score)}</strong>
                   </div>
@@ -401,6 +406,10 @@ export function ApplicationsListPage() {
                         <strong>{formatApplicationScore(rankingScore)}</strong>
                       </div>
                       <div className="application-score-card">
+                        <span>Recruiter</span>
+                        <strong>{formatRecruiterRating(application.recruiterRating)}</strong>
+                      </div>
+                      <div className="application-score-card">
                         <span>AI score</span>
                         <strong>{formatApplicationScore(application.score)}</strong>
                       </div>
@@ -411,7 +420,8 @@ export function ApplicationsListPage() {
                     </div>
 
                     <p className="candidate-headline">
-                      {application.recruiterSummary ??
+                      {application.recruiterEvaluationNotes ??
+                        application.recruiterSummary ??
                         application.recommendationSummary ??
                         application.candidate.headline ??
                         "Recruiter summary has not been added for this candidate yet."}
@@ -616,6 +626,10 @@ function PipelineApplicationCard({
 
       <div className="application-score-grid pipeline-application-score-grid">
         <div className="application-score-card">
+          <span>Recruiter</span>
+          <strong>{formatRecruiterRating(application.recruiterRating)}</strong>
+        </div>
+        <div className="application-score-card">
           <span>AI score</span>
           <strong>{formatApplicationScore(application.score)}</strong>
         </div>
@@ -626,7 +640,8 @@ function PipelineApplicationCard({
       </div>
 
       <p className="candidate-headline">
-        {application.recruiterSummary ??
+        {application.recruiterEvaluationNotes ??
+          application.recruiterSummary ??
           application.recommendationSummary ??
           application.candidate.headline ??
           "Recruiter summary has not been added for this candidate yet."}

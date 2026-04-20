@@ -10,6 +10,7 @@ import {
   type ApplicationStage,
   type ApplicationStageTransitionMap,
   type ApplicationStatus,
+  type UpdateApplicationReviewInput,
 } from "../../../packages/types/src/application";
 
 import {
@@ -30,6 +31,7 @@ export {
   type ApplicationStage,
   type ApplicationStageTransitionMap,
   type ApplicationStatus,
+  type UpdateApplicationReviewInput,
 };
 
 export const APPLICATIONS_STORAGE_KEY = "ats-dashboard-applications";
@@ -49,6 +51,9 @@ const demoApplications: Application[] = [
     jobId: "job-platform-designer",
     candidateId: "candidate-rina-solis",
     status: "INTERVIEW",
+    recruiterRating: 5,
+    recruiterEvaluationNotes:
+      "Strong platform design signal. Moves clearly, frames tradeoffs well, and looks ready for final-panel calibration on leadership scope.",
     score: 91,
     semanticScore: 88,
     hybridScore: 90,
@@ -77,6 +82,9 @@ const demoApplications: Application[] = [
     jobId: "job-senior-full-stack-engineer",
     candidateId: "candidate-elliot-tan",
     status: "SCREENING",
+    recruiterRating: 4,
+    recruiterEvaluationNotes:
+      "Very solid recruiter screen profile. Need to verify recent ownership of production AI integrations before moving to the next round.",
     score: 87,
     semanticScore: 92,
     hybridScore: 90,
@@ -105,6 +113,9 @@ const demoApplications: Application[] = [
     jobId: "job-talent-operations-coordinator",
     candidateId: "candidate-khadija-noor",
     status: "HIRED",
+    recruiterRating: 5,
+    recruiterEvaluationNotes:
+      "Exceptionally clear operational fit with low ramp risk. Communication and process ownership both came through strongly.",
     score: 93,
     semanticScore: 89,
     hybridScore: 91,
@@ -131,6 +142,9 @@ const demoApplications: Application[] = [
     jobId: "job-revenue-operations-lead",
     candidateId: "candidate-mateo-vargas",
     status: "OFFER",
+    recruiterRating: 4,
+    recruiterEvaluationNotes:
+      "Reliable late-stage profile. Domain crossover is the only open question, but overall operating depth is strong.",
     score: 89,
     semanticScore: 84,
     hybridScore: 87,
@@ -239,6 +253,10 @@ export function formatApplicationScore(value: number | null) {
   return value === null ? "Pending" : `${Math.round(value)}/100`;
 }
 
+export function formatRecruiterRating(value: number | null) {
+  return value === null ? "Not rated" : `${value}/5`;
+}
+
 export function sortApplicationsByRanking<T extends Application>(
   applications: T[],
   ranking: ApplicationRankingOption,
@@ -303,6 +321,8 @@ function writeApplicationsToStorage(applications: Application[]) {
 function normalizeApplication(application: Application): Application {
   return {
     ...application,
+    recruiterRating: application.recruiterRating ?? null,
+    recruiterEvaluationNotes: application.recruiterEvaluationNotes ?? null,
     score: application.score ?? null,
     semanticScore: application.semanticScore ?? null,
     hybridScore: application.hybridScore ?? null,
