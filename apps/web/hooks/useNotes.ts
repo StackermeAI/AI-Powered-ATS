@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { getAccessToken } from "@/lib/auth";
 import { apiClient, getApiBaseUrl } from "@/lib/api-client";
-import { type ListNotesInput, type NoteDetail } from "@/lib/notes";
+import { type CreateNoteInput, type ListNotesInput, type NoteDetail } from "@/lib/notes";
 
 function resolveErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "We could not load notes right now.";
@@ -82,7 +82,7 @@ export function useNotes(filters: ListNotesInput) {
     };
   }, [filters.applicationId, filters.candidateId]);
 
-  async function createNote(content: string) {
+  async function createNote(input: Pick<CreateNoteInput, "content" | "isInternal" | "parentId">) {
     const accessToken = getAccessToken();
 
     if (!accessToken) {
@@ -99,13 +99,28 @@ export function useNotes(filters: ListNotesInput) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          content,
+          content: input.content,
           candidateId: filters.candidateId,
           applicationId: filters.applicationId,
+          parentId: input.parentId ?? null,
+          isInternal: input.isInternal ?? false,
         }),
       });
 
-      setNotes((current) => [createdNote, ...current]);
+      setNotes((current) => {
+        if (!createdNote.parentId) {
+          return [createdNote, ...current];
+        }
+
+        return current.map((note) =>
+          note.id === createdNote.parentId
+            ? {
+                ...note,
+                replies: [...note.replies, createdNote],
+              }
+            : note,
+        );
+      });
       setError(null);
       return createdNote;
     } catch (createError) {
