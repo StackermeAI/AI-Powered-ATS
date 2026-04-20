@@ -725,6 +725,105 @@ button {
   flex-wrap: wrap;
 }
 
+.pipeline-board-shell,
+.pipeline-board,
+.pipeline-column,
+.pipeline-column-body,
+.pipeline-board-hint,
+.pipeline-application-tags {
+  display: grid;
+  gap: 16px;
+}
+
+.pipeline-board-shell {
+  margin-top: 8px;
+}
+
+.pipeline-board-hint {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(214, 107, 45, 0.1), rgba(22, 49, 39, 0.06));
+  border: 1px solid rgba(20, 38, 29, 0.08);
+}
+
+.pipeline-board-hint strong {
+  font-family: var(--font-display), sans-serif;
+  letter-spacing: -0.03em;
+}
+
+.pipeline-board-hint span {
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.pipeline-board {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(280px, 1fr);
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.pipeline-column {
+  min-height: 540px;
+  padding: 18px;
+  border-radius: 24px;
+  border: 1px solid rgba(20, 38, 29, 0.08);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.76), rgba(244, 237, 226, 0.78)),
+    rgba(255, 255, 255, 0.5);
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.pipeline-column.is-drop-target {
+  border-color: rgba(214, 107, 45, 0.38);
+  box-shadow: 0 18px 36px rgba(214, 107, 45, 0.12);
+  transform: translateY(-2px);
+}
+
+.pipeline-column-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.pipeline-column-header h3 {
+  margin: 10px 0 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.4rem;
+  letter-spacing: -0.04em;
+}
+
+.pipeline-column-body {
+  align-content: start;
+  min-height: 100%;
+}
+
+.pipeline-empty-card {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 20px;
+  border: 1px dashed rgba(20, 38, 29, 0.14);
+  background: rgba(255, 255, 255, 0.52);
+}
+
+.pipeline-empty-card strong {
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.1rem;
+}
+
+.pipeline-empty-card span {
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
 .candidate-search {
   display: grid;
   gap: 10px;
@@ -846,6 +945,24 @@ button {
   background: rgba(255, 255, 255, 0.56);
 }
 
+.pipeline-application-card {
+  padding: 18px;
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 249, 241, 0.82)),
+    rgba(255, 255, 255, 0.62);
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    opacity 160ms ease;
+}
+
+.pipeline-application-card.is-dragging {
+  opacity: 0.56;
+  transform: rotate(1deg) scale(0.98);
+  box-shadow: 0 18px 36px rgba(20, 38, 29, 0.14);
+}
+
 .application-ranking-shell,
 .application-ranking-list,
 .application-score-grid,
@@ -859,7 +976,8 @@ button {
 .application-ranking-card,
 .application-score-card,
 .application-insight-card,
-.application-ai-summary-card {
+.application-ai-summary-card,
+.pipeline-empty-card {
   border-radius: 22px;
 }
 
@@ -913,6 +1031,11 @@ button {
 
 .application-score-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pipeline-application-score-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .application-score-grid-detail {
@@ -1023,8 +1146,20 @@ button {
   align-items: center;
 }
 
+.pipeline-application-footer {
+  margin-top: 0;
+}
+
 .application-actions {
   flex-wrap: wrap;
+}
+
+.pipeline-application-tags {
+  gap: 10px;
+}
+
+.pipeline-application-tags .line-item-pill {
+  width: fit-content;
 }
 
 .job-status-pill {
@@ -1317,6 +1452,14 @@ button {
     grid-template-columns: 1fr;
   }
 
+  .pipeline-board {
+    grid-auto-columns: minmax(320px, 75vw);
+  }
+
+  .pipeline-board-hint {
+    grid-template-columns: 1fr;
+  }
+
   .dashboard-sidebar {
     position: static;
     height: auto;
@@ -1354,7 +1497,8 @@ button {
   .candidate-card-footer,
   .candidate-resume-row,
   .application-card-header,
-  .application-card-footer {
+  .application-card-footer,
+  .pipeline-column-header {
     flex-direction: column;
     align-items: flex-start;
   }

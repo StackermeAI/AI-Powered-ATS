@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { type Dispatch, type DragEvent, type SetStateAction, useMemo, useState } from "react";
 
 import {
   APPLICATION_RANKING_OPTIONS,
@@ -10,9 +10,12 @@ import {
   DEFAULT_APPLICATION_PIPELINE,
   formatApplicationScore,
   formatApplicationRelativeUpdate,
+  formatApplicationStatus,
   formatScoreRecommendation,
   getApplicationRankingScore,
+  isTerminalApplicationStatus,
   sortApplicationsByRanking,
+  type ApplicationDetail,
   type ApplicationRankingOption,
   type ApplicationStage,
   type ApplicationStatus,
@@ -35,6 +38,8 @@ export function ApplicationsListPage() {
   const [rankingMode, setRankingMode] = useState<ApplicationRankingOption>("hybrid");
   const [pendingStatuses, setPendingStatuses] = useState<Record<string, ApplicationStage>>({});
   const [busyApplicationId, setBusyApplicationId] = useState<string | null>(null);
+  const [draggingApplicationId, setDraggingApplicationId] = useState<string | null>(null);
+  const [dropTargetStage, setDropTargetStage] = useState<ApplicationStage | null>(null);
 
   const selectedJobId = searchParams.get("jobId") ?? "ALL";
   const normalizedSearch = searchValue.trim().toLowerCase();
@@ -68,20 +73,14 @@ export function ApplicationsListPage() {
     [applications, normalizedSearch, selectedJobId, statusFilter],
   );
 
-  const groupedApplications = useMemo(() => {
-    const groups = new Map<string, typeof filteredApplications>();
-
-    for (const application of filteredApplications) {
-      const existingApplications = groups.get(application.job.id) ?? [];
-      groups.set(application.job.id, [...existingApplications, application]);
-    }
-
-    return [...groups.entries()].map(([jobId, groupApplications]) => ({
-      jobId,
-      job: groupApplications[0].job,
-      applications: groupApplications,
-    }));
-  }, [filteredApplications]);
+  const pipelineColumns = useMemo(
+    () =>
+      DEFAULT_APPLICATION_PIPELINE.map((stage) => ({
+        ...stage,
+        applications: filteredApplications.filter((application) => application.status === stage.key),
+      })),
+    [filteredApplications],
+  );
 
   const rankedApplications = useMemo(
     () => sortApplicationsByRanking(filteredApplications, rankingMode),
@@ -108,7 +107,37 @@ export function ApplicationsListPage() {
     router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname);
   }
 
-  async function handleStageUpdate(applicationId: string) {
+  function updateStage(applicationId: string, nextStage: ApplicationStage) {
+    const application = applications.find((entry) => entry.id === applicationId);
+
+    if (!application) {
+      return;
+    }
+
+    if (application.status === nextStage) {
+      return;
+    }
+
+    if (isTerminalApplicationStatus(application.status)) {
+      return;
+    }
+
+    setBusyApplicationId(applicationId);
+
+    try {
+      updateApplicationStatus(applicationId, nextStage);
+      setPendingStatuses((current) => ({
+        ...current,
+        [applicationId]: nextStage,
+      }));
+    } finally {
+      setBusyApplicationId(null);
+      setDraggingApplicationId(null);
+      setDropTargetStage(null);
+    }
+  }
+
+  function handleStageUpdate(applicationId: string) {
     const application = applications.find((entry) => entry.id === applicationId);
 
     if (!application) {
@@ -116,14 +145,26 @@ export function ApplicationsListPage() {
     }
 
     const nextStage = pendingStatuses[applicationId] ?? application.status;
+    updateStage(applicationId, nextStage);
+  }
 
-    setBusyApplicationId(applicationId);
+  function handleDragStart(event: DragEvent<HTMLElement>, applicationId: string) {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", applicationId);
+    setDraggingApplicationId(applicationId);
+  }
 
-    try {
-      updateApplicationStatus(applicationId, nextStage);
-    } finally {
-      setBusyApplicationId(null);
+  function handleDragEnd() {
+    setDraggingApplicationId(null);
+    setDropTargetStage(null);
+  }
+
+  function handleStageDrop(stage: ApplicationStage) {
+    if (!draggingApplicationId) {
+      return;
     }
+
+    updateStage(draggingApplicationId, stage);
   }
 
   return (
@@ -184,7 +225,7 @@ export function ApplicationsListPage() {
             <h2>{activeView === "pipeline" ? "Applications view" : "Candidate ranking view"}</h2>
             <p>
               {activeView === "pipeline"
-                ? "Search, filter, and review grouped application flow by job."
+                ? "Search, filter, and move applications across stage columns."
                 : "See the strongest candidates first with recruiter-friendly AI signals kept in one ranked board."}
             </p>
           </div>
@@ -287,7 +328,7 @@ export function ApplicationsListPage() {
             <h3>Loading applications</h3>
             <p>We&apos;re opening the local recruiter applications workspace now.</p>
           </div>
-        ) : groupedApplications.length === 0 ? (
+        ) : filteredApplications.length === 0 ? (
           <div className="jobs-empty-state">
             <h3>No applications match this view</h3>
             <p>Try another job filter or a broader search term.</p>
@@ -414,146 +455,182 @@ export function ApplicationsListPage() {
             </div>
           </div>
         ) : (
-          <div className="applications-group-list">
-            {groupedApplications.map((group) => (
-              <article className="applications-group-card" key={group.jobId}>
-                <div className="section-heading">
-                  <div>
-                    <h2>{group.job.title}</h2>
-                    <p>
-                      {group.applications.length} application
-                      {group.applications.length === 1 ? "" : "s"} in this role view.
-                    </p>
+          <div className="pipeline-board-shell">
+            <div className="pipeline-board-hint">
+              <strong>Board mode</strong>
+              <span>Drag cards between columns or use the stage picker on each application card.</span>
+            </div>
+
+            <div className="pipeline-board" role="list" aria-label="Application pipeline board">
+              {pipelineColumns.map((column) => (
+                <section
+                  aria-label={`${column.label} applications`}
+                  className={[
+                    "pipeline-column",
+                    dropTargetStage === column.key ? "is-drop-target" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  key={column.key}
+                  onDragEnter={() => setDropTargetStage(column.key)}
+                  onDragLeave={() =>
+                    setDropTargetStage((current) => (current === column.key ? null : current))
+                  }
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (dropTargetStage !== column.key) {
+                      setDropTargetStage(column.key);
+                    }
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    handleStageDrop(column.key);
+                  }}
+                >
+                  <header className="pipeline-column-header">
+                    <div>
+                      <span className="section-badge">{column.label}</span>
+                      <h3>{column.applications.length} candidates</h3>
+                    </div>
+                    <span className="line-item-meta">
+                      {column.terminal ? "Locked stage" : "Active stage"}
+                    </span>
+                  </header>
+
+                  <div className="pipeline-column-body">
+                    {column.applications.length === 0 ? (
+                      <div className="pipeline-empty-card">
+                        <strong>{formatApplicationStatus(column.key)}</strong>
+                        <span>Drop an application here to move it into this stage.</span>
+                      </div>
+                    ) : (
+                      column.applications.map((application) => (
+                        <PipelineApplicationCard
+                          application={application}
+                          busyApplicationId={busyApplicationId}
+                          draggingApplicationId={draggingApplicationId}
+                          key={application.id}
+                          onDragEnd={handleDragEnd}
+                          onDragStart={handleDragStart}
+                          onStageChange={setPendingStatuses}
+                          onStageCommit={handleStageUpdate}
+                          pendingStage={pendingStatuses[application.id] ?? application.status}
+                        />
+                      ))
+                    )}
                   </div>
-                  <Link className="hero-secondary" href={`/dashboard/jobs/${group.jobId}`}>
-                    View job
-                  </Link>
-                </div>
-
-                <div className="application-card-list">
-                  {group.applications.map((application) => {
-                    const selectedStage =
-                      pendingStatuses[application.id] ?? application.status;
-                    const isTerminal =
-                      application.status === "HIRED" || application.status === "REJECTED";
-
-                    return (
-                      <article className="application-card" key={application.id}>
-                        <div className="application-card-header">
-                          <div>
-                            <h3>{application.candidate.fullName}</h3>
-                            <div className="application-card-meta">
-                              <span>{application.candidate.email}</span>
-                              <span>{application.source ?? "Source pending"}</span>
-                              <span>{formatScoreRecommendation(application.scoreRecommendation)}</span>
-                            </div>
-                          </div>
-                          <ApplicationStatusPill status={application.status} />
-                        </div>
-
-                        <div className="application-score-grid">
-                          <div className="application-score-card">
-                            <span>AI score</span>
-                            <strong>{formatApplicationScore(application.score)}</strong>
-                          </div>
-                          <div className="application-score-card">
-                            <span>Semantic</span>
-                            <strong>{formatApplicationScore(application.semanticScore)}</strong>
-                          </div>
-                          <div className="application-score-card">
-                            <span>Hybrid</span>
-                            <strong>{formatApplicationScore(application.hybridScore)}</strong>
-                          </div>
-                        </div>
-
-                        <p className="candidate-headline">
-                          {application.recruiterSummary ??
-                            application.recommendationSummary ??
-                            application.candidate.headline ??
-                            "Recruiter summary has not been added for this candidate yet."}
-                        </p>
-
-                        <div className="application-insight-grid">
-                          <div className="application-insight-card">
-                            <span>Strengths</span>
-                            <ul className="application-insight-list">
-                              {(application.strengths.length > 0
-                                ? application.strengths
-                                : ["AI strengths will appear here once scoring is available."]
-                              ).slice(0, 2).map((strength) => (
-                                <li key={strength}>{strength}</li>
-                              ))}
-                            </ul>
-                          </div>
-
-                          <div className="application-insight-card">
-                            <span>Gaps</span>
-                            <ul className="application-insight-list">
-                              {(application.gaps.length > 0
-                                ? application.gaps
-                                : ["No major risk callouts are stored for this candidate yet."]
-                              ).slice(0, 2).map((gap) => (
-                                <li key={gap}>{gap}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        </div>
-
-                        <div className="application-card-footer">
-                          <span className="line-item-meta">
-                            {formatApplicationRelativeUpdate(application.updatedAt)}
-                          </span>
-                          <div className="application-actions">
-                            <select
-                              className="job-select application-stage-select"
-                              disabled={isTerminal || busyApplicationId === application.id}
-                              onChange={(event) =>
-                                setPendingStatuses((current) => ({
-                                  ...current,
-                                  [application.id]: event.target.value as ApplicationStage,
-                                }))
-                              }
-                              value={selectedStage}
-                            >
-                              {DEFAULT_APPLICATION_PIPELINE.map((stage) => (
-                                <option key={stage.key} value={stage.key}>
-                                  {stage.label}
-                                </option>
-                              ))}
-                            </select>
-                            <button
-                              className="hero-secondary"
-                              disabled={
-                                isTerminal ||
-                                busyApplicationId === application.id ||
-                                selectedStage === application.status
-                              }
-                              onClick={() => handleStageUpdate(application.id)}
-                              type="button"
-                            >
-                              {isTerminal
-                                ? "Locked"
-                                : busyApplicationId === application.id
-                                  ? "Updating..."
-                                  : "Update stage"}
-                            </button>
-                            <Link
-                              className="hero-primary"
-                              href={`/dashboard/applications/${application.id}`}
-                            >
-                              View details
-                            </Link>
-                          </div>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              </article>
-            ))}
+                </section>
+              ))}
+            </div>
           </div>
         )}
       </section>
     </div>
+  );
+}
+
+type PipelineApplicationCardProps = {
+  application: ApplicationDetail;
+  pendingStage: ApplicationStage;
+  busyApplicationId: string | null;
+  draggingApplicationId: string | null;
+  onDragStart: (event: DragEvent<HTMLElement>, applicationId: string) => void;
+  onDragEnd: () => void;
+  onStageChange: Dispatch<SetStateAction<Record<string, ApplicationStage>>>;
+  onStageCommit: (applicationId: string) => void;
+};
+
+function PipelineApplicationCard({
+  application,
+  pendingStage,
+  busyApplicationId,
+  draggingApplicationId,
+  onDragStart,
+  onDragEnd,
+  onStageChange,
+  onStageCommit,
+}: PipelineApplicationCardProps) {
+  const isTerminal = isTerminalApplicationStatus(application.status);
+  const isBusy = busyApplicationId === application.id;
+  const isDragging = draggingApplicationId === application.id;
+
+  return (
+    <article
+      aria-grabbed={isDragging}
+      className={["application-card", "pipeline-application-card", isDragging ? "is-dragging" : ""]
+        .filter(Boolean)
+        .join(" ")}
+      draggable={!isTerminal && !isBusy}
+      onDragEnd={onDragEnd}
+      onDragStart={(event) => onDragStart(event, application.id)}
+    >
+      <div className="application-card-header">
+        <div>
+          <h3>{application.candidate.fullName}</h3>
+          <div className="application-card-meta">
+            <span>{application.job.title}</span>
+            <span>{application.candidate.email}</span>
+            <span>{application.source ?? "Source pending"}</span>
+          </div>
+        </div>
+        <ApplicationStatusPill status={application.status} />
+      </div>
+
+      <div className="application-score-grid pipeline-application-score-grid">
+        <div className="application-score-card">
+          <span>AI score</span>
+          <strong>{formatApplicationScore(application.score)}</strong>
+        </div>
+        <div className="application-score-card">
+          <span>Hybrid</span>
+          <strong>{formatApplicationScore(application.hybridScore)}</strong>
+        </div>
+      </div>
+
+      <p className="candidate-headline">
+        {application.recruiterSummary ??
+          application.recommendationSummary ??
+          application.candidate.headline ??
+          "Recruiter summary has not been added for this candidate yet."}
+      </p>
+
+      <div className="pipeline-application-tags">
+        <span className="line-item-pill">{formatScoreRecommendation(application.scoreRecommendation)}</span>
+        <span className="line-item-meta">{formatApplicationRelativeUpdate(application.updatedAt)}</span>
+      </div>
+
+      <div className="application-card-footer pipeline-application-footer">
+        <div className="application-actions">
+          <select
+            className="job-select application-stage-select"
+            disabled={isTerminal || isBusy}
+            onChange={(event) =>
+              onStageChange((current) => ({
+                ...current,
+                [application.id]: event.target.value as ApplicationStage,
+              }))
+            }
+            value={pendingStage}
+          >
+            {DEFAULT_APPLICATION_PIPELINE.map((stage) => (
+              <option key={stage.key} value={stage.key}>
+                {stage.label}
+              </option>
+            ))}
+          </select>
+          <button
+            className="hero-secondary"
+            disabled={isTerminal || isBusy || pendingStage === application.status}
+            onClick={() => onStageCommit(application.id)}
+            type="button"
+          >
+            {isTerminal ? "Locked" : isBusy ? "Updating..." : "Move"}
+          </button>
+        </div>
+        <Link className="hero-primary" href={`/dashboard/applications/${application.id}`}>
+          View details
+        </Link>
+      </div>
+    </article>
   );
 }
