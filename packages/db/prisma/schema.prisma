@@ -43,6 +43,7 @@ enum EmbeddingEntityType {
 enum ActivityLogType {
   CANDIDATE_ADDED
   APPLICATION_STAGE_CHANGED
+  APPLICATION_REVIEW_UPDATED
   NOTE_ADDED
 }
 
@@ -120,6 +121,8 @@ model Application {
   jobId                 String
   candidateId           String
   status                ApplicationStatus @default(APPLIED)
+  recruiterRating       Int?
+  recruiterEvaluationNotes String?
   score                 Float?
   semanticScore         Float?
   hybridScore           Float?
