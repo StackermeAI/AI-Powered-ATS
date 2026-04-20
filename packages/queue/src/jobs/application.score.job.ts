@@ -1,5 +1,8 @@
 import type { Job } from "bullmq";
 
+import { QUEUE_NAMES } from "../constants";
+import type { RegisteredJobDefinition } from "../registry";
+
 export const APPLICATION_SCORE_JOB_NAME = "application.score";
 
 export type ApplicationScoreJobData = {
@@ -15,3 +18,9 @@ export async function processApplicationScoreJob(job: Job<ApplicationScoreJobDat
     status: "queued-for-scoring",
   };
 }
+
+export const applicationScoreJob: RegisteredJobDefinition<ApplicationScoreJobData> = {
+  name: APPLICATION_SCORE_JOB_NAME,
+  queueName: QUEUE_NAMES.aiTasks,
+  process: processApplicationScoreJob,
+};
