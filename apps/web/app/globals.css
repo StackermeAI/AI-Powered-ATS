@@ -1460,7 +1460,8 @@ button {
 }
 
 .notes-form,
-.notes-list {
+.notes-list,
+.activity-log-list {
   display: grid;
   gap: 18px;
 }
@@ -1549,6 +1550,56 @@ button {
   border-radius: 22px;
   border: 1px solid rgba(20, 38, 29, 0.08);
   background: rgba(255, 255, 255, 0.56);
+}
+
+.activity-log-card {
+  padding: 18px 20px;
+  border-radius: 22px;
+  border: 1px solid rgba(20, 38, 29, 0.08);
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.activity-log-top,
+.activity-log-meta,
+.activity-log-title-row {
+  display: flex;
+  gap: 12px;
+}
+
+.activity-log-top {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.activity-log-title-row {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.activity-log-meta {
+  flex-wrap: wrap;
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.activity-log-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(214, 107, 45, 0.14);
+  color: var(--accent-strong);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.activity-log-summary {
+  margin: 14px 0 0;
+  color: var(--text);
+  line-height: 1.7;
 }
 
 .notes-card-header {
@@ -1667,6 +1718,7 @@ button {
   .candidate-history-top,
   .candidate-history-footer,
   .notes-card-header,
+  .activity-log-top,
   .application-card-header,
   .application-card-footer,
   .pipeline-column-header {

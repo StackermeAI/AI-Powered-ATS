@@ -1,4 +1,5 @@
 export * from "./ai";
+export * from "./activity";
 export * from "./api";
 export * from "./application";
 export * from "./candidate";
