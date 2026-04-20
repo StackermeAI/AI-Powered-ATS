@@ -1,7 +1,17 @@
 import type { ConnectionOptions, QueueOptions, WorkerOptions } from "bullmq";
 import Redis, { type RedisOptions } from "ioredis";
 
-const DEFAULT_REDIS_URL = "redis://127.0.0.1:6379";
+import { queueConfig, type RedisRetryConfig } from "../config";
+
+function createRetryStrategy(retryConfig: RedisRetryConfig) {
+  return (attemptsMade: number) => {
+    if (retryConfig.maxAttempts === 0 || attemptsMade > retryConfig.maxAttempts) {
+      return null;
+    }
+
+    return Math.min(attemptsMade * retryConfig.baseDelayMs, retryConfig.maxDelayMs);
+  };
+}
 
 function parseRedisUrl(redisUrl: string): RedisOptions {
   const url = new URL(redisUrl);
@@ -13,11 +23,13 @@ function parseRedisUrl(redisUrl: string): RedisOptions {
     password: url.password || undefined,
     db: url.pathname && url.pathname !== "/" ? Number(url.pathname.slice(1)) : 0,
     tls: url.protocol === "rediss:" ? {} : undefined,
+    connectTimeout: queueConfig.redis.connectTimeoutMs,
     maxRetriesPerRequest: null,
+    retryStrategy: createRetryStrategy(queueConfig.redis.retry),
   };
 }
 
-export const redisUrl = process.env.REDIS_URL ?? DEFAULT_REDIS_URL;
+export const redisUrl = queueConfig.redis.url;
 export const redisOptions = parseRedisUrl(redisUrl);
 export const bullConnection: ConnectionOptions = redisOptions;
 
@@ -39,6 +51,6 @@ export function createQueueOptions(): QueueOptions {
 export function createWorkerOptions(): WorkerOptions {
   return {
     connection: bullConnection,
-    concurrency: Number(process.env.QUEUE_CONCURRENCY ?? 5),
+    concurrency: queueConfig.queueConcurrency,
   };
 }

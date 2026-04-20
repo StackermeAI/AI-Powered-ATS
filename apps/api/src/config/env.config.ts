@@ -19,6 +19,16 @@ function getIntegerEnv(name: string, fallback: number) {
 export default () => ({
   port: Number(process.env.PORT ?? 3001),
   nodeEnv: process.env.NODE_ENV ?? "development",
+  redis: {
+    url: getOptionalEnv("REDIS_URL") ?? "redis://127.0.0.1:6379",
+    connectTimeoutMs: getIntegerEnv("REDIS_CONNECT_TIMEOUT_MS", 10_000),
+    retryBaseDelayMs: getIntegerEnv("REDIS_RETRY_BASE_DELAY_MS", 250),
+    retryMaxDelayMs: getIntegerEnv("REDIS_RETRY_MAX_DELAY_MS", 5_000),
+    retryMaxAttempts: getIntegerEnv("REDIS_RETRY_MAX_ATTEMPTS", 20),
+  },
+  queue: {
+    concurrency: getIntegerEnv("QUEUE_CONCURRENCY", 5),
+  },
   openai: {
     apiKey: getOptionalEnv("OPENAI_API_KEY"),
     baseURL: getOptionalEnv("OPENAI_BASE_URL"),
