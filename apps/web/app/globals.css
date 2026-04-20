@@ -1481,7 +1481,8 @@ button {
 
 .notes-form,
 .notes-list,
-.activity-log-list {
+.activity-log-list,
+.status-history-list {
   display: grid;
   gap: 18px;
 }
@@ -1627,6 +1628,52 @@ button {
   border-radius: 22px;
   border: 1px solid rgba(20, 38, 29, 0.08);
   background: rgba(255, 255, 255, 0.56);
+}
+
+.status-history-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 22px;
+  border: 1px solid rgba(20, 38, 29, 0.08);
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.status-history-marker {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.status-history-index {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: rgba(214, 107, 45, 0.14);
+  color: var(--accent-strong);
+  font-family: var(--font-display), sans-serif;
+  font-size: 1rem;
+}
+
+.status-history-content {
+  display: grid;
+  gap: 12px;
+}
+
+.status-history-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.status-history-summary {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.7;
 }
 
 .activity-log-top,
@@ -1841,6 +1888,7 @@ button {
   .candidate-history-footer,
   .notes-card-header,
   .activity-log-top,
+  .status-history-top,
   .notes-thread-actions,
   .application-card-header,
   .application-card-footer,
