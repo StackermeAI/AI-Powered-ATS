@@ -162,7 +162,7 @@ export class ApplicationsService {
     private readonly applicationInterviewKitService: ApplicationInterviewKitService,
     private readonly embeddingVectorService: EmbeddingVectorService,
     private readonly semanticMatchingService: SemanticMatchingService,
-  ) {}
+  ) { }
 
   getDefaultPipeline() {
     return DEFAULT_APPLICATION_PIPELINE;
