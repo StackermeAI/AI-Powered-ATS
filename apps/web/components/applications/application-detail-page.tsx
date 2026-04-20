@@ -17,6 +17,7 @@ import {
   type ApplicationStage,
 } from "@/lib/applications";
 import { ActivityLogPanel } from "@/components/activity/activity-log-panel";
+import { ApplicationStatusHistory } from "@/components/applications/application-status-history";
 import { useApplications } from "@/hooks/useApplications";
 import { NotesPanel } from "@/components/notes/notes-panel";
 
@@ -484,6 +485,8 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
           </ul>
         )}
       </section>
+
+      <ApplicationStatusHistory application={application} refreshKey={activityRefreshKey} />
 
       <ActivityLogPanel
         applicationId={application.id}

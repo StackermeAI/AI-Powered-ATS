@@ -190,15 +190,32 @@ export class ApplicationsService {
       throw new ConflictException("This candidate is already linked to that job");
     }
 
-    const application = await this.prisma.application.create({
-      data: {
-        jobId: job.id,
-        candidateId: candidate.id,
-        source: input.source,
-        score: input.score,
-        status: ApplicationStatus.APPLIED,
-      },
-      include: applicationDetailInclude,
+    const application = await this.prisma.$transaction(async (tx) => {
+      const nextApplication = await tx.application.create({
+        data: {
+          jobId: job.id,
+          candidateId: candidate.id,
+          source: input.source,
+          score: input.score,
+          status: ApplicationStatus.APPLIED,
+        },
+        include: applicationDetailInclude,
+      });
+
+      await this.activityService.logApplicationStageChanged(
+        {
+          actorId: currentUser.id,
+          candidateId: candidate.id,
+          applicationId: nextApplication.id,
+          candidateName: candidate.fullName,
+          jobTitle: job.title,
+          fromStatus: ApplicationStatus.APPLIED,
+          toStatus: ApplicationStatus.APPLIED,
+        },
+        tx,
+      );
+
+      return nextApplication;
     });
 
     return this.serializeApplicationDetail(application);
@@ -260,14 +277,31 @@ export class ApplicationsService {
       throw new ConflictException("You have already applied to this job");
     }
 
-    const application = await this.prisma.application.create({
-      data: {
-        jobId: job.id,
-        candidateId: candidate.id,
-        source: input.source ?? "Career site",
-        status: ApplicationStatus.APPLIED,
-      },
-      include: applicationDetailInclude,
+    const application = await this.prisma.$transaction(async (tx) => {
+      const nextApplication = await tx.application.create({
+        data: {
+          jobId: job.id,
+          candidateId: candidate.id,
+          source: input.source ?? "Career site",
+          status: ApplicationStatus.APPLIED,
+        },
+        include: applicationDetailInclude,
+      });
+
+      await this.activityService.logApplicationStageChanged(
+        {
+          actorId: null,
+          candidateId: candidate.id,
+          applicationId: nextApplication.id,
+          candidateName: candidate.fullName,
+          jobTitle: job.title,
+          fromStatus: ApplicationStatus.APPLIED,
+          toStatus: ApplicationStatus.APPLIED,
+        },
+        tx,
+      );
+
+      return nextApplication;
     });
 
     return this.serializeApplicationDetail(application);
