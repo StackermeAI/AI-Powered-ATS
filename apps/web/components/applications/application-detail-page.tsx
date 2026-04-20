@@ -16,6 +16,7 @@ import {
   type ApplicationStage,
 } from "@/lib/applications";
 import { useApplications } from "@/hooks/useApplications";
+import { NotesPanel } from "@/components/notes/notes-panel";
 
 import { ApplicationStatusPill } from "./application-status-pill";
 
@@ -362,6 +363,13 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
           </ul>
         )}
       </section>
+
+      <NotesPanel
+        applicationId={application.id}
+        candidateId={application.candidate.id}
+        description="Add recruiter notes, interview context, and ownership-aware handoff details for this application."
+        title="Application notes"
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { InterviewPlan } from "./ai";
 import type { CandidateProfile } from "./candidate";
 import type { Job } from "./job";
+import type { UserRole } from "./user";
 
 export const APPLICATION_STATUSES = [
   "APPLIED",
@@ -108,6 +109,28 @@ export type Note = {
   applicationId: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type NoteAuthor = {
+  id: string;
+  name: string | null;
+  email: string;
+  role: UserRole;
+};
+
+export type NoteDetail = Note & {
+  author: NoteAuthor;
+};
+
+export type CreateNoteInput = {
+  content: string;
+  candidateId?: string | null;
+  applicationId?: string | null;
+};
+
+export type ListNotesInput = {
+  candidateId?: string;
+  applicationId?: string;
 };
 
 export type ApplyToJobInput = {
