@@ -1,4 +1,7 @@
 import {
+  ActivityLog,
+  ActivityLogType,
+  ActivityLogVisibility,
   Application,
   ApplicationStatus,
   Candidate,
@@ -34,6 +37,9 @@ if (process.env.NODE_ENV !== "production") {
 
 export { PrismaClient };
 export {
+  ActivityLog,
+  ActivityLogType,
+  ActivityLogVisibility,
   Application,
   ApplicationStatus,
   Candidate,

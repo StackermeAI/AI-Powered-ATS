@@ -14,6 +14,7 @@ import {
 type NotesPanelProps = ListNotesInput & {
   title?: string;
   description?: string;
+  onNoteCreated?: () => void;
 };
 
 function resolveAuthorName(note: NoteDetail | NoteDetail["replies"][number], currentUserId?: string) {
@@ -148,6 +149,7 @@ export function NotesPanel({
   candidateId,
   title = "Comments",
   description = "Capture team context, reply in-thread, and optionally spin up internal-only discussions.",
+  onNoteCreated,
 }: NotesPanelProps) {
   const { user } = useAuthContext();
   const { notes, isLoading, error, createNote } = useNotes({ candidateId, applicationId });
@@ -176,6 +178,7 @@ export function NotesPanel({
         isInternal,
       });
       setDraft("");
+      onNoteCreated?.();
       setIsInternal(false);
     } catch {
       // The hook exposes the latest API error message.

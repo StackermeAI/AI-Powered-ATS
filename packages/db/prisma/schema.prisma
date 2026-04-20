@@ -40,6 +40,16 @@ enum EmbeddingEntityType {
   CANDIDATE
 }
 
+enum ActivityLogType {
+  CANDIDATE_ADDED
+  APPLICATION_STAGE_CHANGED
+  NOTE_ADDED
+}
+
+enum ActivityLogVisibility {
+  RECRUITER_VISIBLE
+}
+
 model Organization {
   id         String      @id @default(uuid())
   name       String
@@ -63,6 +73,7 @@ model User {
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   notes          Note[]
+  activityLogs   ActivityLog[]
 }
 
 model Job {
@@ -99,6 +110,7 @@ model Candidate {
   resumes        Resume[]
   applications   Application[]
   notes          Note[]
+  activityLogs   ActivityLog[]
 
   @@unique([organizationId, email])
 }
@@ -127,6 +139,7 @@ model Application {
   resumes               Resume[]
   interviews            Interview[]
   notes                 Note[]
+  activityLogs          ActivityLog[]
 
   @@unique([candidateId, jobId])
 }
@@ -184,6 +197,24 @@ model Note {
   @@index([candidateId, createdAt])
   @@index([applicationId, createdAt])
   @@index([parentId, createdAt])
+}
+
+model ActivityLog {
+  id            String                @id @default(uuid())
+  type          ActivityLogType
+  visibility    ActivityLogVisibility @default(RECRUITER_VISIBLE)
+  actorId       String?
+  candidateId   String?
+  applicationId String?
+  metadata      Json
+  createdAt     DateTime              @default(now())
+  actor         User?                 @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  candidate     Candidate?            @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+  application   Application?          @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+
+  @@index([candidateId, createdAt])
+  @@index([applicationId, createdAt])
+  @@index([actorId, createdAt])
 }
 
 model EmbeddingVector {
