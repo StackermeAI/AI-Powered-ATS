@@ -5,13 +5,16 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { useAuthContext } from "@/components/shared/auth-provider";
+import { loginWithPassword } from "@/lib/auth-api";
 
 export default function LoginPage() {
   const { signIn } = useAuthContext();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [email, setEmail] = useState("maya@stackhire.demo");
-  const [name, setName] = useState("Maya Carter");
+  const [email, setEmail] = useState("admin@example.com");
+  const [password, setPassword] = useState("ChangeMe123!");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const nextPath = searchParams.get("next") ?? "/dashboard";
 
   return (
@@ -34,7 +37,7 @@ export default function LoginPage() {
         <div className="auth-highlights">
           <div className="auth-highlight">
             <strong>Protected</strong>
-            <span>Recruiter pages stay behind a local session gate.</span>
+            <span>Recruiter pages stay behind a real authenticated session.</span>
           </div>
           <div className="auth-highlight">
             <strong>Scoped</strong>
@@ -42,7 +45,7 @@ export default function LoginPage() {
           </div>
           <div className="auth-highlight">
             <strong>Ready</strong>
-            <span>The shell is prepared for the live API work you&apos;ve been landing phase by phase.</span>
+            <span>The dashboard now signs into the live API instead of a placeholder shell.</span>
           </div>
         </div>
       </section>
@@ -50,26 +53,28 @@ export default function LoginPage() {
       <section className="auth-panel">
         <div className="auth-card">
           <h2>Sign in</h2>
-          <p>Start a local recruiter session and open the protected dashboard shell.</p>
+          <p>Open the recruiter dashboard with your live API account.</p>
 
           <form
             className="auth-form"
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
               event.preventDefault();
-              signIn({ email, name, role: "RECRUITER", organizationName: "StackHire Labs" });
-              router.push(nextPath);
+              setErrorMessage(null);
+              setIsSubmitting(true);
+
+              try {
+                const session = await loginWithPassword({ email, password });
+                signIn(session);
+                router.push(nextPath);
+              } catch (error) {
+                setErrorMessage(
+                  error instanceof Error ? error.message : "We could not sign you in right now.",
+                );
+              } finally {
+                setIsSubmitting(false);
+              }
             }}
           >
-            <div className="auth-field">
-              <label htmlFor="login-name">Recruiter name</label>
-              <input
-                className="auth-input"
-                id="login-name"
-                onChange={(event) => setName(event.target.value)}
-                value={name}
-              />
-            </div>
-
             <div className="auth-field">
               <label htmlFor="login-email">Work email</label>
               <input
@@ -80,14 +85,27 @@ export default function LoginPage() {
               />
             </div>
 
+            <div className="auth-field">
+              <label htmlFor="login-password">Password</label>
+              <input
+                className="auth-input"
+                id="login-password"
+                onChange={(event) => setPassword(event.target.value)}
+                type="password"
+                value={password}
+              />
+            </div>
+
+            {errorMessage ? <div className="job-form-error">{errorMessage}</div> : null}
+
             <button className="auth-submit" type="submit">
-              Open recruiter dashboard
+              {isSubmitting ? "Signing in..." : "Open recruiter dashboard"}
             </button>
           </form>
 
           <div className="auth-helper">
-            This is a temporary local session shell until the real frontend auth integration is
-            wired to the API.
+            Seeded demo credentials default to `admin@example.com` and `ChangeMe123!` unless your
+            environment overrides them.
           </div>
 
           <div className="auth-link-row">
