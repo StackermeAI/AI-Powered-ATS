@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 
 import { ApplicationStatusPill } from "@/components/applications/application-status-pill";
+import { NotesPanel } from "@/components/notes/notes-panel";
 import { useApplications } from "@/hooks/useApplications";
 import { useCandidates } from "@/hooks/useCandidates";
 import {
@@ -568,6 +569,12 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
           </div>
         )}
       </section>
+
+      <NotesPanel
+        candidateId={candidate.id}
+        description="Capture recruiter context and ownership-aware notes that should travel with this candidate."
+        title="Candidate notes"
+      />
     </div>
   );
 }
