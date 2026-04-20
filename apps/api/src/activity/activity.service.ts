@@ -58,6 +58,21 @@ export type SerializedActivityLog =
     }
   | {
       id: string;
+      type: "APPLICATION_REVIEW_UPDATED";
+      visibility: "RECRUITER_VISIBLE";
+      actor: SerializedActivityLogActor;
+      candidateId: string | null;
+      applicationId: string | null;
+      createdAt: string;
+      metadata: {
+        candidateName: string;
+        jobTitle: string;
+        recruiterRating: number | null;
+        hasEvaluationNotes: boolean;
+      };
+    }
+  | {
+      id: string;
       type: "NOTE_ADDED";
       visibility: "RECRUITER_VISIBLE";
       actor: SerializedActivityLogActor;
@@ -175,6 +190,35 @@ export class ActivityService {
           jobTitle: input.jobTitle,
           fromStatus: input.fromStatus,
           toStatus: input.toStatus,
+        },
+      },
+    });
+  }
+
+  async logApplicationReviewUpdated(
+    input: {
+      actorId: string | null;
+      candidateId: string;
+      applicationId: string;
+      candidateName: string;
+      jobTitle: string;
+      recruiterRating: number | null;
+      hasEvaluationNotes: boolean;
+    },
+    prismaClient: ActivityLogWriter = this.prisma,
+  ): Promise<void> {
+    await prismaClient.activityLog.create({
+      data: {
+        type: ActivityLogType.APPLICATION_REVIEW_UPDATED,
+        visibility: ActivityLogVisibility.RECRUITER_VISIBLE,
+        actorId: input.actorId,
+        candidateId: input.candidateId,
+        applicationId: input.applicationId,
+        metadata: {
+          candidateName: input.candidateName,
+          jobTitle: input.jobTitle,
+          recruiterRating: input.recruiterRating,
+          hasEvaluationNotes: input.hasEvaluationNotes,
         },
       },
     });
@@ -302,6 +346,20 @@ export class ActivityService {
           },
         };
       }
+      case ActivityLogType.APPLICATION_REVIEW_UPDATED: {
+        const metadata = this.getMetadataRecord(activityLog.metadata);
+
+        return {
+          ...baseActivityLog,
+          type: "APPLICATION_REVIEW_UPDATED",
+          metadata: {
+            candidateName: this.readString(metadata, "candidateName", "Candidate"),
+            jobTitle: this.readString(metadata, "jobTitle", "Role"),
+            recruiterRating: this.readOptionalRating(metadata, "recruiterRating"),
+            hasEvaluationNotes: this.readBoolean(metadata, "hasEvaluationNotes"),
+          },
+        };
+      }
       case ActivityLogType.NOTE_ADDED: {
         const metadata = this.getMetadataRecord(activityLog.metadata);
 
@@ -354,6 +412,20 @@ export class ActivityService {
     }
 
     return ApplicationStatus.APPLIED;
+  }
+
+  private readOptionalRating(metadata: Record<string, unknown>, key: string): number | null {
+    const value = metadata[key];
+
+    if (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5) {
+      return value;
+    }
+
+    return null;
+  }
+
+  private readBoolean(metadata: Record<string, unknown>, key: string) {
+    return metadata[key] === true;
   }
 
   private readScope(metadata: Record<string, unknown>): "CANDIDATE" | "APPLICATION" {
