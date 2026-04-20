@@ -1360,6 +1360,49 @@ button {
   grid-template-columns: minmax(0, 1.08fr) minmax(280px, 360px);
 }
 
+.job-overview-grid,
+.job-pipeline-summary-grid,
+.job-linked-candidate-list {
+  display: grid;
+  gap: 18px;
+}
+
+.job-overview-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.job-pipeline-summary-grid {
+  margin-top: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.job-pipeline-summary-card,
+.job-linked-candidate-card {
+  padding: 20px;
+  border-radius: 22px;
+  border: 1px solid rgba(20, 38, 29, 0.08);
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.job-pipeline-summary-card {
+  display: grid;
+  gap: 10px;
+}
+
+.job-pipeline-summary-card strong {
+  font-family: var(--font-display), sans-serif;
+  font-size: 2.1rem;
+  letter-spacing: -0.05em;
+}
+
+.job-pipeline-summary-card span:last-child {
+  color: var(--text-muted);
+}
+
+.job-linked-candidate-list {
+  margin-top: 18px;
+}
+
 .candidate-detail-grid {
   grid-template-columns: minmax(0, 1.08fr) minmax(280px, 360px);
 }
@@ -1500,6 +1543,8 @@ button {
   .applications-toolbar,
   .job-form-grid,
   .job-detail-grid,
+  .job-overview-grid,
+  .job-pipeline-summary-grid,
   .job-secondary-grid,
   .candidate-detail-grid,
   .candidate-profile-grid,
