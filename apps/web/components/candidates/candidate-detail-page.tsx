@@ -572,8 +572,8 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
 
       <NotesPanel
         candidateId={candidate.id}
-        description="Capture recruiter context and ownership-aware notes that should travel with this candidate."
-        title="Candidate notes"
+        description="Capture team comments, recruiter context, replies, and internal discussion threads that should travel with this candidate."
+        title="Candidate comments"
       />
     </div>
   );

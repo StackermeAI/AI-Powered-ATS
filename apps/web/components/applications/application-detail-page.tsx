@@ -367,8 +367,8 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
       <NotesPanel
         applicationId={application.id}
         candidateId={application.candidate.id}
-        description="Add recruiter notes, interview context, and ownership-aware handoff details for this application."
-        title="Application notes"
+        description="Add team comments, interview context, replies, and internal-only discussion threads for this application."
+        title="Application comments"
       />
     </div>
   );

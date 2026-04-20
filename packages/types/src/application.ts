@@ -107,6 +107,8 @@ export type Note = {
   authorId: string;
   candidateId: string | null;
   applicationId: string | null;
+  parentId: string | null;
+  isInternal: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -120,12 +122,19 @@ export type NoteAuthor = {
 
 export type NoteDetail = Note & {
   author: NoteAuthor;
+  replies: NoteReply[];
+};
+
+export type NoteReply = Note & {
+  author: NoteAuthor;
 };
 
 export type CreateNoteInput = {
   content: string;
   candidateId?: string | null;
   applicationId?: string | null;
+  parentId?: string | null;
+  isInternal?: boolean;
 };
 
 export type ListNotesInput = {
