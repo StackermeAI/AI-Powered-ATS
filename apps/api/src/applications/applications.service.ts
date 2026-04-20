@@ -21,7 +21,12 @@ import { parseStoredInterviewKit } from "./application-interview-kit";
 import { ApplicationInterviewKitService } from "./application-interview-kit.service";
 import { ApplicationScoringService } from "./application-scoring.service";
 import { ApplicationSummaryService } from "./application-summary.service";
-import { DEFAULT_APPLICATION_PIPELINE, TERMINAL_APPLICATION_STATUSES } from "./application-stage.constants";
+import {
+  canTransitionApplicationStage,
+  DEFAULT_APPLICATION_PIPELINE,
+  getAllowedApplicationStageTransitions,
+  TERMINAL_APPLICATION_STATUSES,
+} from "./application-stage.constants";
 import { ApplyToJobDto } from "./dto/apply-to-job.dto";
 import { ListApplicationsDto } from "./dto/list-applications.dto";
 import { PublicApplyDto } from "./dto/public-apply.dto";
@@ -455,6 +460,12 @@ export class ApplicationsService {
       );
     }
 
+    if (!canTransitionApplicationStage(application.status, nextStatus)) {
+      throw new BadRequestException(
+        this.buildInvalidStageTransitionMessage(application.status, nextStatus),
+      );
+    }
+
     const updatedApplication = await this.prisma.application.update({
       where: { id: application.id },
       data: {
@@ -639,6 +650,20 @@ export class ApplicationsService {
     return TERMINAL_APPLICATION_STATUSES.includes(
       status as (typeof TERMINAL_APPLICATION_STATUSES)[number],
     );
+  }
+
+  private buildInvalidStageTransitionMessage(
+    currentStatus: ApplicationStatus,
+    nextStatus: ApplicationStatus,
+  ) {
+    const allowedTransitions = getAllowedApplicationStageTransitions(currentStatus);
+    const allowedLabels = allowedTransitions.map((status) => status.toLowerCase()).join(", ");
+
+    if (allowedTransitions.length === 0) {
+      return `${currentStatus.toLowerCase()} is a terminal stage and cannot move to ${nextStatus.toLowerCase()}.`;
+    }
+
+    return `Applications in ${currentStatus.toLowerCase()} can only move to: ${allowedLabels}.`;
   }
 
   private serializeApplication(application: Application): SerializedApplication {

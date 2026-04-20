@@ -7,11 +7,13 @@ import { type Dispatch, type DragEvent, type SetStateAction, useMemo, useState }
 import {
   APPLICATION_RANKING_OPTIONS,
   APPLICATION_STATUSES,
+  canTransitionApplicationStage,
   DEFAULT_APPLICATION_PIPELINE,
   formatApplicationScore,
   formatApplicationRelativeUpdate,
   formatApplicationStatus,
   formatScoreRecommendation,
+  getAllowedApplicationStageTransitions,
   getApplicationRankingScore,
   isTerminalApplicationStatus,
   sortApplicationsByRanking,
@@ -28,7 +30,7 @@ const allStatuses = ["ALL", ...APPLICATION_STATUSES] as const;
 const applicationViews = ["pipeline", "ranking"] as const;
 
 export function ApplicationsListPage() {
-  const { applications, isLoading, updateApplicationStatus } = useApplications();
+  const { applications, error, isLoading, updateApplicationStatus } = useApplications();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -93,6 +95,9 @@ export function ApplicationsListPage() {
     (application) => application.status === "HIRED" || application.status === "REJECTED",
   ).length;
   const leadingApplication = rankedApplications[0] ?? null;
+  const draggingApplication = draggingApplicationId
+    ? applications.find((application) => application.id === draggingApplicationId) ?? null
+    : null;
 
   function updateJobFilter(jobId: string) {
     const nextParams = new URLSearchParams(searchParams.toString());
@@ -107,7 +112,7 @@ export function ApplicationsListPage() {
     router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname);
   }
 
-  function updateStage(applicationId: string, nextStage: ApplicationStage) {
+  async function updateStage(applicationId: string, nextStage: ApplicationStage) {
     const application = applications.find((entry) => entry.id === applicationId);
 
     if (!application) {
@@ -122,14 +127,20 @@ export function ApplicationsListPage() {
       return;
     }
 
+    if (!canTransitionApplicationStage(application.status, nextStage)) {
+      return;
+    }
+
     setBusyApplicationId(applicationId);
 
     try {
-      updateApplicationStatus(applicationId, nextStage);
+      await updateApplicationStatus(applicationId, nextStage);
       setPendingStatuses((current) => ({
         ...current,
         [applicationId]: nextStage,
       }));
+    } catch {
+      // The hook already restores state and exposes the latest error message.
     } finally {
       setBusyApplicationId(null);
       setDraggingApplicationId(null);
@@ -145,7 +156,7 @@ export function ApplicationsListPage() {
     }
 
     const nextStage = pendingStatuses[applicationId] ?? application.status;
-    updateStage(applicationId, nextStage);
+    void updateStage(applicationId, nextStage);
   }
 
   function handleDragStart(event: DragEvent<HTMLElement>, applicationId: string) {
@@ -164,7 +175,7 @@ export function ApplicationsListPage() {
       return;
     }
 
-    updateStage(draggingApplicationId, stage);
+    void updateStage(draggingApplicationId, stage);
   }
 
   return (
@@ -323,6 +334,8 @@ export function ApplicationsListPage() {
           </div>
         ) : null}
 
+        {error ? <div className="job-form-error">{error}</div> : null}
+
         {isLoading ? (
           <div className="jobs-empty-state">
             <h3>Loading applications</h3>
@@ -462,65 +475,86 @@ export function ApplicationsListPage() {
             </div>
 
             <div className="pipeline-board" role="list" aria-label="Application pipeline board">
-              {pipelineColumns.map((column) => (
-                <section
-                  aria-label={`${column.label} applications`}
-                  className={[
-                    "pipeline-column",
-                    dropTargetStage === column.key ? "is-drop-target" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  key={column.key}
-                  onDragEnter={() => setDropTargetStage(column.key)}
-                  onDragLeave={() =>
-                    setDropTargetStage((current) => (current === column.key ? null : current))
-                  }
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    if (dropTargetStage !== column.key) {
-                      setDropTargetStage(column.key);
-                    }
-                  }}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    handleStageDrop(column.key);
-                  }}
-                >
-                  <header className="pipeline-column-header">
-                    <div>
-                      <span className="section-badge">{column.label}</span>
-                      <h3>{column.applications.length} candidates</h3>
-                    </div>
-                    <span className="line-item-meta">
-                      {column.terminal ? "Locked stage" : "Active stage"}
-                    </span>
-                  </header>
+              {pipelineColumns.map((column) => {
+                const canAcceptDrop = draggingApplication
+                  ? draggingApplication.status !== column.key
+                    && canTransitionApplicationStage(draggingApplication.status, column.key)
+                  : false;
 
-                  <div className="pipeline-column-body">
-                    {column.applications.length === 0 ? (
-                      <div className="pipeline-empty-card">
-                        <strong>{formatApplicationStatus(column.key)}</strong>
-                        <span>Drop an application here to move it into this stage.</span>
+                return (
+                  <section
+                    aria-label={`${column.label} applications`}
+                    className={[
+                      "pipeline-column",
+                      canAcceptDrop && dropTargetStage === column.key ? "is-drop-target" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    key={column.key}
+                    onDragEnter={() => {
+                      if (canAcceptDrop) {
+                        setDropTargetStage(column.key);
+                      }
+                    }}
+                    onDragLeave={() =>
+                      setDropTargetStage((current) => (current === column.key ? null : current))
+                    }
+                    onDragOver={(event) => {
+                      if (!canAcceptDrop) {
+                        return;
+                      }
+
+                      event.preventDefault();
+
+                      if (dropTargetStage !== column.key) {
+                        setDropTargetStage(column.key);
+                      }
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+
+                      if (!canAcceptDrop) {
+                        return;
+                      }
+
+                      handleStageDrop(column.key);
+                    }}
+                  >
+                    <header className="pipeline-column-header">
+                      <div>
+                        <span className="section-badge">{column.label}</span>
+                        <h3>{column.applications.length} candidates</h3>
                       </div>
-                    ) : (
-                      column.applications.map((application) => (
-                        <PipelineApplicationCard
-                          application={application}
-                          busyApplicationId={busyApplicationId}
-                          draggingApplicationId={draggingApplicationId}
-                          key={application.id}
-                          onDragEnd={handleDragEnd}
-                          onDragStart={handleDragStart}
-                          onStageChange={setPendingStatuses}
-                          onStageCommit={handleStageUpdate}
-                          pendingStage={pendingStatuses[application.id] ?? application.status}
-                        />
-                      ))
-                    )}
-                  </div>
-                </section>
-              ))}
+                      <span className="line-item-meta">
+                        {column.terminal ? "Locked stage" : "Active stage"}
+                      </span>
+                    </header>
+
+                    <div className="pipeline-column-body">
+                      {column.applications.length === 0 ? (
+                        <div className="pipeline-empty-card">
+                          <strong>{formatApplicationStatus(column.key)}</strong>
+                          <span>Drop an application here to move it into this stage.</span>
+                        </div>
+                      ) : (
+                        column.applications.map((application) => (
+                          <PipelineApplicationCard
+                            application={application}
+                            busyApplicationId={busyApplicationId}
+                            draggingApplicationId={draggingApplicationId}
+                            key={application.id}
+                            onDragEnd={handleDragEnd}
+                            onDragStart={handleDragStart}
+                            onStageChange={setPendingStatuses}
+                            onStageCommit={handleStageUpdate}
+                            pendingStage={pendingStatuses[application.id] ?? application.status}
+                          />
+                        ))
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           </div>
         )}
@@ -553,6 +587,10 @@ function PipelineApplicationCard({
   const isTerminal = isTerminalApplicationStatus(application.status);
   const isBusy = busyApplicationId === application.id;
   const isDragging = draggingApplicationId === application.id;
+  const allowedStageTransitions = getAllowedApplicationStageTransitions(application.status);
+  const canCommitStageChange =
+    pendingStage !== application.status
+    && canTransitionApplicationStage(application.status, pendingStage);
 
   return (
     <article
@@ -597,6 +635,11 @@ function PipelineApplicationCard({
       <div className="pipeline-application-tags">
         <span className="line-item-pill">{formatScoreRecommendation(application.scoreRecommendation)}</span>
         <span className="line-item-meta">{formatApplicationRelativeUpdate(application.updatedAt)}</span>
+        <span className="line-item-meta">
+          {allowedStageTransitions.length > 0
+            ? `Next: ${allowedStageTransitions.map(formatApplicationStatus).join(", ")}`
+            : "Next: Locked"}
+        </span>
       </div>
 
       <div className="application-card-footer pipeline-application-footer">
@@ -613,14 +656,21 @@ function PipelineApplicationCard({
             value={pendingStage}
           >
             {DEFAULT_APPLICATION_PIPELINE.map((stage) => (
-              <option key={stage.key} value={stage.key}>
+              <option
+                disabled={
+                  stage.key !== application.status
+                  && !allowedStageTransitions.includes(stage.key)
+                }
+                key={stage.key}
+                value={stage.key}
+              >
                 {stage.label}
               </option>
             ))}
           </select>
           <button
             className="hero-secondary"
-            disabled={isTerminal || isBusy || pendingStage === application.status}
+            disabled={isTerminal || isBusy || !canCommitStageChange}
             onClick={() => onStageCommit(application.id)}
             type="button"
           >
