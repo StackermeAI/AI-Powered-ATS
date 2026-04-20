@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import { Prisma } from "@ai-powered-ats/db";
 import type { Note } from "@ai-powered-ats/db";
 
+import { ActivityService } from "../activity/activity.service";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateNoteDto } from "./dto/create-note.dto";
@@ -33,7 +34,10 @@ export type SerializedNote = {
 
 @Injectable()
 export class NotesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly activityService: ActivityService,
+  ) {}
 
   async listNotes(currentUser: AuthenticatedUser, listNotesDto: ListNotesDto) {
     const filters = this.validateListFilters(listNotesDto);
@@ -93,14 +97,29 @@ export class NotesService {
       await this.findOrganizationCandidateOrFail(candidateId, currentUser.organizationId);
     }
 
-    const note = await this.prisma.note.create({
-      data: {
-        content: input.content,
-        authorId: currentUser.id,
-        candidateId,
-        applicationId,
-      },
-      include: noteInclude,
+    const note = await this.prisma.$transaction(async (tx) => {
+      const createdNote = await tx.note.create({
+        data: {
+          content: input.content,
+          authorId: currentUser.id,
+          candidateId,
+          applicationId,
+        },
+        include: noteInclude,
+      });
+
+      await this.activityService.logNoteAdded(
+        {
+          actorId: currentUser.id,
+          candidateId,
+          applicationId,
+          notePreview: this.buildNotePreview(input.content),
+          scope: applicationId ? "APPLICATION" : "CANDIDATE",
+        },
+        tx,
+      );
+
+      return createdNote;
     });
 
     return this.serializeNote(note);
@@ -143,6 +162,14 @@ export class NotesService {
     }
 
     return normalized;
+  }
+
+  private buildNotePreview(content: string) {
+    if (content.length <= 120) {
+      return content;
+    }
+
+    return `${content.slice(0, 117)}...`;
   }
 
   private async findOrganizationCandidateOrFail(id: string, organizationId: string) {

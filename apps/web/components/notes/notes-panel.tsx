@@ -9,6 +9,7 @@ import { formatNoteDate, formatNoteRelativeTime, type ListNotesInput } from "@/l
 type NotesPanelProps = ListNotesInput & {
   title?: string;
   description?: string;
+  onNoteCreated?: () => void;
 };
 
 export function NotesPanel({
@@ -16,6 +17,7 @@ export function NotesPanel({
   candidateId,
   title = "Notes",
   description = "Capture recruiter context, handoff details, and decision-making breadcrumbs.",
+  onNoteCreated,
 }: NotesPanelProps) {
   const { user } = useAuthContext();
   const { notes, isLoading, error, createNote } = useNotes({ candidateId, applicationId });
@@ -36,6 +38,7 @@ export function NotesPanel({
     try {
       await createNote(content);
       setDraft("");
+      onNoteCreated?.();
     } catch {
       // The hook exposes the latest API error message.
     } finally {
