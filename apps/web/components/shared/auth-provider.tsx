@@ -9,80 +9,50 @@ import {
   useState,
 } from "react";
 
-type AuthRole = "ADMIN" | "RECRUITER" | "HIRING_MANAGER";
-
-export type DashboardUser = {
-  id: string;
-  name: string;
-  email: string;
-  role: AuthRole;
-  organizationName: string;
-};
+import {
+  clearStoredSession,
+  type DashboardSession,
+  type DashboardUser,
+  readStoredSession,
+  writeStoredSession,
+} from "@/lib/auth";
 
 type AuthContextValue = {
   isAuthenticated: boolean;
   isReady: boolean;
   user: DashboardUser | null;
-  signIn: (user?: Partial<DashboardUser>) => void;
+  accessToken: string | null;
+  signIn: (session: DashboardSession) => void;
   signOut: () => void;
-};
-
-const AUTH_STORAGE_KEY = "ats-dashboard-session";
-
-const defaultRecruiter: DashboardUser = {
-  id: "recruiter-demo",
-  name: "Maya Carter",
-  email: "maya@stackhire.demo",
-  role: "RECRUITER",
-  organizationName: "StackHire Labs",
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-function readStoredUser() {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  const storedValue = window.localStorage.getItem(AUTH_STORAGE_KEY);
-
-  if (!storedValue) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(storedValue) as DashboardUser;
-  } catch {
-    window.localStorage.removeItem(AUTH_STORAGE_KEY);
-    return null;
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<DashboardUser | null>(null);
+  const [session, setSession] = useState<DashboardSession | null>(null);
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
-    setUser(readStoredUser());
+    setSession(readStoredSession());
     setIsReady(true);
   }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      isAuthenticated: user !== null,
+      isAuthenticated: session !== null,
       isReady,
-      user,
-      signIn: (partialUser) => {
-        const nextUser = { ...defaultRecruiter, ...partialUser };
-        setUser(nextUser);
-        window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextUser));
+      user: session?.user ?? null,
+      accessToken: session?.accessToken ?? null,
+      signIn: (nextSession) => {
+        setSession(nextSession);
+        writeStoredSession(nextSession);
       },
       signOut: () => {
-        setUser(null);
-        window.localStorage.removeItem(AUTH_STORAGE_KEY);
+        setSession(null);
+        clearStoredSession();
       },
     }),
-    [isReady, user],
+    [isReady, session],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
