@@ -1465,6 +1465,15 @@ button {
   gap: 18px;
 }
 
+.notes-toggle-row,
+.notes-thread-actions,
+.notes-replies,
+.notes-reply-form,
+.notes-card-title-row {
+  display: flex;
+  gap: 12px;
+}
+
 .candidate-resume-row {
   align-items: center;
 }
@@ -1534,6 +1543,33 @@ button {
   gap: 12px;
 }
 
+.notes-toggle-row {
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(20, 38, 29, 0.08);
+  background: rgba(255, 255, 255, 0.52);
+}
+
+.notes-toggle-row input {
+  margin-top: 4px;
+  accent-color: var(--accent);
+}
+
+.notes-toggle-row span {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.notes-toggle-row small {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
 .notes-form-footer,
 .notes-card-header {
   justify-content: space-between;
@@ -1549,6 +1585,29 @@ button {
   border-radius: 22px;
   border: 1px solid rgba(20, 38, 29, 0.08);
   background: rgba(255, 255, 255, 0.56);
+}
+
+.notes-card-title-row {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.notes-visibility-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(20, 38, 29, 0.08);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.notes-visibility-pill-internal {
+  background: rgba(192, 122, 61, 0.18);
+  color: #87511f;
 }
 
 .notes-card-header {
@@ -1576,6 +1635,42 @@ button {
   color: var(--text);
   line-height: 1.75;
   white-space: pre-wrap;
+}
+
+.notes-thread-actions {
+  margin-top: 16px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.notes-inline-button {
+  padding: 10px 14px;
+}
+
+.notes-reply-form {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(20, 38, 29, 0.08);
+  flex-direction: column;
+}
+
+.notes-reply-textarea {
+  min-height: 110px;
+}
+
+.notes-replies {
+  margin-top: 18px;
+  padding-left: 18px;
+  border-left: 2px solid rgba(20, 38, 29, 0.08);
+  flex-direction: column;
+}
+
+.notes-reply-card {
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(20, 38, 29, 0.06);
+  background: rgba(247, 245, 238, 0.82);
 }
 
 .application-stage-select,
@@ -1667,11 +1762,16 @@ button {
   .candidate-history-top,
   .candidate-history-footer,
   .notes-card-header,
+  .notes-thread-actions,
   .application-card-header,
   .application-card-footer,
   .pipeline-column-header {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .notes-replies {
+    padding-left: 12px;
   }
 
   .notes-card-timestamp {
