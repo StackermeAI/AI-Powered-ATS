@@ -15,6 +15,7 @@ import {
   isTerminalApplicationStatus,
   type ApplicationStage,
 } from "@/lib/applications";
+import { ActivityLogPanel } from "@/components/activity/activity-log-panel";
 import { useApplications } from "@/hooks/useApplications";
 import { NotesPanel } from "@/components/notes/notes-panel";
 
@@ -27,6 +28,7 @@ type ApplicationDetailPageProps = {
 export function ApplicationDetailPage({ applicationId }: ApplicationDetailPageProps) {
   const { error, getApplicationById, isLoading, updateApplicationStatus } = useApplications();
   const [isUpdating, setIsUpdating] = useState(false);
+  const [activityRefreshKey, setActivityRefreshKey] = useState(0);
   const application = getApplicationById(applicationId);
   const [selectedStage, setSelectedStage] = useState<ApplicationStage>(
     application?.status ?? "APPLIED",
@@ -53,6 +55,7 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
 
     try {
       await updateApplicationStatus(application.id, selectedStage);
+      setActivityRefreshKey((current) => current + 1);
     } catch {
       // The hook exposes the backend validation error for rendering.
     } finally {
@@ -364,10 +367,19 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
         )}
       </section>
 
+      <ActivityLogPanel
+        applicationId={application.id}
+        candidateId={application.candidate.id}
+        description="Keep recruiter-visible actions, stage movements, and note activity easy to scan from one timeline."
+        refreshKey={activityRefreshKey}
+        title="Application activity"
+      />
+
       <NotesPanel
         applicationId={application.id}
         candidateId={application.candidate.id}
         description="Add recruiter notes, interview context, and ownership-aware handoff details for this application."
+        onNoteCreated={() => setActivityRefreshKey((current) => current + 1)}
         title="Application notes"
       />
     </div>

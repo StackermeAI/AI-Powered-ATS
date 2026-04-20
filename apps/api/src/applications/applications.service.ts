@@ -27,6 +27,7 @@ import {
   getAllowedApplicationStageTransitions,
   TERMINAL_APPLICATION_STATUSES,
 } from "./application-stage.constants";
+import { ActivityService } from "../activity/activity.service";
 import { ApplyToJobDto } from "./dto/apply-to-job.dto";
 import { ListApplicationsDto } from "./dto/list-applications.dto";
 import { PublicApplyDto } from "./dto/public-apply.dto";
@@ -162,6 +163,7 @@ export class ApplicationsService {
     private readonly applicationInterviewKitService: ApplicationInterviewKitService,
     private readonly embeddingVectorService: EmbeddingVectorService,
     private readonly semanticMatchingService: SemanticMatchingService,
+    private readonly activityService: ActivityService,
   ) { }
 
   getDefaultPipeline() {
@@ -466,12 +468,29 @@ export class ApplicationsService {
       );
     }
 
-    const updatedApplication = await this.prisma.application.update({
-      where: { id: application.id },
-      data: {
-        status: nextStatus,
-      },
-      include: applicationDetailInclude,
+    const updatedApplication = await this.prisma.$transaction(async (tx) => {
+      const nextApplication = await tx.application.update({
+        where: { id: application.id },
+        data: {
+          status: nextStatus,
+        },
+        include: applicationDetailInclude,
+      });
+
+      await this.activityService.logApplicationStageChanged(
+        {
+          actorId: currentUser.id,
+          candidateId: application.candidateId,
+          applicationId: application.id,
+          candidateName: application.candidate.fullName,
+          jobTitle: application.job.title,
+          fromStatus: application.status,
+          toStatus: nextStatus,
+        },
+        tx,
+      );
+
+      return nextApplication;
     });
 
     return this.serializeApplicationDetail(updatedApplication);
