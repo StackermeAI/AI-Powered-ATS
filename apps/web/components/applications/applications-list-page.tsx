@@ -29,6 +29,42 @@ import { ApplicationStatusPill } from "./application-status-pill";
 
 const allStatuses = ["ALL", ...APPLICATION_STATUSES] as const;
 const applicationViews = ["pipeline", "ranking"] as const;
+const applicationSortOptions = ["updated", "applied", "candidate", "job"] as const;
+
+type ApplicationSortOption = (typeof applicationSortOptions)[number];
+
+function compareStrings(left: string, right: string) {
+  return left.localeCompare(right, undefined, { sensitivity: "base" });
+}
+
+function sortApplicationsForBoard(
+  applications: ApplicationDetail[],
+  sortMode: ApplicationSortOption,
+) {
+  return [...applications].sort((left, right) => {
+    if (sortMode === "applied") {
+      return new Date(right.appliedAt).getTime() - new Date(left.appliedAt).getTime();
+    }
+
+    if (sortMode === "candidate") {
+      const byCandidate = compareStrings(left.candidate.fullName, right.candidate.fullName);
+
+      if (byCandidate !== 0) {
+        return byCandidate;
+      }
+    }
+
+    if (sortMode === "job") {
+      const byJob = compareStrings(left.job.title, right.job.title);
+
+      if (byJob !== 0) {
+        return byJob;
+      }
+    }
+
+    return new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime();
+  });
+}
 
 export function ApplicationsListPage() {
   const { applications, error, isLoading, updateApplicationStatus } = useApplications();
@@ -38,6 +74,7 @@ export function ApplicationsListPage() {
   const [searchValue, setSearchValue] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | ApplicationStatus>("ALL");
   const [activeView, setActiveView] = useState<(typeof applicationViews)[number]>("pipeline");
+  const [sortMode, setSortMode] = useState<ApplicationSortOption>("updated");
   const [rankingMode, setRankingMode] = useState<ApplicationRankingOption>("hybrid");
   const [pendingStatuses, setPendingStatuses] = useState<Record<string, ApplicationStage>>({});
   const [busyApplicationId, setBusyApplicationId] = useState<string | null>(null);
@@ -59,7 +96,7 @@ export function ApplicationsListPage() {
     return [...jobMap.values()];
   }, [applications]);
 
-  const filteredApplications = useMemo(
+  const matchingApplications = useMemo(
     () =>
       applications.filter((application) => {
         const matchesJob = selectedJobId === "ALL" || application.job.id === selectedJobId;
@@ -68,12 +105,20 @@ export function ApplicationsListPage() {
         const matchesSearch =
           !normalizedSearch ||
           application.candidate.fullName.toLowerCase().includes(normalizedSearch) ||
+          application.candidate.email.toLowerCase().includes(normalizedSearch) ||
           application.job.title.toLowerCase().includes(normalizedSearch) ||
-          application.source?.toLowerCase().includes(normalizedSearch);
+          application.source?.toLowerCase().includes(normalizedSearch) ||
+          application.status.toLowerCase().includes(normalizedSearch) ||
+          application.id.toLowerCase().includes(normalizedSearch);
 
         return matchesJob && matchesStatus && matchesSearch;
       }),
     [applications, normalizedSearch, selectedJobId, statusFilter],
+  );
+
+  const filteredApplications = useMemo(
+    () => sortApplicationsForBoard(matchingApplications, sortMode),
+    [matchingApplications, sortMode],
   );
 
   const pipelineColumns = useMemo(
@@ -86,8 +131,8 @@ export function ApplicationsListPage() {
   );
 
   const rankedApplications = useMemo(
-    () => sortApplicationsByRanking(filteredApplications, rankingMode),
-    [filteredApplications, rankingMode],
+    () => sortApplicationsByRanking(matchingApplications, rankingMode),
+    [matchingApplications, rankingMode],
   );
 
   const screeningCount = applications.filter((application) => application.status === "SCREENING").length;
@@ -241,7 +286,7 @@ export function ApplicationsListPage() {
                 : "See the strongest candidates first with recruiter-friendly AI signals kept in one ranked board."}
             </p>
           </div>
-          <span className="section-badge">{filteredApplications.length} showing</span>
+          <span className="section-badge">{matchingApplications.length} showing</span>
         </div>
 
         <div className="applications-toolbar">
@@ -250,13 +295,13 @@ export function ApplicationsListPage() {
             <input
               className="job-input"
               onChange={(event) => setSearchValue(event.target.value)}
-              placeholder="Search by candidate, job, or source"
+              placeholder="Search by candidate, email, job, stage, source, or ID"
               value={searchValue}
             />
           </label>
 
           <label className="job-field applications-filter-field">
-            <span>Status</span>
+            <span>Stage</span>
             <select
               className="job-select"
               onChange={(event) =>
@@ -273,7 +318,7 @@ export function ApplicationsListPage() {
           </label>
 
           <label className="job-field applications-filter-field">
-            <span>Job view</span>
+            <span>Job</span>
             <select
               className="job-select"
               onChange={(event) => updateJobFilter(event.target.value)}
@@ -302,28 +347,44 @@ export function ApplicationsListPage() {
             </select>
           </label>
 
-          <label className="job-field applications-filter-field">
-            <span>Rank by</span>
-            <select
-              className="job-select"
-              onChange={(event) =>
-                setRankingMode(event.target.value as ApplicationRankingOption)
-              }
-              value={rankingMode}
-            >
-              {APPLICATION_RANKING_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {option === "updated"
-                    ? "Recently updated"
-                    : option === "score"
-                      ? "AI score"
-                      : option === "semantic"
-                        ? "Semantic score"
-                        : "Hybrid score"}
-                </option>
-              ))}
-            </select>
-          </label>
+          {activeView === "pipeline" ? (
+            <label className="job-field applications-filter-field">
+              <span>Sort</span>
+              <select
+                className="job-select"
+                onChange={(event) => setSortMode(event.target.value as ApplicationSortOption)}
+                value={sortMode}
+              >
+                <option value="updated">Recently updated</option>
+                <option value="applied">Recently applied</option>
+                <option value="candidate">Candidate name</option>
+                <option value="job">Job title</option>
+              </select>
+            </label>
+          ) : (
+            <label className="job-field applications-filter-field">
+              <span>Rank by</span>
+              <select
+                className="job-select"
+                onChange={(event) =>
+                  setRankingMode(event.target.value as ApplicationRankingOption)
+                }
+                value={rankingMode}
+              >
+                {APPLICATION_RANKING_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {option === "updated"
+                      ? "Recently updated"
+                      : option === "score"
+                        ? "AI score"
+                        : option === "semantic"
+                          ? "Semantic score"
+                          : "Hybrid score"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
 
         {selectedJobId !== "ALL" ? (
