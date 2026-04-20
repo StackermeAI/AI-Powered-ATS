@@ -171,11 +171,19 @@ model Note {
   authorId      String
   candidateId   String?
   applicationId String?
+  parentId      String?
+  isInternal    Boolean      @default(false)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
   author        User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
   candidate     Candidate?   @relation(fields: [candidateId], references: [id], onDelete: SetNull)
   application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  parent        Note?        @relation("NoteReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       Note[]       @relation("NoteReplies")
+
+  @@index([candidateId, createdAt])
+  @@index([applicationId, createdAt])
+  @@index([parentId, createdAt])
 }
 
 model EmbeddingVector {
