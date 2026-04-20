@@ -12,6 +12,7 @@ import {
   formatApplicationDate,
   formatApplicationRelativeUpdate,
   formatApplicationScore,
+  formatRecruiterRating,
   formatScoreRecommendation,
   type ApplicationDetail,
 } from "@/lib/applications";
@@ -197,6 +198,20 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
           ) / candidateApplications.length,
         )
       : null;
+  const ratedApplications = candidateApplications.filter(
+    (application) => application.recruiterRating !== null,
+  );
+  const averageRecruiterRating =
+    ratedApplications.length > 0
+      ? Number(
+          (
+            ratedApplications.reduce(
+              (total, application) => total + (application.recruiterRating ?? 0),
+              0,
+            ) / ratedApplications.length
+          ).toFixed(1),
+        )
+      : null;
 
   return (
     <div className="dashboard-page">
@@ -258,6 +273,15 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
           <div className="metric-trend">AI signal</div>
           <p>Aggregated application scoring gives a quick read on overall candidate momentum.</p>
         </article>
+
+        <article className="metric-card">
+          <h3>Avg recruiter rating</h3>
+          <div className="metric-value">
+            {averageRecruiterRating === null ? "--" : `${averageRecruiterRating}/5`}
+          </div>
+          <div className="metric-trend">Manual read</div>
+          <p>Role-level recruiter scoring stays visible alongside AI signals and stage movement.</p>
+        </article>
       </section>
 
       <section className="dashboard-grid candidate-detail-grid">
@@ -300,6 +324,13 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
                   aiSummary.primaryApplication?.recommendationSummary ??
                   currentResume?.extractedText ??
                   "No recruiter-facing summary is available for this candidate yet."}
+              </strong>
+            </div>
+            <div className="candidate-profile-card candidate-profile-card-wide">
+              <span>Latest recruiter evaluation</span>
+              <strong>
+                {aiSummary.primaryApplication?.recruiterEvaluationNotes ??
+                  "No manual recruiter evaluation notes are attached to this candidate yet."}
               </strong>
             </div>
           </div>
@@ -531,6 +562,10 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
 
                 <div className="application-score-grid candidate-history-score-grid">
                   <div className="application-score-card">
+                    <span>Recruiter</span>
+                    <strong>{formatRecruiterRating(application.recruiterRating)}</strong>
+                  </div>
+                  <div className="application-score-card">
                     <span>AI score</span>
                     <strong>{formatApplicationScore(application.score)}</strong>
                   </div>
@@ -549,6 +584,11 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
                     application.recommendationSummary ??
                     "No AI summary is stored for this application yet."}
                 </p>
+
+                <div className="candidate-history-note">
+                  {application.recruiterEvaluationNotes ??
+                    "No manual recruiter evaluation notes are saved for this application yet."}
+                </div>
 
                 <div className="candidate-history-footer">
                   <span className="line-item-meta">

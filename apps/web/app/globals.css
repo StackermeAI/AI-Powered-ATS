@@ -967,7 +967,8 @@ button {
 .application-ranking-list,
 .application-score-grid,
 .application-insight-grid,
-.application-ai-summary {
+.application-ai-summary,
+.application-review-form {
   display: grid;
   gap: 18px;
 }
@@ -1030,11 +1031,11 @@ button {
 }
 
 .application-score-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
 }
 
 .pipeline-application-score-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: 12px;
 }
 
@@ -1090,6 +1091,14 @@ button {
 .application-ai-summary-card {
   display: grid;
   gap: 10px;
+}
+
+.application-review-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
 }
 
 .candidate-card h3 {
@@ -1530,6 +1539,20 @@ button {
 .candidate-history-footer {
   margin-top: 18px;
   align-items: center;
+}
+
+.candidate-history-note {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(214, 107, 45, 0.08);
+  color: var(--text);
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.application-review-textarea {
+  min-height: 160px;
 }
 
 .notes-textarea {

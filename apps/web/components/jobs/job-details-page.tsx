@@ -9,6 +9,7 @@ import {
   DEFAULT_APPLICATION_PIPELINE,
   formatApplicationRelativeUpdate,
   formatApplicationScore,
+  formatRecruiterRating,
 } from "@/lib/applications";
 import {
   formatEmploymentType,
@@ -316,6 +317,10 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
 
                     <div className="application-score-grid candidate-history-score-grid">
                       <div className="application-score-card">
+                        <span>Recruiter</span>
+                        <strong>{formatRecruiterRating(application.recruiterRating)}</strong>
+                      </div>
+                      <div className="application-score-card">
                         <span>AI score</span>
                         <strong>{formatApplicationScore(application.score)}</strong>
                       </div>
@@ -330,7 +335,8 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
                     </div>
 
                     <p className="candidate-headline">
-                      {application.recruiterSummary ??
+                      {application.recruiterEvaluationNotes ??
+                        application.recruiterSummary ??
                         application.recommendationSummary ??
                         application.candidate.headline ??
                         "No recruiter summary is stored for this application yet."}
