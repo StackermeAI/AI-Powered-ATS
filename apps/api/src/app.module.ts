@@ -9,6 +9,7 @@ import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { OrganizationAccessGuard } from "./common/guards/organization-access.guard";
 import { JobsModule } from "./jobs/jobs.module";
 import { AiModule } from "./modules/ai/ai.module";
+import { NotesModule } from "./notes/notes.module";
 import { OrganizationsModule } from "./organizations/organizations.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { UploadsModule } from "./uploads/uploads.module";
@@ -23,6 +24,7 @@ import { UsersModule } from "./users/users.module";
     JobsModule,
     CandidatesModule,
     ApplicationsModule,
+    NotesModule,
     AuthModule,
     UploadsModule,
   ],
