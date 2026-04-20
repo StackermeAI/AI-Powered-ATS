@@ -31,6 +31,7 @@ import { ActivityService } from "../activity/activity.service";
 import { ApplyToJobDto } from "./dto/apply-to-job.dto";
 import { ListApplicationsDto } from "./dto/list-applications.dto";
 import { PublicApplyDto } from "./dto/public-apply.dto";
+import { UpdateApplicationReviewDto } from "./dto/update-application-review.dto";
 import { UpdateApplicationStageDto } from "./dto/update-application-stage.dto";
 
 export type SerializedApplication = {
@@ -38,6 +39,8 @@ export type SerializedApplication = {
   jobId: string;
   candidateId: string;
   status: ApplicationStatus;
+  recruiterRating: number | null;
+  recruiterEvaluationNotes: string | null;
   score: number | null;
   semanticScore: number | null;
   hybridScore: number | null;
@@ -496,6 +499,74 @@ export class ApplicationsService {
     return this.serializeApplicationDetail(updatedApplication);
   }
 
+  async updateReview(
+    id: string,
+    currentUser: AuthenticatedUser,
+    updateApplicationReviewDto: UpdateApplicationReviewDto,
+  ) {
+    const reviewInput = this.validateReviewInput(updateApplicationReviewDto);
+    const application = await this.prisma.application.findFirst({
+      where: {
+        id,
+        candidate: {
+          organizationId: currentUser.organizationId,
+        },
+        job: {
+          organizationId: currentUser.organizationId,
+        },
+      },
+      include: applicationDetailInclude,
+    });
+
+    if (!application) {
+      throw new NotFoundException("Application not found");
+    }
+
+    const nextRecruiterRating =
+      reviewInput.recruiterRating === undefined
+        ? application.recruiterRating
+        : reviewInput.recruiterRating;
+    const nextRecruiterEvaluationNotes =
+      reviewInput.recruiterEvaluationNotes === undefined
+        ? application.recruiterEvaluationNotes
+        : reviewInput.recruiterEvaluationNotes;
+
+    if (
+      application.recruiterRating === nextRecruiterRating
+      && application.recruiterEvaluationNotes === nextRecruiterEvaluationNotes
+    ) {
+      return this.serializeApplicationDetail(application);
+    }
+
+    const updatedApplication = await this.prisma.$transaction(async (tx) => {
+      const nextApplication = await tx.application.update({
+        where: { id: application.id },
+        data: {
+          recruiterRating: nextRecruiterRating,
+          recruiterEvaluationNotes: nextRecruiterEvaluationNotes,
+        },
+        include: applicationDetailInclude,
+      });
+
+      await this.activityService.logApplicationReviewUpdated(
+        {
+          actorId: currentUser.id,
+          candidateId: application.candidateId,
+          applicationId: application.id,
+          candidateName: application.candidate.fullName,
+          jobTitle: application.job.title,
+          recruiterRating: nextRecruiterRating,
+          hasEvaluationNotes: Boolean(nextRecruiterEvaluationNotes),
+        },
+        tx,
+      );
+
+      return nextApplication;
+    });
+
+    return this.serializeApplicationDetail(updatedApplication);
+  }
+
   private async findOrganizationJobOrFail(id: string, organizationId: string) {
     const job = await this.prisma.job.findFirst({
       where: {
@@ -552,6 +623,28 @@ export class ApplicationsService {
       jobId: this.normalizeOptionalId(listApplicationsDto?.jobId, "jobId"),
       candidateId: this.normalizeOptionalId(listApplicationsDto?.candidateId, "candidateId"),
       ranking: this.normalizeApplicationRanking(listApplicationsDto?.ranking),
+    };
+  }
+
+  private validateReviewInput(updateApplicationReviewDto: UpdateApplicationReviewDto) {
+    const recruiterRating = this.normalizeOptionalRecruiterRating(
+      updateApplicationReviewDto?.recruiterRating,
+    );
+    const recruiterEvaluationNotes = this.normalizeOptionalString(
+      updateApplicationReviewDto?.recruiterEvaluationNotes,
+      "recruiterEvaluationNotes",
+      3,
+    );
+
+    if (recruiterRating === undefined && recruiterEvaluationNotes === undefined) {
+      throw new BadRequestException(
+        "recruiterRating or recruiterEvaluationNotes must be provided",
+      );
+    }
+
+    return {
+      recruiterRating,
+      recruiterEvaluationNotes,
     };
   }
 
@@ -627,6 +720,22 @@ export class ApplicationsService {
     return value;
   }
 
+  private normalizeOptionalRecruiterRating(value: unknown) {
+    if (value === undefined) {
+      return undefined;
+    }
+
+    if (value === null) {
+      return null;
+    }
+
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 5) {
+      throw new BadRequestException("recruiterRating must be an integer between 1 and 5");
+    }
+
+    return value;
+  }
+
   private normalizeApplicationRanking(value: unknown): ApplicationRanking {
     if (value === undefined || value === null || value === "") {
       return "updated";
@@ -691,6 +800,8 @@ export class ApplicationsService {
       jobId: application.jobId,
       candidateId: application.candidateId,
       status: application.status,
+      recruiterRating: application.recruiterRating,
+      recruiterEvaluationNotes: application.recruiterEvaluationNotes,
       score: application.score,
       semanticScore: application.semanticScore,
       hybridScore: application.hybridScore,

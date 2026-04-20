@@ -52,6 +52,8 @@ export function formatActivityHeadline(activity: ActivityLog) {
       return "Candidate added";
     case "APPLICATION_STAGE_CHANGED":
       return `Stage changed to ${formatApplicationStatus(activity.metadata.toStatus)}`;
+    case "APPLICATION_REVIEW_UPDATED":
+      return "Recruiter review updated";
     case "NOTE_ADDED":
       return activity.metadata.scope === "APPLICATION" ? "Application note added" : "Candidate note added";
   }
@@ -63,6 +65,8 @@ export function formatActivityDescription(activity: ActivityLog) {
       return `${activity.metadata.candidateName} (${activity.metadata.candidateEmail}) was added to the recruiter workspace.`;
     case "APPLICATION_STAGE_CHANGED":
       return `${activity.metadata.candidateName} moved from ${formatApplicationStatus(activity.metadata.fromStatus)} to ${formatApplicationStatus(activity.metadata.toStatus)} for ${activity.metadata.jobTitle}.`;
+    case "APPLICATION_REVIEW_UPDATED":
+      return `${activity.metadata.candidateName} was given ${activity.metadata.recruiterRating === null ? "no manual recruiter score" : `${activity.metadata.recruiterRating}/5`} for ${activity.metadata.jobTitle}${activity.metadata.hasEvaluationNotes ? ", with evaluation notes saved." : "."}`;
     case "NOTE_ADDED":
       return activity.metadata.notePreview;
   }

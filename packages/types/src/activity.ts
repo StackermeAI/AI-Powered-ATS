@@ -4,6 +4,7 @@ import type { UserRole } from "./user";
 export const ACTIVITY_LOG_TYPES = [
   "CANDIDATE_ADDED",
   "APPLICATION_STAGE_CHANGED",
+  "APPLICATION_REVIEW_UPDATED",
   "NOTE_ADDED",
 ] as const;
 
@@ -64,9 +65,26 @@ export type NoteAddedActivityLog = {
   };
 };
 
+export type ApplicationReviewUpdatedActivityLog = {
+  id: string;
+  type: "APPLICATION_REVIEW_UPDATED";
+  visibility: ActivityLogVisibility;
+  actor: ActivityActor;
+  candidateId: string | null;
+  applicationId: string | null;
+  createdAt: string;
+  metadata: {
+    candidateName: string;
+    jobTitle: string;
+    recruiterRating: number | null;
+    hasEvaluationNotes: boolean;
+  };
+};
+
 export type ActivityLog =
   | CandidateAddedActivityLog
   | ApplicationStageChangedActivityLog
+  | ApplicationReviewUpdatedActivityLog
   | NoteAddedActivityLog;
 
 export type ListActivityLogsInput = {

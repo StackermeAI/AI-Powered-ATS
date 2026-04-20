@@ -3,10 +3,15 @@
 import { useEffect, useState } from "react";
 
 import { getAccessToken } from "@/lib/auth";
-import { type ApplicationDetail, type ApplicationStage } from "@/lib/applications";
+import {
+  type ApplicationDetail,
+  type ApplicationStage,
+  type UpdateApplicationReviewInput,
+} from "@/lib/applications";
 import { apiClient, getApiBaseUrl } from "@/lib/api-client";
 
 type StageUpdateResponse = ApplicationDetail;
+type ReviewUpdateResponse = ApplicationDetail;
 
 function resolveErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "We could not load applications right now.";
@@ -171,6 +176,80 @@ export function useApplications() {
     }
   }
 
+  async function updateApplicationReview(
+    applicationId: string,
+    input: UpdateApplicationReviewInput,
+  ) {
+    const accessToken = getAccessToken();
+
+    if (!accessToken) {
+      const authenticationError = new Error(
+        "Your session has expired. Sign in again before updating recruiter review details.",
+      );
+      setError(authenticationError.message);
+      throw authenticationError;
+    }
+
+    const currentApplication = applications.find((application) => application.id === applicationId);
+
+    if (!currentApplication) {
+      const notFoundError = new Error("The selected application could not be found.");
+      setError(notFoundError.message);
+      throw notFoundError;
+    }
+
+    const previousApplications = applications;
+    const hasRecruiterRating = Object.prototype.hasOwnProperty.call(input, "recruiterRating");
+    const hasRecruiterEvaluationNotes = Object.prototype.hasOwnProperty.call(
+      input,
+      "recruiterEvaluationNotes",
+    );
+
+    setApplications((current) =>
+      current.map((application) =>
+        application.id === applicationId
+          ? {
+              ...application,
+              recruiterRating: hasRecruiterRating
+                ? input.recruiterRating ?? null
+                : application.recruiterRating,
+              recruiterEvaluationNotes: hasRecruiterEvaluationNotes
+                ? input.recruiterEvaluationNotes?.trim() || null
+                : application.recruiterEvaluationNotes,
+              updatedAt: new Date().toISOString(),
+            }
+          : application,
+      ),
+    );
+    setError(null);
+
+    try {
+      const updatedApplication = await apiClient<ReviewUpdateResponse>(
+        `${getApiBaseUrl()}/applications/${applicationId}/review`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(input),
+        },
+      );
+
+      setApplications((current) =>
+        current.map((application) =>
+          application.id === applicationId ? updatedApplication : application,
+        ),
+      );
+
+      return updatedApplication;
+    } catch (updateError) {
+      setApplications(previousApplications);
+      setError(resolveErrorMessage(updateError));
+      throw updateError;
+    }
+  }
+
   function getApplicationById(applicationId: string) {
     return applications.find((application) => application.id === applicationId) ?? null;
   }
@@ -180,6 +259,7 @@ export function useApplications() {
     isLoading,
     error,
     refreshApplications,
+    updateApplicationReview,
     updateApplicationStatus,
     getApplicationById,
   };
