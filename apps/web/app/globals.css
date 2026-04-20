@@ -678,6 +678,7 @@ button {
 }
 
 .jobs-toolbar,
+.candidate-toolbar,
 .job-list,
 .job-form-shell,
 .job-form-grid,
@@ -696,6 +697,16 @@ button {
 
 .jobs-toolbar {
   grid-template-columns: minmax(0, 1fr) minmax(200px, 240px);
+}
+
+.candidate-toolbar {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(170px, 210px)
+    minmax(190px, 240px)
+    minmax(170px, 210px);
+  gap: 18px;
 }
 
 .jobs-filter-field {
@@ -1740,6 +1751,7 @@ button {
   .dashboard-grid,
   .auth-highlights,
   .jobs-toolbar,
+  .candidate-toolbar,
   .applications-toolbar,
   .job-form-grid,
   .job-detail-grid,

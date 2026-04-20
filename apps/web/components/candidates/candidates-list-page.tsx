@@ -3,37 +3,149 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { useApplications } from "@/hooks/useApplications";
+import { useCandidates } from "@/hooks/useCandidates";
+import {
+  APPLICATION_STATUSES,
+  formatApplicationStatus,
+  type ApplicationDetail,
+  type ApplicationStatus,
+} from "@/lib/applications";
 import {
   formatCandidateDate,
   formatCandidateRelativeUpdate,
 } from "@/lib/candidates";
-import { useCandidates } from "@/hooks/useCandidates";
+
+const candidateStageFilterOptions = ["ALL", ...APPLICATION_STATUSES] as const;
+const candidateSortOptions = ["updated", "newest", "name", "applications"] as const;
+
+type CandidateSortOption = (typeof candidateSortOptions)[number];
+
+function compareStrings(left: string, right: string) {
+  return left.localeCompare(right, undefined, { sensitivity: "base" });
+}
+
+function sortCandidatesForList(
+  candidates: ReturnType<typeof useCandidates>["candidates"],
+  applicationsByCandidateId: Map<string, ApplicationDetail[]>,
+  sortMode: CandidateSortOption,
+) {
+  return [...candidates].sort((left, right) => {
+    if (sortMode === "newest") {
+      return new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
+    }
+
+    if (sortMode === "name") {
+      const byName = compareStrings(left.fullName, right.fullName);
+
+      if (byName !== 0) {
+        return byName;
+      }
+    }
+
+    if (sortMode === "applications") {
+      const leftCount = applicationsByCandidateId.get(left.id)?.length ?? 0;
+      const rightCount = applicationsByCandidateId.get(right.id)?.length ?? 0;
+
+      if (rightCount !== leftCount) {
+        return rightCount - leftCount;
+      }
+    }
+
+    return new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime();
+  });
+}
 
 export function CandidatesListPage() {
   const { candidates, isLoading } = useCandidates();
+  const { applications, isLoading: areApplicationsLoading } = useApplications();
   const [searchValue, setSearchValue] = useState("");
+  const [stageFilter, setStageFilter] = useState<"ALL" | ApplicationStatus>("ALL");
+  const [selectedJobId, setSelectedJobId] = useState("ALL");
+  const [sortMode, setSortMode] = useState<CandidateSortOption>("updated");
 
   const normalizedSearch = searchValue.trim().toLowerCase();
+  const applicationsByCandidateId = useMemo(() => {
+    const nextMap = new Map<string, ApplicationDetail[]>();
 
-  const filteredCandidates = useMemo(
-    () =>
-      candidates.filter((candidate) => {
-        if (!normalizedSearch) {
-          return true;
-        }
+    for (const application of applications) {
+      const currentApplications = nextMap.get(application.candidate.id) ?? [];
+      currentApplications.push(application);
+      nextMap.set(application.candidate.id, currentApplications);
+    }
 
-        return (
-          candidate.fullName.toLowerCase().includes(normalizedSearch) ||
-          candidate.email.toLowerCase().includes(normalizedSearch) ||
-          candidate.headline?.toLowerCase().includes(normalizedSearch)
-        );
-      }),
-    [candidates, normalizedSearch],
-  );
+    for (const [candidateId, candidateApplications] of nextMap.entries()) {
+      nextMap.set(
+        candidateId,
+        [...candidateApplications].sort(
+          (left, right) =>
+            new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
+        ),
+      );
+    }
+
+    return nextMap;
+  }, [applications]);
+
+  const jobOptions = useMemo(() => {
+    const nextJobs = new Map<string, { id: string; title: string }>();
+
+    for (const application of applications) {
+      if (!nextJobs.has(application.job.id)) {
+        nextJobs.set(application.job.id, {
+          id: application.job.id,
+          title: application.job.title,
+        });
+      }
+    }
+
+    return [...nextJobs.values()].sort((left, right) => compareStrings(left.title, right.title));
+  }, [applications]);
+
+  const filteredCandidates = useMemo(() => {
+    const matchingCandidates = candidates.filter((candidate) => {
+      const linkedApplications = applicationsByCandidateId.get(candidate.id) ?? [];
+      const matchesStage =
+        stageFilter === "ALL"
+          ? true
+          : linkedApplications.some((application) => application.status === stageFilter);
+      const matchesJob =
+        selectedJobId === "ALL"
+          ? true
+          : linkedApplications.some((application) => application.job.id === selectedJobId);
+      const searchTokens = [
+        candidate.fullName,
+        candidate.email,
+        candidate.phone ?? "",
+        candidate.headline ?? "",
+        ...linkedApplications.flatMap((application) => [
+          application.job.title,
+          application.source ?? "",
+          application.status,
+          application.candidate.email,
+        ]),
+      ]
+        .join(" ")
+        .toLowerCase();
+      const matchesSearch = !normalizedSearch || searchTokens.includes(normalizedSearch);
+
+      return matchesSearch && matchesStage && matchesJob;
+    });
+
+    return sortCandidatesForList(matchingCandidates, applicationsByCandidateId, sortMode);
+  }, [
+    applicationsByCandidateId,
+    candidates,
+    normalizedSearch,
+    selectedJobId,
+    sortMode,
+    stageFilter,
+  ]);
 
   const candidatesWithResumes = candidates.filter((candidate) => candidate.resumes?.length).length;
   const freshProfiles = candidates.filter((candidate) => {
-    const hoursSinceUpdate = (Date.now() - new Date(candidate.updatedAt).getTime()) / (1000 * 60 * 60);
+    const hoursSinceUpdate =
+      (Date.now() - new Date(candidate.updatedAt).getTime()) / (1000 * 60 * 60);
     return hoursSinceUpdate <= 72;
   }).length;
   const uniqueEmailDomains = new Set(
@@ -96,20 +208,71 @@ export function CandidatesListPage() {
         <div className="section-heading">
           <div>
             <h2>Candidate slate</h2>
-            <p>Search by name, email, or headline and open the full profile from here.</p>
+            <p>Search, filter by linked stage or job, and sort the slate before opening a profile.</p>
           </div>
           <span className="section-badge">{filteredCandidates.length} showing</span>
         </div>
 
-        <label className="candidate-search">
-          <span>Search candidates</span>
-          <input
-            className="job-input"
-            onChange={(event) => setSearchValue(event.target.value)}
-            placeholder="Search by name, email, or profile headline"
-            value={searchValue}
-          />
-        </label>
+        <div className="candidate-toolbar">
+          <label className="job-field">
+            <span>Search candidates</span>
+            <input
+              className="job-input"
+              onChange={(event) => setSearchValue(event.target.value)}
+              placeholder="Search by candidate, email, job, source, or stage"
+              value={searchValue}
+            />
+          </label>
+
+          <label className="job-field applications-filter-field">
+            <span>Stage</span>
+            <select
+              className="job-select"
+              disabled={areApplicationsLoading}
+              onChange={(event) =>
+                setStageFilter(event.target.value as "ALL" | ApplicationStatus)
+              }
+              value={stageFilter}
+            >
+              {candidateStageFilterOptions.map((status) => (
+                <option key={status} value={status}>
+                  {status === "ALL" ? "All stages" : formatApplicationStatus(status)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="job-field applications-filter-field">
+            <span>Job</span>
+            <select
+              className="job-select"
+              disabled={areApplicationsLoading}
+              onChange={(event) => setSelectedJobId(event.target.value)}
+              value={selectedJobId}
+            >
+              <option value="ALL">All jobs</option>
+              {jobOptions.map((job) => (
+                <option key={job.id} value={job.id}>
+                  {job.title}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="job-field applications-filter-field">
+            <span>Sort</span>
+            <select
+              className="job-select"
+              onChange={(event) => setSortMode(event.target.value as CandidateSortOption)}
+              value={sortMode}
+            >
+              <option value="updated">Recently updated</option>
+              <option value="newest">Newest profile</option>
+              <option value="name">Name A-Z</option>
+              <option value="applications">Most applications</option>
+            </select>
+          </label>
+        </div>
 
         {isLoading ? (
           <div className="jobs-empty-state">
@@ -119,40 +282,61 @@ export function CandidatesListPage() {
         ) : filteredCandidates.length === 0 ? (
           <div className="jobs-empty-state">
             <h3>No candidates match this view</h3>
-            <p>Try a broader search term to bring more candidate profiles into view.</p>
+            <p>Try a broader search term or clear the linked stage and job filters.</p>
           </div>
         ) : (
           <div className="candidate-list">
-            {filteredCandidates.map((candidate) => (
-              <article className="candidate-card" key={candidate.id}>
-                <div className="candidate-card-top">
-                  <div>
-                    <h3>{candidate.fullName}</h3>
-                    <p className="candidate-headline">
-                      {candidate.headline ?? "Candidate profile is waiting on a headline summary."}
-                    </p>
+            {filteredCandidates.map((candidate) => {
+              const linkedApplications = applicationsByCandidateId.get(candidate.id) ?? [];
+              const latestApplication = linkedApplications[0] ?? null;
+
+              return (
+                <article className="candidate-card" key={candidate.id}>
+                  <div className="candidate-card-top">
+                    <div>
+                      <h3>{candidate.fullName}</h3>
+                      <p className="candidate-headline">
+                        {candidate.headline ?? "Candidate profile is waiting on a headline summary."}
+                      </p>
+                    </div>
+                    <span className="section-badge">
+                      {candidate.resumes?.length ? `${candidate.resumes.length} resume` : "Profile only"}
+                    </span>
                   </div>
-                  <span className="section-badge">
-                    {candidate.resumes?.length ? `${candidate.resumes.length} resume` : "Profile only"}
-                  </span>
-                </div>
 
-                <div className="candidate-card-contact">
-                  <span>{candidate.email}</span>
-                  <span>{candidate.phone ?? "Phone pending"}</span>
-                  <span>Added {formatCandidateDate(candidate.createdAt)}</span>
-                </div>
+                  <div className="candidate-card-contact">
+                    <span>{candidate.email}</span>
+                    <span>{candidate.phone ?? "Phone pending"}</span>
+                    <span>Added {formatCandidateDate(candidate.createdAt)}</span>
+                  </div>
 
-                <div className="candidate-card-footer">
-                  <span className="line-item-meta">
-                    {formatCandidateRelativeUpdate(candidate.updatedAt)}
-                  </span>
-                  <Link className="hero-primary" href={`/dashboard/candidates/${candidate.id}`}>
-                    View profile
-                  </Link>
-                </div>
-              </article>
-            ))}
+                  <div className="candidate-card-contact">
+                    <span>
+                      {linkedApplications.length > 0
+                        ? `${linkedApplications.length} linked application${linkedApplications.length === 1 ? "" : "s"}`
+                        : "No linked applications"}
+                    </span>
+                    <span>
+                      {latestApplication
+                        ? `Latest stage: ${formatApplicationStatus(latestApplication.status)}`
+                        : "Stage pending"}
+                    </span>
+                    <span>
+                      {latestApplication ? latestApplication.job.title : "No job linked yet"}
+                    </span>
+                  </div>
+
+                  <div className="candidate-card-footer">
+                    <span className="line-item-meta">
+                      {formatCandidateRelativeUpdate(candidate.updatedAt)}
+                    </span>
+                    <Link className="hero-primary" href={`/dashboard/candidates/${candidate.id}`}>
+                      View profile
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
