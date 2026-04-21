@@ -16,7 +16,11 @@ import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { EmbeddingVectorService } from "../modules/ai/embedding-vector.service";
 import { SemanticMatchingService } from "../modules/ai/semantic-matching.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { parseStoredResumeData } from "../uploads/resume-parsed-data";
+import {
+  parseStoredResumeData,
+  parseStoredResumeParseState,
+  type ResumeParseStatus,
+} from "../uploads/resume-parsed-data";
 import { parseStoredInterviewKit } from "./application-interview-kit";
 import { ApplicationInterviewKitService } from "./application-interview-kit.service";
 import { ApplicationScoringService } from "./application-scoring.service";
@@ -78,6 +82,10 @@ export type SerializedApplicationDetail = SerializedApplication & {
       fileSizeBytes: number;
       version: number;
       isCurrent: boolean;
+      parseStatus: ResumeParseStatus;
+      parseError: string | null;
+      parseStartedAt: string | null;
+      parseCompletedAt: string | null;
       extractedText: string | null;
       parsedData: ResumeParseResult | null;
       createdAt: string;
@@ -95,6 +103,10 @@ export type SerializedApplicationDetail = SerializedApplication & {
       fileSizeBytes: number;
       version: number;
       isCurrent: boolean;
+      parseStatus: ResumeParseStatus;
+      parseError: string | null;
+      parseStartedAt: string | null;
+      parseCompletedAt: string | null;
       extractedText: string | null;
       parsedData: ResumeParseResult | null;
       createdAt: string;
@@ -896,6 +908,7 @@ export class ApplicationsService {
   private serializeResume(resume: ResumeRecord) {
     const mimeType = resume.mimeType ?? "application/octet-stream";
     const canPreview = mimeType === "application/pdf";
+    const parseState = parseStoredResumeParseState(resume.parsedData);
 
     return {
       id: resume.id,
@@ -910,6 +923,10 @@ export class ApplicationsService {
       fileSizeBytes: resume.fileSizeBytes ?? 0,
       version: resume.version ?? 1,
       isCurrent: resume.isCurrent ?? false,
+      parseStatus: parseState.status,
+      parseError: parseState.error,
+      parseStartedAt: parseState.startedAt,
+      parseCompletedAt: parseState.completedAt,
       extractedText: resume.extractedText,
       parsedData: parseStoredResumeData(resume.parsedData),
       createdAt: resume.createdAt.toISOString(),

@@ -13,13 +13,15 @@ import type { Prisma } from "@ai-powered-ats/db";
 import type { StreamableFile } from "@nestjs/common";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
-import { EmbeddingContentService } from "../modules/ai/embedding-content.service";
-import { EmbeddingVectorService } from "../modules/ai/embedding-vector.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { BullMqProducerService } from "../queue/bullmq-producer.service";
 import { CreateSignedResumeUploadDto } from "./dto/create-signed-resume-upload.dto";
-import { parseStoredResumeData } from "./resume-parsed-data";
-import { ResumeParserService } from "./resume-parser.service";
+import {
+  createStoredResumeParseState,
+  parseStoredResumeData,
+  parseStoredResumeParseState,
+  type ResumeParseStatus,
+} from "./resume-parsed-data";
 import {
   ACCEPTED_RESUME_EXTENSIONS,
   ACCEPTED_RESUME_MIME_TYPES,
@@ -51,6 +53,10 @@ export type SerializedUploadedResume = {
   fileSizeBytes: number;
   version: number;
   isCurrent: boolean;
+  parseStatus: ResumeParseStatus;
+  parseError: string | null;
+  parseStartedAt: string | null;
+  parseCompletedAt: string | null;
   extractedText: string | null;
   parsedData: ResumeParseResult | null;
   createdAt: string;
@@ -113,9 +119,6 @@ export class UploadsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly uploadsStorageService: UploadsStorageService,
-    private readonly resumeParserService: ResumeParserService,
-    private readonly embeddingVectorService: EmbeddingVectorService,
-    private readonly embeddingContentService: EmbeddingContentService,
     private readonly bullMqProducerService: BullMqProducerService,
   ) {}
 
@@ -431,29 +434,7 @@ export class UploadsService {
     };
     organizationId: string;
   }) {
-    const parsedResume = await this.resumeParserService.parseUploadedResume({
-      buffer: input.file.buffer,
-      mimeType: input.file.mimeType,
-      originalName: input.file.originalName,
-    });
     const resumeId = randomUUID();
-    const preparedVectorRecord = await this.embeddingVectorService.prepareResumeVectorRecord({
-      entityId: resumeId,
-      organizationId: input.organizationId,
-      fileName: input.file.originalName,
-      extractedText: parsedResume.extractedText,
-      parsedData: parsedResume.parsedData,
-    });
-    const preparedCandidateVectorRecord = await this.embeddingVectorService.prepareCandidateVectorRecord({
-      entityId: input.candidateId,
-      organizationId: input.organizationId,
-      fullName: input.candidateProfile.fullName,
-      email: input.candidateProfile.email,
-      phone: input.candidateProfile.phone,
-      headline: input.candidateProfile.headline,
-      extractedText: parsedResume.extractedText,
-      parsedData: parsedResume.parsedData,
-    });
     const storagePath = this.uploadsStorageService.buildResumeObjectKey({
       applicationId: input.applicationId,
       candidateId: input.candidateId,
@@ -494,12 +475,10 @@ export class UploadsService {
             fileSizeBytes: input.file.size,
             version: nextVersion,
             isCurrent: true,
-            extractedText: parsedResume.extractedText,
-            parsedData: parsedResume.parsedData as Prisma.InputJsonValue,
+            extractedText: null,
+            parsedData: createStoredResumeParseState("QUEUED") as Prisma.InputJsonValue,
           },
         });
-        await this.embeddingVectorService.savePreparedRecord(preparedVectorRecord, tx);
-        await this.embeddingVectorService.savePreparedRecord(preparedCandidateVectorRecord, tx);
 
         await tx.candidate.update({
           where: { id: input.candidateId },
@@ -509,13 +488,7 @@ export class UploadsService {
         return createdResume;
       });
 
-      await this.enqueueResumeFollowUpJobs({
-        candidateId: input.candidateId,
-        candidateProfile: input.candidateProfile,
-        fileName: input.file.originalName,
-        parsedResume,
-        resumeId,
-      });
+      await this.enqueueResumeParseJob(resumeId);
 
       return this.serializeResume(resume);
     } catch (error) {
@@ -568,6 +541,7 @@ export class UploadsService {
           fileSizeBytes: input.file.size,
           version: nextVersion,
           isCurrent: true,
+          parsedData: createStoredResumeParseState("PENDING_UPLOAD") as Prisma.InputJsonValue,
         },
       });
 
@@ -755,6 +729,7 @@ export class UploadsService {
   private serializeResume(resume: ResumeRecord): SerializedUploadedResume {
     const mimeType = resume.mimeType ?? "application/octet-stream";
     const canPreview = this.canPreviewResumeMimeType(mimeType);
+    const parseState = parseStoredResumeParseState(resume.parsedData);
 
     return {
       id: resume.id,
@@ -769,6 +744,10 @@ export class UploadsService {
       fileSizeBytes: resume.fileSizeBytes ?? 0,
       version: resume.version ?? 1,
       isCurrent: resume.isCurrent ?? false,
+      parseStatus: parseState.status,
+      parseError: parseState.error,
+      parseStartedAt: parseState.startedAt,
+      parseCompletedAt: parseState.completedAt,
       extractedText: resume.extractedText,
       parsedData: parseStoredResumeData(resume.parsedData),
       createdAt: resume.createdAt.toISOString(),
@@ -788,61 +767,25 @@ export class UploadsService {
     };
   }
 
-  private async enqueueResumeFollowUpJobs(input: {
-    candidateId: string;
-    candidateProfile: {
-      fullName: string;
-      email: string;
-      phone: string | null;
-      headline: string | null;
-    };
-    fileName: string;
-    parsedResume: {
-      extractedText: string;
-      parsedData: ResumeParseResult;
-    };
-    resumeId: string;
-  }) {
-    const jobs = await Promise.allSettled([
-      this.bullMqProducerService.enqueueResumeParse({
-        candidateId: input.candidateId,
-        resumeId: input.resumeId,
-        resumeText: input.parsedResume.extractedText,
-      }),
-      this.bullMqProducerService.enqueueEmbedding({
-        entityId: input.resumeId,
-        entityType: "resume",
-        content: this.embeddingContentService.buildResumeContent({
-          fileName: input.fileName,
-          extractedText: input.parsedResume.extractedText,
-          parsedData: input.parsedResume.parsedData,
-        }),
-      }),
-      this.bullMqProducerService.enqueueEmbedding({
-        entityId: input.candidateId,
-        entityType: "candidate",
-        content: this.embeddingContentService.buildCandidateContent({
-          fullName: input.candidateProfile.fullName,
-          email: input.candidateProfile.email,
-          phone: input.candidateProfile.phone,
-          headline: input.candidateProfile.headline,
-          extractedText: input.parsedResume.extractedText,
-          parsedData: input.parsedResume.parsedData,
-        }),
-      }),
-    ]);
+  private async enqueueResumeParseJob(resumeId: string) {
+    try {
+      await this.bullMqProducerService.enqueueResumeParse({
+        resumeId,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
 
-    const failures = jobs
-      .filter((result): result is PromiseRejectedResult => result.status === "rejected")
-      .map((result) => {
-        const reason = result.reason;
-        return reason instanceof Error ? reason.message : String(reason);
+      await this.prisma.resume.update({
+        where: { id: resumeId },
+        data: {
+          parsedData: createStoredResumeParseState("FAILED", {
+            completedAt: new Date().toISOString(),
+            error: `Unable to queue resume parsing: ${message}`,
+          }) as Prisma.InputJsonValue,
+        },
       });
 
-    if (failures.length > 0) {
-      this.logger.warn(
-        `Resume upload completed but ${failures.length} BullMQ follow-up job(s) could not be enqueued: ${failures.join("; ")}`,
-      );
+      this.logger.warn(`Resume upload saved but BullMQ resume parsing could not be queued: ${message}`);
     }
   }
 }
