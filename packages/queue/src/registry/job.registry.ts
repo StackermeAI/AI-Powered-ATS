@@ -1,11 +1,14 @@
 import type { QueueName } from "../constants";
 import {
   applicationScoreJob,
+  analyticsRefreshJob,
+  cleanupJob,
   deadLetterJob,
   emailDigestJob,
   emailSendJob,
   embeddingCreateJob,
   interviewGenerateJob,
+  reminderDispatchJob,
   resumeParseJob,
 } from "../jobs";
 
@@ -17,6 +20,9 @@ export const jobRegistry = [
   resumeParseJob,
   applicationScoreJob,
   deadLetterJob,
+  cleanupJob,
+  reminderDispatchJob,
+  analyticsRefreshJob,
   interviewGenerateJob,
   embeddingCreateJob,
   emailSendJob,

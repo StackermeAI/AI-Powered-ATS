@@ -20,6 +20,7 @@
     "worker:resume": "tsx src/workers/resume.worker.ts",
     "worker:scoring": "tsx src/workers/scoring.worker.ts",
     "worker:embedding": "tsx src/workers/embedding.worker.ts",
+    "worker:maintenance": "tsx src/workers/maintenance.worker.ts",
     "worker:email": "tsx src/workers/email.worker.ts"
   },
   "dependencies": {

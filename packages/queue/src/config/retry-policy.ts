@@ -57,6 +57,30 @@ export const retryPolicies = {
     },
     removeOnFail: DEFAULT_REMOVE_ON_FAIL,
   },
+  maintenanceCleanup: {
+    attempts: 1,
+    backoff: {
+      delay: 1000,
+      type: "fixed",
+    },
+    removeOnFail: DEFAULT_REMOVE_ON_FAIL,
+  },
+  maintenanceReminders: {
+    attempts: 2,
+    backoff: {
+      delay: 10_000,
+      type: "exponential",
+    },
+    removeOnFail: DEFAULT_REMOVE_ON_FAIL,
+  },
+  analyticsRefresh: {
+    attempts: 2,
+    backoff: {
+      delay: 15_000,
+      type: "exponential",
+    },
+    removeOnFail: DEFAULT_REMOVE_ON_FAIL,
+  },
 } as const satisfies Record<string, RetryPolicy>;
 
 export function mergeRetryPolicy(

@@ -1,11 +1,12 @@
 import type { Queue, Worker } from "bullmq";
 
 import { attachWorkerLifecycleTracking, closeJobEventTrackerResources } from "./job-event-tracker";
-import { createEmailQueue } from "../queues";
+import { createEmailQueue, createMaintenanceQueue } from "../queues";
 import { registerCronJobs } from "../scheduler";
 import {
   createEmailWorker,
   createEmbeddingWorker,
+  createMaintenanceWorker,
   createResumeWorker,
   createScoringWorker,
 } from "../workers";
@@ -27,14 +28,16 @@ async function closeAll(resources: Array<{ close: () => Promise<unknown> }>) {
 
 export async function startWorkerBootstrap(): Promise<WorkerBootstrap> {
   const emailQueue = createEmailQueue();
+  const maintenanceQueue = createMaintenanceQueue();
 
-  await registerCronJobs(emailQueue);
+  await registerCronJobs(emailQueue, maintenanceQueue);
 
   const managedWorkers: ManagedWorker[] = [
     { name: "resume", worker: createResumeWorker() },
     { name: "scoring", worker: createScoringWorker() },
     { name: "embedding", worker: createEmbeddingWorker() },
     { name: "email", worker: createEmailWorker() },
+    { name: "maintenance", worker: createMaintenanceWorker() },
   ];
 
   for (const entry of managedWorkers) {
@@ -46,12 +49,13 @@ export async function startWorkerBootstrap(): Promise<WorkerBootstrap> {
   );
 
   return {
-    queues: [emailQueue],
+    queues: [emailQueue, maintenanceQueue],
     workers: managedWorkers.map((entry) => entry.worker),
     close: async () => {
       await closeAll([
         ...managedWorkers.map((entry) => entry.worker),
         emailQueue,
+        maintenanceQueue,
         { close: closeJobEventTrackerResources },
       ]);
     },
