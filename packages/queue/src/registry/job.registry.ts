@@ -1,6 +1,7 @@
 import type { QueueName } from "../constants";
 import {
   applicationScoreJob,
+  deadLetterJob,
   emailDigestJob,
   emailSendJob,
   embeddingCreateJob,
@@ -15,6 +16,7 @@ type AnyRegisteredJobDefinition = RegisteredJobDefinition<any, unknown>;
 export const jobRegistry = [
   resumeParseJob,
   applicationScoreJob,
+  deadLetterJob,
   interviewGenerateJob,
   embeddingCreateJob,
   emailSendJob,

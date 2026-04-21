@@ -1,6 +1,7 @@
 import type { Job, Worker } from "bullmq";
 
 import type { QueueName } from "../constants";
+import { createDeadLetterQueue, addDeadLetterJob } from "../queues/dead-letter.queue";
 import {
   buildBackgroundJobStatusMetadata,
   extractBackgroundJobMetadata,
@@ -9,6 +10,7 @@ import {
   withBackgroundJobStatus,
   type BackgroundJobLifecycleStatus,
 } from "../jobs/job-metadata";
+import { mergeRetryPolicy, retryPolicies } from "../config/retry-policy";
 
 type EventLogLevel = "error" | "info";
 
@@ -16,6 +18,8 @@ type ManagedWorker = {
   name: string;
   worker: Worker;
 };
+
+const deadLetterQueue = createDeadLetterQueue();
 
 function normalizeErrorMessage(error: unknown) {
   if (error instanceof Error) {
@@ -93,6 +97,61 @@ async function persistJobLifecycleEvent(
     job.updateData(nextData),
     job.log(serializedPayload),
   ]);
+
+  if (input.status === "failed") {
+    await maybeDeadLetterJob(job, nextData, input.error, timestamp);
+  }
+}
+
+function getRetryLimit(job: Job) {
+  return typeof job.opts.attempts === "number" && Number.isInteger(job.opts.attempts)
+    ? job.opts.attempts
+    : 1;
+}
+
+async function maybeDeadLetterJob(
+  job: Job,
+  nextData: Record<string, unknown>,
+  error: unknown,
+  timestamp: string,
+) {
+  const retryLimit = getRetryLimit(job);
+  const attemptsMade = job.attemptsMade + 1;
+
+  if (attemptsMade < retryLimit) {
+    return;
+  }
+
+  const metadata = extractBackgroundJobMetadata(nextData);
+  const status = extractBackgroundJobStatusMetadata(nextData);
+  const failureReason = normalizeErrorMessage(error);
+
+  await addDeadLetterJob(deadLetterQueue, {
+    attemptsMade,
+    deadLetteredAt: timestamp,
+    failedAt: status?.failedAt ?? timestamp,
+    failureReason,
+    jobId: String(job.id ?? "unknown"),
+    jobMetadata: metadata
+      ? {
+          ...metadata,
+          source: metadata.source,
+        }
+      : null,
+    jobName: job.name,
+    jobStatus: status
+      ? {
+          ...status,
+          queueName: status.queueName,
+          status: status.status,
+        }
+      : null,
+    originalData: nextData,
+    originalQueueName: job.queueName,
+    retryLimit,
+  }, mergeRetryPolicy(retryPolicies.deadLetter, {
+    jobId: `dead-letter:${job.queueName}:${job.id ?? job.name}`,
+  }));
 }
 
 export function attachWorkerLifecycleTracking(entry: ManagedWorker) {
@@ -138,4 +197,8 @@ export function attachWorkerLifecycleTracking(entry: ManagedWorker) {
   entry.worker.on("error", (error) => {
     console.error(`[bullmq] ${entry.name} worker error: ${normalizeErrorMessage(error)}`);
   });
+}
+
+export async function closeJobEventTrackerResources() {
+  await deadLetterQueue.close();
 }
