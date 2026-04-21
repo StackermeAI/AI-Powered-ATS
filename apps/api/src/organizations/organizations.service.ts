@@ -14,6 +14,7 @@ import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { hashPassword } from "../auth/utils/password.util";
 import { PrismaService } from "../prisma/prisma.service";
 import { BullMqProducerService } from "../queue/bullmq-producer.service";
+import { QueueAdminService } from "../queue/queue-admin.service";
 import { UsersService, type SerializedUser } from "../users/users.service";
 import { slugify } from "../utils/slugify";
 import { AddOrganizationMemberDto } from "./dto/add-organization-member.dto";
@@ -33,6 +34,11 @@ export type SerializedOrganizationDetails = SerializedOrganization & {
   members: SerializedUser[];
 };
 
+export type SerializedOrganizationJobFailureList = {
+  jobs: Awaited<ReturnType<QueueAdminService["listFailedJobs"]>>["jobs"];
+  total: number;
+};
+
 @Injectable()
 export class OrganizationsService {
   private readonly logger = new Logger(OrganizationsService.name);
@@ -41,6 +47,7 @@ export class OrganizationsService {
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
     private readonly bullMqProducerService: BullMqProducerService,
+    private readonly queueAdminService: QueueAdminService,
   ) {}
 
   async createOrganizationWithOwner(createOrganizationDto: CreateOrganizationDto) {
@@ -135,6 +142,18 @@ export class OrganizationsService {
       currentUser,
       addOrganizationMemberDto,
     );
+  }
+
+  async listBackgroundJobFailures(
+    organizationId: string,
+    currentUser: AuthenticatedUser,
+    limit?: number,
+  ): Promise<SerializedOrganizationJobFailureList> {
+    if (organizationId !== currentUser.organizationId) {
+      throw new ForbiddenException("You cannot access another organization");
+    }
+
+    return this.queueAdminService.listFailedJobs(limit);
   }
 
   async addMemberToOrganization(

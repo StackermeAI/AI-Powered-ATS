@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { UserRole } from "@ai-powered-ats/db";
 
 import { ORGANIZATION_MEMBER_ROLES } from "../auth/role.constants";
@@ -42,12 +42,40 @@ export class OrganizationsController {
   }
 
   @Roles(UserRole.ADMIN)
+  @Get("me/background-jobs/failures")
+  listMyOrganizationBackgroundJobFailures(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Query("limit") limit?: string,
+  ) {
+    return this.organizationsService.listBackgroundJobFailures(
+      currentUser.organizationId,
+      currentUser,
+      limit ? Number.parseInt(limit, 10) : undefined,
+    );
+  }
+
+  @Roles(UserRole.ADMIN)
   @Post("me/members")
   addMember(
     @CurrentUser() currentUser: AuthenticatedUser,
     @Body() addOrganizationMemberDto: AddOrganizationMemberDto,
   ) {
     return this.organizationsService.addMember(currentUser, addOrganizationMemberDto);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @OrganizationAccess({ paramKey: "organizationId" })
+  @Get(":organizationId/background-jobs/failures")
+  listOrganizationBackgroundJobFailures(
+    @Param("organizationId") organizationId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Query("limit") limit?: string,
+  ) {
+    return this.organizationsService.listBackgroundJobFailures(
+      organizationId,
+      currentUser,
+      limit ? Number.parseInt(limit, 10) : undefined,
+    );
   }
 
   @Roles(UserRole.ADMIN)

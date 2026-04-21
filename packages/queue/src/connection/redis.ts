@@ -48,6 +48,17 @@ export function createQueueOptions(): QueueOptions {
   };
 }
 
+export function createDeadLetterQueueOptions(): QueueOptions {
+  return {
+    connection: bullConnection,
+    defaultJobOptions: {
+      attempts: 1,
+      removeOnComplete: false,
+      removeOnFail: false,
+    },
+  };
+}
+
 export function createWorkerOptions(): WorkerOptions {
   return {
     connection: bullConnection,
