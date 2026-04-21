@@ -23,8 +23,13 @@
     "worker:email": "tsx src/workers/email.worker.ts"
   },
   "dependencies": {
+    "@ai-powered-ats/ai": "^0.1.0",
+    "@ai-powered-ats/db": "^0.1.0",
+    "@aws-sdk/client-s3": "^3.1031.0",
     "bullmq": "^5.58.5",
-    "ioredis": "^5.7.0"
+    "ioredis": "^5.7.0",
+    "mammoth": "^1.12.0",
+    "pdf-parse": "^2.4.5"
   },
   "devDependencies": {
     "@types/node": "^24.6.0",

@@ -1,5 +1,12 @@
 import type { ResumeParseResult } from "./ai";
 
+export type ResumeParseStatus =
+  | "PENDING_UPLOAD"
+  | "QUEUED"
+  | "PROCESSING"
+  | "COMPLETED"
+  | "FAILED";
+
 export type Candidate = {
   id: string;
   organizationId: string;
@@ -24,6 +31,10 @@ export type Resume = {
   fileSizeBytes: number;
   version: number;
   isCurrent: boolean;
+  parseStatus: ResumeParseStatus;
+  parseError: string | null;
+  parseStartedAt: string | null;
+  parseCompletedAt: string | null;
   extractedText: string | null;
   parsedData: ResumeParseResult | null;
   createdAt: string;
