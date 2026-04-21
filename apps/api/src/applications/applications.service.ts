@@ -17,6 +17,7 @@ import {
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { SemanticMatchingService } from "../modules/ai/semantic-matching.service";
+import { EmailService } from "../email/email.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { BullMqProducerService } from "../queue/bullmq-producer.service";
 import {
@@ -183,6 +184,7 @@ export class ApplicationsService {
     private readonly applicationInterviewKitService: ApplicationInterviewKitService,
     private readonly semanticMatchingService: SemanticMatchingService,
     private readonly activityService: ActivityService,
+    private readonly emailService: EmailService,
     private readonly bullMqProducerService: BullMqProducerService,
   ) { }
 
@@ -1043,46 +1045,25 @@ export class ApplicationsService {
   }
 
   private async enqueuePublicApplicationConfirmation(application: ApplicationDetailRecord) {
-    try {
-      await this.bullMqProducerService.enqueueEmail({
-        to: application.candidate.email,
-        subject: `Application received for ${application.job.title}`,
-        template: "public-application-confirmation",
-        payload: {
-          applicationId: application.id,
-          candidateName: application.candidate.fullName,
-          jobTitle: application.job.title,
-        },
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown error";
-      this.logger.warn(
-        `Unable to enqueue public application confirmation email for ${application.id}: ${message}`,
-      );
-    }
+    await this.emailService.sendPublicApplicationConfirmation({
+      applicationId: application.id,
+      candidateEmail: application.candidate.email,
+      candidateName: application.candidate.fullName,
+      jobTitle: application.job.title,
+    });
   }
 
   private async enqueueApplicationStageUpdatedEmail(
     previousApplication: ApplicationDetailRecord,
     nextApplication: ApplicationDetailRecord,
   ) {
-    try {
-      await this.bullMqProducerService.enqueueEmail({
-        to: nextApplication.candidate.email,
-        subject: `Application update for ${nextApplication.job.title}`,
-        template: "application-stage-updated",
-        payload: {
-          candidateName: nextApplication.candidate.fullName,
-          currentStatus: nextApplication.status,
-          jobTitle: nextApplication.job.title,
-          previousStatus: previousApplication.status,
-        },
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown error";
-      this.logger.warn(
-        `Unable to enqueue application stage email for ${nextApplication.id}: ${message}`,
-      );
-    }
+    await this.emailService.sendApplicationStageUpdated({
+      applicationId: nextApplication.id,
+      candidateEmail: nextApplication.candidate.email,
+      candidateName: nextApplication.candidate.fullName,
+      currentStatus: nextApplication.status,
+      jobTitle: nextApplication.job.title,
+      previousStatus: previousApplication.status,
+    });
   }
 }

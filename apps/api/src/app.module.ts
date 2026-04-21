@@ -8,6 +8,7 @@ import { CandidatesModule } from "./candidates/candidates.module";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { OrganizationAccessGuard } from "./common/guards/organization-access.guard";
+import { EmailModule } from "./email/email.module";
 import { JobsModule } from "./jobs/jobs.module";
 import { AiModule } from "./modules/ai/ai.module";
 import { NotesModule } from "./notes/notes.module";
@@ -23,6 +24,7 @@ import { UsersModule } from "./users/users.module";
     PrismaModule,
     BullMqModule,
     AiModule,
+    EmailModule,
     NotificationsModule,
     ActivityModule,
     OrganizationsModule,

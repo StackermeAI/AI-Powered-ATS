@@ -2,17 +2,7 @@ import { Buffer } from "node:buffer";
 import net from "node:net";
 import tls from "node:tls";
 
-export type EmailDeliveryMessage = {
-  html: string;
-  subject: string;
-  text: string;
-  to: string;
-};
-
-export type EmailDeliveryResult = {
-  messageId: string;
-  mode: "log" | "smtp";
-};
+import type { EmailDeliveryMessage, EmailDeliveryResult, EmailProvider } from "./email.types";
 
 type SmtpConfig = {
   fromAddress: string;
@@ -283,70 +273,76 @@ async function createSmtpSession(config: SmtpConfig) {
   };
 }
 
-async function deliverViaSmtp(config: SmtpConfig, message: EmailDeliveryMessage): Promise<EmailDeliveryResult> {
-  const session = await createSmtpSession(config);
+export class SmtpEmailProvider implements EmailProvider {
+  constructor(private readonly config: SmtpConfig) {}
 
-  try {
-    const greeting = await session.readResponse();
+  async deliver(message: EmailDeliveryMessage): Promise<EmailDeliveryResult> {
+    const session = await createSmtpSession(this.config);
 
-    if (greeting.code !== 220) {
-      throw new Error(greeting.lines.join(" "));
+    try {
+      const greeting = await session.readResponse();
+
+      if (greeting.code !== 220) {
+        throw new Error(greeting.lines.join(" "));
+      }
+
+      await session.sendCommand(`EHLO ${process.env.EMAIL_SMTP_HELO_HOST ?? "localhost"}`, [250]);
+
+      if (this.config.username && this.config.password) {
+        await session.sendCommand("AUTH LOGIN", [334]);
+        await session.sendCommand(Buffer.from(this.config.username).toString("base64"), [334]);
+        await session.sendCommand(Buffer.from(this.config.password).toString("base64"), [235]);
+      }
+
+      await session.sendCommand(`MAIL FROM:<${this.config.fromAddress}>`, [250]);
+      await session.sendCommand(`RCPT TO:<${message.to}>`, [250, 251]);
+      await session.sendCommand("DATA", [354]);
+
+      const messageId = createMessageId(this.config);
+      const mime = buildMimeMessage(this.config, message, messageId);
+      await session.sendData(mime, [250]);
+      await session.sendCommand("QUIT", [221]);
+
+      return {
+        messageId,
+        mode: "smtp",
+      };
+    } finally {
+      session.close();
     }
+  }
+}
 
-    await session.sendCommand(`EHLO ${process.env.EMAIL_SMTP_HELO_HOST ?? "localhost"}`, [250]);
+export class LogEmailProvider implements EmailProvider {
+  async deliver(message: EmailDeliveryMessage): Promise<EmailDeliveryResult> {
+    const messageId = `<log.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}@local>`;
 
-    if (config.username && config.password) {
-      await session.sendCommand("AUTH LOGIN", [334]);
-      await session.sendCommand(Buffer.from(config.username).toString("base64"), [334]);
-      await session.sendCommand(Buffer.from(config.password).toString("base64"), [235]);
-    }
-
-    await session.sendCommand(`MAIL FROM:<${config.fromAddress}>`, [250]);
-    await session.sendCommand(`RCPT TO:<${message.to}>`, [250, 251]);
-    await session.sendCommand("DATA", [354]);
-
-    const messageId = createMessageId(config);
-    const mime = buildMimeMessage(config, message, messageId);
-    await session.sendData(mime, [250]);
-    await session.sendCommand("QUIT", [221]);
+    console.info(
+      JSON.stringify({
+        emailDelivery: {
+          html: message.html,
+          messageId,
+          subject: message.subject,
+          text: message.text,
+          to: message.to,
+          transport: "log",
+        },
+      }),
+    );
 
     return {
       messageId,
-      mode: "smtp",
+      mode: "log",
     };
-  } finally {
-    session.close();
   }
 }
 
-async function deliverViaLog(message: EmailDeliveryMessage): Promise<EmailDeliveryResult> {
-  const messageId = `<log.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}@local>`;
-
-  console.info(
-    JSON.stringify({
-      emailDelivery: {
-        html: message.html,
-        messageId,
-        subject: message.subject,
-        text: message.text,
-        to: message.to,
-        transport: "log",
-      },
-    }),
-  );
-
-  return {
-    messageId,
-    mode: "log",
-  };
-}
-
-export async function deliverEmail(message: EmailDeliveryMessage): Promise<EmailDeliveryResult> {
+export function createEmailProvider() {
   const config = getSmtpConfig();
 
   if (!config) {
-    return deliverViaLog(message);
+    return new LogEmailProvider();
   }
 
-  return deliverViaSmtp(config, message);
+  return new SmtpEmailProvider(config);
 }
