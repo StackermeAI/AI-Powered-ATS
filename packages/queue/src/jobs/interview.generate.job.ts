@@ -1,11 +1,12 @@
 import type { Job } from "bullmq";
 
 import { QUEUE_NAMES } from "../constants";
+import type { BackgroundJobData } from "./job-metadata";
 import type { RegisteredJobDefinition } from "../registry";
 
 export const INTERVIEW_GENERATE_JOB_NAME = "interview.generate";
 
-export type InterviewGenerateJobData = {
+export type InterviewGenerateJobData = BackgroundJobData & {
   applicationId: string;
   candidateSummary: string;
   jobSummary: string;

@@ -9,12 +9,13 @@ import {
 import type { Job } from "bullmq";
 
 import { QUEUE_NAMES } from "../constants";
+import type { BackgroundJobData } from "./job-metadata";
 import type { RegisteredJobDefinition } from "../registry";
 
 export const EMBEDDING_JOB_NAME = "embedding.create";
 const DEFAULT_OPENAI_EMBEDDING_MODEL = "text-embedding-3-small";
 
-export type EmbeddingJobData = {
+export type EmbeddingJobData = BackgroundJobData & {
   entityId: string;
   entityType: "candidate" | "job" | "resume";
   content?: string;

@@ -14,11 +14,12 @@ import mammoth from "mammoth";
 import type { Job } from "bullmq";
 
 import { QUEUE_NAMES } from "../constants";
+import type { BackgroundJobData } from "./job-metadata";
 import type { RegisteredJobDefinition } from "../registry";
 
 export const RESUME_PARSE_JOB_NAME = "resume.parse";
 
-export type ResumeParseJobData = {
+export type ResumeParseJobData = BackgroundJobData & {
   resumeId: string;
 };
 
