@@ -13,7 +13,11 @@ import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { EmbeddingVectorService } from "../modules/ai/embedding-vector.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateCandidateDto } from "./dto/create-candidate.dto";
-import { parseStoredResumeData } from "../uploads/resume-parsed-data";
+import {
+  parseStoredResumeData,
+  parseStoredResumeParseState,
+  type ResumeParseStatus,
+} from "../uploads/resume-parsed-data";
 
 export type SerializedResume = {
   id: string;
@@ -28,6 +32,10 @@ export type SerializedResume = {
   fileSizeBytes: number;
   version: number;
   isCurrent: boolean;
+  parseStatus: ResumeParseStatus;
+  parseError: string | null;
+  parseStartedAt: string | null;
+  parseCompletedAt: string | null;
   extractedText: string | null;
   parsedData: ResumeParseResult | null;
   createdAt: string;
@@ -276,6 +284,7 @@ export class CandidatesService {
   private serializeResume(resume: ResumeRecord): SerializedResume {
     const mimeType = resume.mimeType ?? "application/octet-stream";
     const canPreview = mimeType === "application/pdf";
+    const parseState = parseStoredResumeParseState(resume.parsedData);
 
     return {
       id: resume.id,
@@ -290,6 +299,10 @@ export class CandidatesService {
       fileSizeBytes: resume.fileSizeBytes ?? 0,
       version: resume.version ?? 1,
       isCurrent: resume.isCurrent ?? false,
+      parseStatus: parseState.status,
+      parseError: parseState.error,
+      parseStartedAt: parseState.startedAt,
+      parseCompletedAt: parseState.completedAt,
       extractedText: resume.extractedText,
       parsedData: parseStoredResumeData(resume.parsedData),
       createdAt: resume.createdAt.toISOString(),
