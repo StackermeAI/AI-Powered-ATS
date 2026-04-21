@@ -11,6 +11,7 @@ import { OrganizationAccessGuard } from "./common/guards/organization-access.gua
 import { JobsModule } from "./jobs/jobs.module";
 import { AiModule } from "./modules/ai/ai.module";
 import { NotesModule } from "./notes/notes.module";
+import { NotificationsModule } from "./notifications/notifications.module";
 import { OrganizationsModule } from "./organizations/organizations.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { BullMqModule } from "./queue/bullmq.module";
@@ -22,6 +23,7 @@ import { UsersModule } from "./users/users.module";
     PrismaModule,
     BullMqModule,
     AiModule,
+    NotificationsModule,
     ActivityModule,
     OrganizationsModule,
     UsersModule,

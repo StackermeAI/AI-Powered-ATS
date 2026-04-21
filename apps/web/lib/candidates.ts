@@ -11,6 +11,13 @@ export type { Candidate, CandidateProfile, CreateCandidateInput, Resume };
 
 export const CANDIDATES_STORAGE_KEY = "ats-dashboard-candidates";
 
+const completedResumeState = {
+  parseStatus: "COMPLETED" as const,
+  parseError: null,
+  parseStartedAt: null,
+  parseCompletedAt: null,
+};
+
 const dateFormatter = new Intl.DateTimeFormat("en", {
   month: "short",
   day: "numeric",
@@ -29,6 +36,7 @@ const demoCandidates: CandidateProfile[] = [
     updatedAt: "2026-04-16T05:40:00.000Z",
     resumes: [
       {
+        ...completedResumeState,
         id: "resume-rina-portfolio",
         candidateId: "candidate-rina-solis",
         applicationId: "application-rina-platform",
@@ -47,6 +55,7 @@ const demoCandidates: CandidateProfile[] = [
       },
     ],
     currentResume: {
+      ...completedResumeState,
       id: "resume-rina-portfolio",
       candidateId: "candidate-rina-solis",
       applicationId: "application-rina-platform",
@@ -75,6 +84,7 @@ const demoCandidates: CandidateProfile[] = [
     updatedAt: "2026-04-15T12:10:00.000Z",
     resumes: [
       {
+        ...completedResumeState,
         id: "resume-elliot-main",
         candidateId: "candidate-elliot-tan",
         applicationId: "application-elliot-engineer",
@@ -93,6 +103,7 @@ const demoCandidates: CandidateProfile[] = [
       },
     ],
     currentResume: {
+      ...completedResumeState,
       id: "resume-elliot-main",
       candidateId: "candidate-elliot-tan",
       applicationId: "application-elliot-engineer",
@@ -121,6 +132,7 @@ const demoCandidates: CandidateProfile[] = [
     updatedAt: "2026-04-13T10:00:00.000Z",
     resumes: [
       {
+        ...completedResumeState,
         id: "resume-khadija-ops",
         candidateId: "candidate-khadija-noor",
         applicationId: "application-khadija-ops",
@@ -139,6 +151,7 @@ const demoCandidates: CandidateProfile[] = [
       },
     ],
     currentResume: {
+      ...completedResumeState,
       id: "resume-khadija-ops",
       candidateId: "candidate-khadija-noor",
       applicationId: "application-khadija-ops",
@@ -276,6 +289,11 @@ function normalizeResume(resume: Resume, index: number, resumesLength: number): 
     fileSizeBytes: resume.fileSizeBytes ?? 0,
     version: resume.version ?? Math.max(1, resumesLength - index),
     isCurrent: resume.isCurrent ?? index === 0,
+    parseStatus: resume.parseStatus ?? "COMPLETED",
+    parseError: resume.parseError ?? null,
+    parseStartedAt: resume.parseStartedAt ?? resume.createdAt,
+    parseCompletedAt: resume.parseCompletedAt ?? resume.createdAt,
+    extractedText: resume.extractedText ?? null,
     parsedData: resume.parsedData ?? null,
   };
 }
