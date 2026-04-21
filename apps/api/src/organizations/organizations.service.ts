@@ -5,6 +5,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import { UserRole, type Organization, type Prisma, type User } from "@ai-powered-ats/db";
@@ -12,6 +13,7 @@ import { UserRole, type Organization, type Prisma, type User } from "@ai-powered
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { hashPassword } from "../auth/utils/password.util";
 import { PrismaService } from "../prisma/prisma.service";
+import { BullMqProducerService } from "../queue/bullmq-producer.service";
 import { UsersService, type SerializedUser } from "../users/users.service";
 import { slugify } from "../utils/slugify";
 import { AddOrganizationMemberDto } from "./dto/add-organization-member.dto";
@@ -33,9 +35,12 @@ export type SerializedOrganizationDetails = SerializedOrganization & {
 
 @Injectable()
 export class OrganizationsService {
+  private readonly logger = new Logger(OrganizationsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
+    private readonly bullMqProducerService: BullMqProducerService,
   ) {}
 
   async createOrganizationWithOwner(createOrganizationDto: CreateOrganizationDto) {
@@ -141,7 +146,7 @@ export class OrganizationsService {
       throw new ForbiddenException("You cannot manage another organization");
     }
 
-    await this.findOrganizationById(organizationId);
+    const organization = await this.findOrganizationById(organizationId);
     const input = this.validateAddMemberInput(addOrganizationMemberDto);
     const existingUser = await this.usersService.findByEmail(input.email);
 
@@ -161,6 +166,14 @@ export class OrganizationsService {
       name: input.name,
       organizationId,
       role: input.role,
+    });
+    await this.enqueueOrganizationMemberInvite({
+      invitedByName: currentUser.name ?? null,
+      organizationName: organization.name,
+      recipientEmail: member.email,
+      recipientName: member.name,
+      role: member.role,
+      temporaryPassword: input.password ? null : temporaryPassword,
     });
 
     return {
@@ -313,5 +326,39 @@ export class OrganizationsService {
 
   private generateTemporaryPassword() {
     return `Temp${randomBytes(4).toString("hex")}9`;
+  }
+
+  private getAppLoginUrl() {
+    return process.env.APP_BASE_URL?.trim() || "http://localhost:3000/login";
+  }
+
+  private async enqueueOrganizationMemberInvite(input: {
+    invitedByName: string | null;
+    organizationName: string;
+    recipientEmail: string;
+    recipientName: string | null;
+    role: UserRole;
+    temporaryPassword: string | null;
+  }) {
+    try {
+      await this.bullMqProducerService.enqueueEmail({
+        to: input.recipientEmail,
+        subject: `You've been invited to ${input.organizationName}`,
+        template: "organization-member-invite",
+        payload: {
+          invitedByName: input.invitedByName,
+          loginUrl: this.getAppLoginUrl(),
+          organizationName: input.organizationName,
+          recipientName: input.recipientName,
+          role: input.role,
+          temporaryPassword: input.temporaryPassword,
+        },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      this.logger.warn(
+        `Unable to enqueue organization member invite email for ${input.recipientEmail}: ${message}`,
+      );
+    }
   }
 }

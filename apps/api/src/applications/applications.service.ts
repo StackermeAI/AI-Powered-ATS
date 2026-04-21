@@ -234,6 +234,7 @@ export class ApplicationsService {
 
       return nextApplication;
     });
+    await this.enqueuePublicApplicationConfirmation(application);
 
     return this.serializeApplicationDetail(application);
   }
@@ -521,6 +522,7 @@ export class ApplicationsService {
 
       return nextApplication;
     });
+    await this.enqueueApplicationStageUpdatedEmail(application, updatedApplication);
 
     return this.serializeApplicationDetail(updatedApplication);
   }
@@ -1032,6 +1034,50 @@ export class ApplicationsService {
       const message = error instanceof Error ? error.message : "Unknown error";
       this.logger.warn(
         `Unable to enqueue BullMQ candidate embedding refresh for ${candidate.id}: ${message}`,
+      );
+    }
+  }
+
+  private async enqueuePublicApplicationConfirmation(application: ApplicationDetailRecord) {
+    try {
+      await this.bullMqProducerService.enqueueEmail({
+        to: application.candidate.email,
+        subject: `Application received for ${application.job.title}`,
+        template: "public-application-confirmation",
+        payload: {
+          applicationId: application.id,
+          candidateName: application.candidate.fullName,
+          jobTitle: application.job.title,
+        },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      this.logger.warn(
+        `Unable to enqueue public application confirmation email for ${application.id}: ${message}`,
+      );
+    }
+  }
+
+  private async enqueueApplicationStageUpdatedEmail(
+    previousApplication: ApplicationDetailRecord,
+    nextApplication: ApplicationDetailRecord,
+  ) {
+    try {
+      await this.bullMqProducerService.enqueueEmail({
+        to: nextApplication.candidate.email,
+        subject: `Application update for ${nextApplication.job.title}`,
+        template: "application-stage-updated",
+        payload: {
+          candidateName: nextApplication.candidate.fullName,
+          currentStatus: nextApplication.status,
+          jobTitle: nextApplication.job.title,
+          previousStatus: previousApplication.status,
+        },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      this.logger.warn(
+        `Unable to enqueue application stage email for ${nextApplication.id}: ${message}`,
       );
     }
   }
