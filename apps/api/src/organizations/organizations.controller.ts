@@ -29,6 +29,15 @@ export class OrganizationsController {
     return this.organizationsService.getOrganizationProfile(currentUser.organizationId);
   }
 
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER, UserRole.HIRING_MANAGER)
+  @Get("me/analytics/summary")
+  getMyOrganizationAnalyticsSummary(@CurrentUser() currentUser: AuthenticatedUser) {
+    return this.organizationsService.getOrganizationAnalyticsSnapshot(
+      currentUser.organizationId,
+      currentUser,
+    );
+  }
+
   @OrganizationAccess({ paramKey: "organizationId" })
   @Get(":organizationId")
   getOrganizationById(
@@ -38,6 +47,19 @@ export class OrganizationsController {
     return this.organizationsService.getOrganizationProfileById(
       organizationId,
       currentUser.organizationId,
+    );
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER, UserRole.HIRING_MANAGER)
+  @OrganizationAccess({ paramKey: "organizationId" })
+  @Get(":organizationId/analytics/summary")
+  getOrganizationAnalyticsSummary(
+    @Param("organizationId") organizationId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    return this.organizationsService.getOrganizationAnalyticsSnapshot(
+      organizationId,
+      currentUser,
     );
   }
 
