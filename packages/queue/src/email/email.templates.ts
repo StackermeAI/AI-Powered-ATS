@@ -1,0 +1,187 @@
+type DailyDigestEmailPayload = {
+  generatedFor: string;
+};
+
+type OrganizationMemberInviteEmailPayload = {
+  invitedByName: string | null;
+  loginUrl: string;
+  organizationName: string;
+  recipientName: string | null;
+  role: string;
+  temporaryPassword: string | null;
+};
+
+type PublicApplicationConfirmationEmailPayload = {
+  applicationId: string;
+  candidateName: string;
+  jobTitle: string;
+};
+
+type ApplicationStageUpdatedEmailPayload = {
+  candidateName: string;
+  currentStatus: string;
+  jobTitle: string;
+  previousStatus: string;
+};
+
+export type EmailJobData =
+  | {
+      payload: DailyDigestEmailPayload;
+      subject?: string;
+      template: "daily-digest";
+      to: string;
+    }
+  | {
+      payload: OrganizationMemberInviteEmailPayload;
+      subject?: string;
+      template: "organization-member-invite";
+      to: string;
+    }
+  | {
+      payload: PublicApplicationConfirmationEmailPayload;
+      subject?: string;
+      template: "public-application-confirmation";
+      to: string;
+    }
+  | {
+      payload: ApplicationStageUpdatedEmailPayload;
+      subject?: string;
+      template: "application-stage-updated";
+      to: string;
+    };
+
+export type RenderedEmailTemplate = {
+  html: string;
+  subject: string;
+  text: string;
+};
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatStatusLabel(status: string) {
+  return status
+    .toLowerCase()
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function renderDailyDigestEmail(data: Extract<EmailJobData, { template: "daily-digest" }>): RenderedEmailTemplate {
+  const subject = data.subject ?? "Daily recruiter digest";
+  const text = [
+    "Daily recruiter digest",
+    "",
+    `Generated for: ${data.payload.generatedFor}`,
+    `Generated at: ${new Date().toISOString()}`,
+    "",
+    "Queue-based digest delivery is active.",
+  ].join("\n");
+
+  const html = [
+    "<h1>Daily recruiter digest</h1>",
+    `<p><strong>Generated for:</strong> ${escapeHtml(data.payload.generatedFor)}</p>`,
+    `<p><strong>Generated at:</strong> ${escapeHtml(new Date().toISOString())}</p>`,
+    "<p>Queue-based digest delivery is active.</p>",
+  ].join("");
+
+  return { html, subject, text };
+}
+
+function renderOrganizationMemberInviteEmail(
+  data: Extract<EmailJobData, { template: "organization-member-invite" }>,
+): RenderedEmailTemplate {
+  const recipientName = data.payload.recipientName ?? "there";
+  const inviter = data.payload.invitedByName ?? "Your team";
+  const subject = data.subject ?? `You've been invited to ${data.payload.organizationName}`;
+  const text = [
+    `Hi ${recipientName},`,
+    "",
+    `${inviter} added you to ${data.payload.organizationName} as a ${data.payload.role}.`,
+    `Sign in here: ${data.payload.loginUrl}`,
+    data.payload.temporaryPassword
+      ? `Temporary password: ${data.payload.temporaryPassword}`
+      : "Use your existing password to sign in.",
+    "",
+    "You can change your password after you sign in.",
+  ].join("\n");
+
+  const html = [
+    `<p>Hi ${escapeHtml(recipientName)},</p>`,
+    `<p>${escapeHtml(inviter)} added you to <strong>${escapeHtml(data.payload.organizationName)}</strong> as a <strong>${escapeHtml(data.payload.role)}</strong>.</p>`,
+    `<p><a href="${escapeHtml(data.payload.loginUrl)}">Sign in to your account</a></p>`,
+    data.payload.temporaryPassword
+      ? `<p><strong>Temporary password:</strong> <code>${escapeHtml(data.payload.temporaryPassword)}</code></p>`
+      : "<p>Use your existing password to sign in.</p>",
+    "<p>You can change your password after you sign in.</p>",
+  ].join("");
+
+  return { html, subject, text };
+}
+
+function renderPublicApplicationConfirmationEmail(
+  data: Extract<EmailJobData, { template: "public-application-confirmation" }>,
+): RenderedEmailTemplate {
+  const subject = data.subject ?? `Application received for ${data.payload.jobTitle}`;
+  const text = [
+    `Hi ${data.payload.candidateName},`,
+    "",
+    `We received your application for ${data.payload.jobTitle}.`,
+    `Application ID: ${data.payload.applicationId}`,
+    "",
+    "Our recruiting team will review your application and follow up if there's a fit.",
+  ].join("\n");
+
+  const html = [
+    `<p>Hi ${escapeHtml(data.payload.candidateName)},</p>`,
+    `<p>We received your application for <strong>${escapeHtml(data.payload.jobTitle)}</strong>.</p>`,
+    `<p><strong>Application ID:</strong> ${escapeHtml(data.payload.applicationId)}</p>`,
+    "<p>Our recruiting team will review your application and follow up if there's a fit.</p>",
+  ].join("");
+
+  return { html, subject, text };
+}
+
+function renderApplicationStageUpdatedEmail(
+  data: Extract<EmailJobData, { template: "application-stage-updated" }>,
+): RenderedEmailTemplate {
+  const currentStatus = formatStatusLabel(data.payload.currentStatus);
+  const previousStatus = formatStatusLabel(data.payload.previousStatus);
+  const subject = data.subject ?? `Application update for ${data.payload.jobTitle}`;
+  const text = [
+    `Hi ${data.payload.candidateName},`,
+    "",
+    `Your application for ${data.payload.jobTitle} moved from ${previousStatus} to ${currentStatus}.`,
+    "",
+    "We'll be in touch if any next steps are needed from you.",
+  ].join("\n");
+
+  const html = [
+    `<p>Hi ${escapeHtml(data.payload.candidateName)},</p>`,
+    `<p>Your application for <strong>${escapeHtml(data.payload.jobTitle)}</strong> moved from <strong>${escapeHtml(previousStatus)}</strong> to <strong>${escapeHtml(currentStatus)}</strong>.</p>`,
+    "<p>We'll be in touch if any next steps are needed from you.</p>",
+  ].join("");
+
+  return { html, subject, text };
+}
+
+export function renderEmailTemplate(data: EmailJobData): RenderedEmailTemplate {
+  switch (data.template) {
+    case "daily-digest":
+      return renderDailyDigestEmail(data);
+    case "organization-member-invite":
+      return renderOrganizationMemberInviteEmail(data);
+    case "public-application-confirmation":
+      return renderPublicApplicationConfirmationEmail(data);
+    case "application-stage-updated":
+      return renderApplicationStageUpdatedEmail(data);
+    default:
+      throw new Error(`Unsupported email template: ${(data as { template: string }).template}`);
+  }
+}
