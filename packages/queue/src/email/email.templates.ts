@@ -26,6 +26,13 @@ type ApplicationStageUpdatedEmailPayload = {
   previousStatus: string;
 };
 
+type InterviewReminderEmailPayload = {
+  candidateName: string;
+  interviewId: string;
+  jobTitle: string;
+  scheduledAt: string;
+};
+
 type EmailJobBase = BackgroundJobData & {
   subject?: string;
   to: string;
@@ -47,6 +54,10 @@ export type EmailJobData =
   | {
       payload: ApplicationStageUpdatedEmailPayload;
       template: "application-stage-updated";
+    } & EmailJobBase
+  | {
+      payload: InterviewReminderEmailPayload;
+      template: "interview-reminder";
     } & EmailJobBase;
 
 export type RenderedEmailTemplate = {
@@ -170,6 +181,31 @@ function renderApplicationStageUpdatedEmail(
   return { html, subject, text };
 }
 
+function renderInterviewReminderEmail(
+  data: Extract<EmailJobData, { template: "interview-reminder" }>,
+): RenderedEmailTemplate {
+  const subject = data.subject ?? `Interview reminder for ${data.payload.jobTitle}`;
+  const text = [
+    `Hi ${data.payload.candidateName},`,
+    "",
+    `This is a reminder about your upcoming interview for ${data.payload.jobTitle}.`,
+    `Interview time: ${data.payload.scheduledAt}`,
+    `Interview ID: ${data.payload.interviewId}`,
+    "",
+    "Please reach out to the recruiting team if you need to reschedule.",
+  ].join("\n");
+
+  const html = [
+    `<p>Hi ${escapeHtml(data.payload.candidateName)},</p>`,
+    `<p>This is a reminder about your upcoming interview for <strong>${escapeHtml(data.payload.jobTitle)}</strong>.</p>`,
+    `<p><strong>Interview time:</strong> ${escapeHtml(data.payload.scheduledAt)}</p>`,
+    `<p><strong>Interview ID:</strong> ${escapeHtml(data.payload.interviewId)}</p>`,
+    "<p>Please reach out to the recruiting team if you need to reschedule.</p>",
+  ].join("");
+
+  return { html, subject, text };
+}
+
 export function renderEmailTemplate(data: EmailJobData): RenderedEmailTemplate {
   switch (data.template) {
     case "daily-digest":
@@ -180,6 +216,8 @@ export function renderEmailTemplate(data: EmailJobData): RenderedEmailTemplate {
       return renderPublicApplicationConfirmationEmail(data);
     case "application-stage-updated":
       return renderApplicationStageUpdatedEmail(data);
+    case "interview-reminder":
+      return renderInterviewReminderEmail(data);
     default:
       throw new Error(`Unsupported email template: ${(data as { template: string }).template}`);
   }
