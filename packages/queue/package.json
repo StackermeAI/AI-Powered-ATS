@@ -16,6 +16,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "tsc --noEmit -p tsconfig.json",
+    "worker": "tsx src/bootstrap/worker.bootstrap.ts",
     "worker:resume": "tsx src/workers/resume.worker.ts",
     "worker:scoring": "tsx src/workers/scoring.worker.ts",
     "worker:embedding": "tsx src/workers/embedding.worker.ts",
