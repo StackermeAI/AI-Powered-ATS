@@ -4,5 +4,6 @@ export * from "./api";
 export * from "./application";
 export * from "./candidate";
 export * from "./job";
+export * from "./notification";
 export * from "./organization";
 export * from "./user";

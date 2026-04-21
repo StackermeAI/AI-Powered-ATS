@@ -161,6 +161,7 @@ export class NotesService {
 
       await this.activityService.logNoteAdded(
         {
+          organizationId: currentUser.organizationId,
           actorId: currentUser.id,
           candidateId,
           applicationId,

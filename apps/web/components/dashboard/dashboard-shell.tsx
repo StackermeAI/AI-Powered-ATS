@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 
+import { useNotifications } from "@/hooks/useNotifications";
+import {
+  formatNotificationActor,
+  formatNotificationRelativeTime,
+  formatNotificationTypeLabel,
+} from "@/lib/notifications";
 import { useAuthContext } from "../shared/auth-provider";
 
 const recruiterNav = [
@@ -68,7 +75,16 @@ function getPageMeta(pathname: string) {
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { signOut, user } = useAuthContext();
+  const { accessToken, signOut, user } = useAuthContext();
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const {
+    notifications,
+    unreadCount,
+    isLoading: isNotificationsLoading,
+    error: notificationsError,
+    markAllNotificationsAsRead,
+    markNotificationAsRead,
+  } = useNotifications(accessToken);
 
   const pageMeta = getPageMeta(pathname);
 
@@ -139,6 +155,87 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <p>{pageMeta.description}</p>
           </div>
           <div className="dashboard-header-meta">
+            <div className="dashboard-notifications-shell">
+              <button
+                aria-expanded={isNotificationsOpen}
+                className={`dashboard-notifications-trigger${unreadCount > 0 ? " has-unread" : ""}`}
+                onClick={() => setIsNotificationsOpen((currentValue) => !currentValue)}
+                type="button"
+              >
+                <span className="dashboard-notifications-icon">N</span>
+                <span>Notifications</span>
+                <strong>{unreadCount}</strong>
+              </button>
+
+              {isNotificationsOpen ? (
+                <div className="dashboard-notifications-panel">
+                  <div className="dashboard-notifications-panel-header">
+                    <div>
+                      <strong>Inbox</strong>
+                      <span>{unreadCount} unread</span>
+                    </div>
+                    <button
+                      className="dashboard-notifications-action"
+                      disabled={unreadCount === 0}
+                      onClick={() => {
+                        void markAllNotificationsAsRead();
+                      }}
+                      type="button"
+                    >
+                      Mark all read
+                    </button>
+                  </div>
+
+                  {isNotificationsLoading ? (
+                    <div className="dashboard-notifications-empty">
+                      <strong>Loading notifications</strong>
+                      <span>Pulling the latest recruiter events into your inbox.</span>
+                    </div>
+                  ) : notificationsError ? (
+                    <div className="dashboard-notifications-empty">
+                      <strong>Notifications unavailable</strong>
+                      <span>{notificationsError}</span>
+                    </div>
+                  ) : notifications.length === 0 ? (
+                    <div className="dashboard-notifications-empty">
+                      <strong>No notifications yet</strong>
+                      <span>Event-driven updates will start appearing here as hiring activity happens.</span>
+                    </div>
+                  ) : (
+                    <div className="dashboard-notifications-list">
+                      {notifications.map((notification) => (
+                        <Link
+                          className={`dashboard-notification-card${notification.readAt ? "" : " is-unread"}`}
+                          href={notification.href}
+                          key={notification.id}
+                          onClick={() => {
+                            if (!notification.readAt) {
+                              void markNotificationAsRead(notification.id);
+                            }
+
+                            setIsNotificationsOpen(false);
+                          }}
+                        >
+                          <div className="dashboard-notification-card-top">
+                            <span className="dashboard-notification-type">
+                              {formatNotificationTypeLabel(notification.type)}
+                            </span>
+                            <span className="dashboard-notification-time">
+                              {formatNotificationRelativeTime(notification.createdAt)}
+                            </span>
+                          </div>
+                          <strong>{notification.title}</strong>
+                          <p>{notification.body}</p>
+                          <span className="dashboard-notification-actor">
+                            {formatNotificationActor(notification.actor)}
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </div>
             <div className="dashboard-chip">
               <span>Role</span>
               <strong>{user?.role ?? "Recruiter"}</strong>

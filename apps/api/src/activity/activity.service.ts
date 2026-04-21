@@ -3,12 +3,25 @@ import {
   ActivityLogType,
   ActivityLogVisibility,
   ApplicationStatus,
+  UserRole,
   Prisma,
 } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { ListActivityLogsDto } from "./dto/list-activity-logs.dto";
+
+function formatApplicationStatus(status: ApplicationStatus) {
+  return `${status.charAt(0)}${status.slice(1).toLowerCase()}`;
+}
+
+type NotificationActor = {
+  id: string;
+  name: string | null;
+  email: string;
+  role: UserRole;
+} | null;
 
 const activityLogInclude = Prisma.validator<Prisma.ActivityLogInclude>()({
   actor: true,
@@ -87,7 +100,10 @@ export type SerializedActivityLog =
 
 @Injectable()
 export class ActivityService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async listActivityLogs(
     currentUser: AuthenticatedUser,
@@ -145,6 +161,7 @@ export class ActivityService {
 
   async logCandidateAdded(
     input: {
+      organizationId: string;
       actorId: string | null;
       candidateId: string;
       candidateName: string;
@@ -164,10 +181,21 @@ export class ActivityService {
         },
       },
     });
+
+    await this.notificationsService.createOrganizationNotificationRecords({
+      organizationId: input.organizationId,
+      actor: await this.resolveNotificationActor(input.actorId, prismaClient),
+      type: "CANDIDATE_ADDED",
+      title: "Candidate added",
+      body: `${input.candidateName} (${input.candidateEmail}) was added to the recruiter workspace.`,
+      href: `/dashboard/candidates/${input.candidateId}`,
+      candidateId: input.candidateId,
+    });
   }
 
   async logApplicationStageChanged(
     input: {
+      organizationId: string;
       actorId: string | null;
       candidateId: string;
       applicationId: string;
@@ -193,10 +221,28 @@ export class ActivityService {
         },
       },
     });
+
+    await this.notificationsService.createOrganizationNotificationRecords({
+      organizationId: input.organizationId,
+      actor: await this.resolveNotificationActor(input.actorId, prismaClient),
+      type: "APPLICATION_STAGE_CHANGED",
+      title:
+        input.fromStatus === input.toStatus
+          ? `Entered ${formatApplicationStatus(input.toStatus)}`
+          : `Stage changed to ${formatApplicationStatus(input.toStatus)}`,
+      body:
+        input.fromStatus === input.toStatus
+          ? `${input.candidateName} entered ${formatApplicationStatus(input.toStatus)} for ${input.jobTitle}.`
+          : `${input.candidateName} moved from ${formatApplicationStatus(input.fromStatus)} to ${formatApplicationStatus(input.toStatus)} for ${input.jobTitle}.`,
+      href: `/dashboard/applications/${input.applicationId}`,
+      candidateId: input.candidateId,
+      applicationId: input.applicationId,
+    });
   }
 
   async logApplicationReviewUpdated(
     input: {
+      organizationId: string;
       actorId: string | null;
       candidateId: string;
       applicationId: string;
@@ -222,10 +268,22 @@ export class ActivityService {
         },
       },
     });
+
+    await this.notificationsService.createOrganizationNotificationRecords({
+      organizationId: input.organizationId,
+      actor: await this.resolveNotificationActor(input.actorId, prismaClient),
+      type: "APPLICATION_REVIEW_UPDATED",
+      title: "Recruiter review updated",
+      body: `${input.candidateName} was given ${input.recruiterRating === null ? "no manual recruiter score" : `${input.recruiterRating}/5`} for ${input.jobTitle}${input.hasEvaluationNotes ? ", with evaluation notes saved." : "."}`,
+      href: `/dashboard/applications/${input.applicationId}`,
+      candidateId: input.candidateId,
+      applicationId: input.applicationId,
+    });
   }
 
   async logNoteAdded(
     input: {
+      organizationId: string;
       actorId: string | null;
       candidateId: string | null;
       applicationId: string | null;
@@ -246,6 +304,19 @@ export class ActivityService {
           scope: input.scope,
         },
       },
+    });
+
+    await this.notificationsService.createOrganizationNotificationRecords({
+      organizationId: input.organizationId,
+      actor: await this.resolveNotificationActor(input.actorId, prismaClient),
+      type: "NOTE_ADDED",
+      title: input.scope === "APPLICATION" ? "Application note added" : "Candidate note added",
+      body: input.notePreview,
+      href: input.applicationId
+        ? `/dashboard/applications/${input.applicationId}`
+        : `/dashboard/candidates/${input.candidateId}`,
+      candidateId: input.candidateId,
+      applicationId: input.applicationId,
     });
   }
 
@@ -387,6 +458,30 @@ export class ActivityService {
       name: activityLog.actor.name,
       email: activityLog.actor.email,
       role: activityLog.actor.role,
+    };
+  }
+
+  private async resolveNotificationActor(
+    actorId: string | null,
+    prismaClient: ActivityLogWriter,
+  ): Promise<NotificationActor> {
+    if (!actorId) {
+      return null;
+    }
+
+    const actor = await prismaClient.user.findUnique({
+      where: { id: actorId },
+    });
+
+    if (!actor) {
+      return null;
+    }
+
+    return {
+      id: actor.id,
+      name: actor.name,
+      email: actor.email,
+      role: actor.role,
     };
   }
 

@@ -110,6 +110,7 @@ export class CandidatesService {
 
       await this.activityService.logCandidateAdded(
         {
+          organizationId: currentUser.organizationId,
           actorId: currentUser.id,
           candidateId: createdCandidate.id,
           candidateName: createdCandidate.fullName,

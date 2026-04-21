@@ -411,6 +411,138 @@ button {
   background: rgba(255, 255, 255, 0.68);
 }
 
+.dashboard-notifications-shell {
+  position: relative;
+}
+
+.dashboard-notifications-trigger,
+.dashboard-notifications-action {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.dashboard-notifications-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  color: var(--text);
+}
+
+.dashboard-notifications-trigger.has-unread {
+  border-color: rgba(214, 107, 45, 0.3);
+  box-shadow: 0 12px 24px rgba(214, 107, 45, 0.12);
+}
+
+.dashboard-notifications-icon,
+.dashboard-notification-type {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.dashboard-notifications-icon {
+  width: 28px;
+  height: 28px;
+  background: rgba(214, 107, 45, 0.14);
+  color: var(--accent-strong);
+}
+
+.dashboard-notifications-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(420px, calc(100vw - 48px));
+  padding: 18px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  background: rgba(255, 250, 243, 0.96);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(20px);
+  display: grid;
+  gap: 16px;
+  z-index: 20;
+}
+
+.dashboard-notifications-panel-header,
+.dashboard-notification-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dashboard-notifications-panel-header span,
+.dashboard-notification-time,
+.dashboard-notification-actor,
+.dashboard-notification-card p {
+  color: var(--text-muted);
+}
+
+.dashboard-notifications-panel-header div {
+  display: grid;
+  gap: 4px;
+}
+
+.dashboard-notifications-action {
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-weight: 700;
+}
+
+.dashboard-notifications-action:disabled {
+  opacity: 0.6;
+}
+
+.dashboard-notifications-list,
+.dashboard-notifications-empty {
+  display: grid;
+  gap: 12px;
+}
+
+.dashboard-notifications-empty {
+  padding: 18px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(20, 38, 29, 0.08);
+}
+
+.dashboard-notification-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  border: 1px solid rgba(20, 38, 29, 0.08);
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.dashboard-notification-card.is-unread {
+  border-color: rgba(214, 107, 45, 0.26);
+  background: linear-gradient(135deg, rgba(214, 107, 45, 0.1), rgba(255, 255, 255, 0.78));
+}
+
+.dashboard-notification-card strong,
+.dashboard-notification-card p,
+.dashboard-notification-actor {
+  margin: 0;
+}
+
+.dashboard-notification-card p,
+.dashboard-notification-actor {
+  line-height: 1.6;
+}
+
+.dashboard-notification-type {
+  padding: 6px 10px;
+  background: rgba(20, 38, 29, 0.08);
+  color: var(--text);
+}
+
 .hero-card {
   grid-template-columns: minmax(0, 1.3fr) minmax(260px, 360px);
   gap: 20px;
@@ -1912,5 +2044,11 @@ button {
   .upload-field-shell {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .dashboard-notifications-panel {
+    left: 0;
+    right: auto;
+    width: min(100vw - 48px, 420px);
   }
 }

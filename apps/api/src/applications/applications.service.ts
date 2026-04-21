@@ -221,6 +221,7 @@ export class ApplicationsService {
 
       await this.activityService.logApplicationStageChanged(
         {
+          organizationId: currentUser.organizationId,
           actorId: currentUser.id,
           candidateId: candidate.id,
           applicationId: nextApplication.id,
@@ -299,6 +300,7 @@ export class ApplicationsService {
 
       await this.activityService.logApplicationStageChanged(
         {
+          organizationId: job.organizationId,
           actorId: null,
           candidateId: candidate.id,
           applicationId: nextApplication.id,
@@ -509,6 +511,7 @@ export class ApplicationsService {
 
       await this.activityService.logApplicationStageChanged(
         {
+          organizationId: currentUser.organizationId,
           actorId: currentUser.id,
           candidateId: application.candidateId,
           applicationId: application.id,
@@ -578,6 +581,7 @@ export class ApplicationsService {
 
       await this.activityService.logApplicationReviewUpdated(
         {
+          organizationId: currentUser.organizationId,
           actorId: currentUser.id,
           candidateId: application.candidateId,
           applicationId: application.id,
