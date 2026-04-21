@@ -3,6 +3,7 @@ import * as path from "node:path";
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
   PayloadTooLargeException,
 } from "@nestjs/common";
@@ -12,8 +13,10 @@ import type { Prisma } from "@ai-powered-ats/db";
 import type { StreamableFile } from "@nestjs/common";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { EmbeddingContentService } from "../modules/ai/embedding-content.service";
 import { EmbeddingVectorService } from "../modules/ai/embedding-vector.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { BullMqProducerService } from "../queue/bullmq-producer.service";
 import { CreateSignedResumeUploadDto } from "./dto/create-signed-resume-upload.dto";
 import { parseStoredResumeData } from "./resume-parsed-data";
 import { ResumeParserService } from "./resume-parser.service";
@@ -105,11 +108,15 @@ type ResumeDownloadRecord = {
 
 @Injectable()
 export class UploadsService {
+  private readonly logger = new Logger(UploadsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly uploadsStorageService: UploadsStorageService,
     private readonly resumeParserService: ResumeParserService,
     private readonly embeddingVectorService: EmbeddingVectorService,
+    private readonly embeddingContentService: EmbeddingContentService,
+    private readonly bullMqProducerService: BullMqProducerService,
   ) {}
 
   getResumeUploadRules() {
@@ -502,6 +509,14 @@ export class UploadsService {
         return createdResume;
       });
 
+      await this.enqueueResumeFollowUpJobs({
+        candidateId: input.candidateId,
+        candidateProfile: input.candidateProfile,
+        fileName: input.file.originalName,
+        parsedResume,
+        resumeId,
+      });
+
       return this.serializeResume(resume);
     } catch (error) {
       await this.uploadsStorageService.deleteObject(storagePath);
@@ -771,5 +786,63 @@ export class UploadsService {
       uploadMethod: signedUpload.method,
       uploadUrl: signedUpload.url,
     };
+  }
+
+  private async enqueueResumeFollowUpJobs(input: {
+    candidateId: string;
+    candidateProfile: {
+      fullName: string;
+      email: string;
+      phone: string | null;
+      headline: string | null;
+    };
+    fileName: string;
+    parsedResume: {
+      extractedText: string;
+      parsedData: ResumeParseResult;
+    };
+    resumeId: string;
+  }) {
+    const jobs = await Promise.allSettled([
+      this.bullMqProducerService.enqueueResumeParse({
+        candidateId: input.candidateId,
+        resumeId: input.resumeId,
+        resumeText: input.parsedResume.extractedText,
+      }),
+      this.bullMqProducerService.enqueueEmbedding({
+        entityId: input.resumeId,
+        entityType: "resume",
+        content: this.embeddingContentService.buildResumeContent({
+          fileName: input.fileName,
+          extractedText: input.parsedResume.extractedText,
+          parsedData: input.parsedResume.parsedData,
+        }),
+      }),
+      this.bullMqProducerService.enqueueEmbedding({
+        entityId: input.candidateId,
+        entityType: "candidate",
+        content: this.embeddingContentService.buildCandidateContent({
+          fullName: input.candidateProfile.fullName,
+          email: input.candidateProfile.email,
+          phone: input.candidateProfile.phone,
+          headline: input.candidateProfile.headline,
+          extractedText: input.parsedResume.extractedText,
+          parsedData: input.parsedResume.parsedData,
+        }),
+      }),
+    ]);
+
+    const failures = jobs
+      .filter((result): result is PromiseRejectedResult => result.status === "rejected")
+      .map((result) => {
+        const reason = result.reason;
+        return reason instanceof Error ? reason.message : String(reason);
+      });
+
+    if (failures.length > 0) {
+      this.logger.warn(
+        `Resume upload completed but ${failures.length} BullMQ follow-up job(s) could not be enqueued: ${failures.join("; ")}`,
+      );
+    }
   }
 }

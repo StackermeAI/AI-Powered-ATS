@@ -2,12 +2,15 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import { JobStatus, type Job, type Prisma } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { BullMqProducerService } from "../queue/bullmq-producer.service";
 import { EmbeddingVectorService } from "../modules/ai/embedding-vector.service";
+import { EmbeddingContentService } from "../modules/ai/embedding-content.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { slugify } from "../utils/slugify";
 import { CreateJobDto } from "./dto/create-job.dto";
@@ -46,10 +49,14 @@ const EMPLOYMENT_TYPES: EmploymentType[] = [
 
 @Injectable()
 export class JobsService {
+  private readonly logger = new Logger(JobsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jobParserService: JobParserService,
     private readonly embeddingVectorService: EmbeddingVectorService,
+    private readonly embeddingContentService: EmbeddingContentService,
+    private readonly bullMqProducerService: BullMqProducerService,
   ) {}
 
   async createJob(currentUser: AuthenticatedUser, createJobDto: CreateJobDto) {
@@ -82,6 +89,7 @@ export class JobsService {
       requiredSkills: job.requiredSkills,
       preferredSkills: job.preferredSkills,
     });
+    await this.enqueueJobEmbeddingRefresh(job);
 
     return this.serializeJob(job);
   }
@@ -185,6 +193,7 @@ export class JobsService {
       requiredSkills: updatedJob.requiredSkills,
       preferredSkills: updatedJob.preferredSkills,
     });
+    await this.enqueueJobEmbeddingRefresh(updatedJob);
 
     return this.serializeJob(updatedJob);
   }
@@ -437,5 +446,27 @@ export class JobsService {
       createdAt: job.createdAt.toISOString(),
       updatedAt: job.updatedAt.toISOString(),
     };
+  }
+
+  private async enqueueJobEmbeddingRefresh(job: Job) {
+    try {
+      await this.bullMqProducerService.enqueueEmbedding({
+        entityId: job.id,
+        entityType: "job",
+        content: this.embeddingContentService.buildJobContent({
+          title: job.title,
+          department: job.department,
+          location: job.location,
+          employmentType: job.employmentType,
+          experienceLevel: job.experienceLevel,
+          description: job.description,
+          requiredSkills: job.requiredSkills,
+          preferredSkills: job.preferredSkills,
+        }),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      this.logger.warn(`Unable to enqueue BullMQ job embedding refresh for ${job.id}: ${message}`);
+    }
   }
 }
