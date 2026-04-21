@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import type { ResumeParseResult } from "@ai-powered-ats/ai";
@@ -10,8 +11,8 @@ import type { Prisma } from "@ai-powered-ats/db";
 
 import { ActivityService } from "../activity/activity.service";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
-import { EmbeddingVectorService } from "../modules/ai/embedding-vector.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { BullMqProducerService } from "../queue/bullmq-producer.service";
 import { CreateCandidateDto } from "./dto/create-candidate.dto";
 import {
   parseStoredResumeData,
@@ -75,10 +76,12 @@ type ResumeRecord = {
 
 @Injectable()
 export class CandidatesService {
+  private readonly logger = new Logger(CandidatesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
-    private readonly embeddingVectorService: EmbeddingVectorService,
     private readonly activityService: ActivityService,
+    private readonly bullMqProducerService: BullMqProducerService,
   ) {}
 
   async createCandidate(currentUser: AuthenticatedUser, createCandidateDto: CreateCandidateDto) {
@@ -117,16 +120,7 @@ export class CandidatesService {
 
       return createdCandidate;
     });
-    await this.embeddingVectorService.upsertCandidateVector({
-      entityId: candidate.id,
-      organizationId: candidate.organizationId,
-      fullName: candidate.fullName,
-      email: candidate.email,
-      phone: candidate.phone,
-      headline: candidate.headline,
-      extractedText: null,
-      parsedData: null,
-    });
+    await this.enqueueCandidateEmbeddingRefresh(candidate);
 
     return this.serializeCandidate(candidate);
   }
@@ -307,5 +301,19 @@ export class CandidatesService {
       parsedData: parseStoredResumeData(resume.parsedData),
       createdAt: resume.createdAt.toISOString(),
     };
+  }
+
+  private async enqueueCandidateEmbeddingRefresh(candidate: Candidate) {
+    try {
+      await this.bullMqProducerService.enqueueEmbedding({
+        entityId: candidate.id,
+        entityType: "candidate",
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      this.logger.warn(
+        `Unable to enqueue BullMQ candidate embedding refresh for ${candidate.id}: ${message}`,
+      );
+    }
   }
 }
