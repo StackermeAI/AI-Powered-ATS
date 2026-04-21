@@ -12,9 +12,9 @@ import { UserRole, type Organization, type Prisma, type User } from "@ai-powered
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { hashPassword } from "../auth/utils/password.util";
+import { EmailService } from "../email/email.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { QueueAnalyticsService } from "../queue/queue-analytics.service";
-import { BullMqProducerService } from "../queue/bullmq-producer.service";
 import { QueueAdminService } from "../queue/queue-admin.service";
 import { UsersService, type SerializedUser } from "../users/users.service";
 import { slugify } from "../utils/slugify";
@@ -45,12 +45,10 @@ export type SerializedOrganizationAnalyticsSnapshot =
 
 @Injectable()
 export class OrganizationsService {
-  private readonly logger = new Logger(OrganizationsService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
-    private readonly bullMqProducerService: BullMqProducerService,
+    private readonly emailService: EmailService,
     private readonly queueAdminService: QueueAdminService,
     private readonly queueAnalyticsService: QueueAnalyticsService,
   ) {}
@@ -375,25 +373,9 @@ export class OrganizationsService {
     role: UserRole;
     temporaryPassword: string | null;
   }) {
-    try {
-      await this.bullMqProducerService.enqueueEmail({
-        to: input.recipientEmail,
-        subject: `You've been invited to ${input.organizationName}`,
-        template: "organization-member-invite",
-        payload: {
-          invitedByName: input.invitedByName,
-          loginUrl: this.getAppLoginUrl(),
-          organizationName: input.organizationName,
-          recipientName: input.recipientName,
-          role: input.role,
-          temporaryPassword: input.temporaryPassword,
-        },
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown error";
-      this.logger.warn(
-        `Unable to enqueue organization member invite email for ${input.recipientEmail}: ${message}`,
-      );
-    }
+    await this.emailService.sendOrganizationMemberInvite({
+      ...input,
+      loginUrl: this.getAppLoginUrl(),
+    });
   }
 }
