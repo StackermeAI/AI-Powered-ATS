@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
 } from "@nestjs/common";
 import type { CandidateScoreResult, InterviewPlan, ResumeParseResult } from "@ai-powered-ats/ai";
@@ -16,6 +17,7 @@ import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { EmbeddingVectorService } from "../modules/ai/embedding-vector.service";
 import { SemanticMatchingService } from "../modules/ai/semantic-matching.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { BullMqProducerService } from "../queue/bullmq-producer.service";
 import {
   parseStoredResumeData,
   parseStoredResumeParseState,
@@ -179,6 +181,7 @@ export class ApplicationsService {
     private readonly embeddingVectorService: EmbeddingVectorService,
     private readonly semanticMatchingService: SemanticMatchingService,
     private readonly activityService: ActivityService,
+    private readonly bullMqProducerService: BullMqProducerService,
   ) { }
 
   getDefaultPipeline() {
@@ -368,37 +371,21 @@ export class ApplicationsService {
 
   async scoreApplication(id: string, currentUser: AuthenticatedUser) {
     const application = await this.findOrganizationApplicationOrFail(id, currentUser.organizationId);
-    const parsedResume = this.getParsedApplicationResume(application);
-    const parsedJob = this.buildParsedJobForAi(application.job);
+    this.getParsedApplicationResume(application, "AI scoring");
 
-    const scoreResult = await this.applicationScoringService.scoreApplication({
-      parsedJob,
-      parsedResume,
-    });
-    const recruiterSummary = await this.applicationSummaryService.generateSummary({
-      parsedJob,
-      parsedResume,
-      scoreResult,
-    });
-    const semanticMatch = await this.semanticMatchingService.matchCandidateToJob({
-      candidateId: application.candidateId,
-      jobId: application.jobId,
-      organizationId: application.candidate.organizationId,
-      aiScore: scoreResult.overallScore,
-    });
+    try {
+      await this.bullMqProducerService.enqueueApplicationScore({
+        applicationId: application.id,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
 
-    const updatedApplication = await this.prisma.application.update({
-      where: { id: application.id },
-      data: {
-        ...this.buildApplicationScoreUpdate(scoreResult),
-        semanticScore: semanticMatch.semanticScore,
-        hybridScore: semanticMatch.hybridScore,
-        recruiterSummary: recruiterSummary.recruiterSummary,
-      },
-      include: applicationDetailInclude,
-    });
+      throw new InternalServerErrorException(
+        `Unable to queue AI scoring right now: ${message}`,
+      );
+    }
 
-    return this.serializeApplicationDetail(updatedApplication);
+    return this.serializeApplicationDetail(application);
   }
 
   async generateSummary(id: string, currentUser: AuthenticatedUser) {
