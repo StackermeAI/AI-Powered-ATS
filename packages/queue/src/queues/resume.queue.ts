@@ -1,5 +1,6 @@
 import { Queue, type JobsOptions } from "bullmq";
 
+import { mergeRetryPolicy, retryPolicies } from "../config/retry-policy";
 import { createQueueOptions } from "../connection/redis";
 import { QUEUE_NAMES } from "../constants";
 import { RESUME_PARSE_JOB_NAME, type ResumeParseJobData } from "../jobs/resume.parse.job";
@@ -15,5 +16,5 @@ export function addResumeParseJob(
   data: ResumeParseJobData,
   options?: JobsOptions,
 ) {
-  return queue.add(RESUME_PARSE_JOB_NAME, data, options);
+  return queue.add(RESUME_PARSE_JOB_NAME, data, mergeRetryPolicy(retryPolicies.resumeParse, options));
 }

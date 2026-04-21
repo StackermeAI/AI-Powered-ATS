@@ -1,5 +1,6 @@
 import { Queue, type JobsOptions } from "bullmq";
 
+import { mergeRetryPolicy, retryPolicies } from "../config/retry-policy";
 import { createQueueOptions } from "../connection/redis";
 import { QUEUE_NAMES } from "../constants";
 import {
@@ -31,7 +32,11 @@ export function addApplicationScoreJob(
   data: ApplicationScoreJobData,
   options?: JobsOptions,
 ) {
-  return queue.add(APPLICATION_SCORE_JOB_NAME, data, options);
+  return queue.add(
+    APPLICATION_SCORE_JOB_NAME,
+    data,
+    mergeRetryPolicy(retryPolicies.applicationScore, options),
+  );
 }
 
 export function addInterviewGenerateJob(
@@ -39,7 +44,11 @@ export function addInterviewGenerateJob(
   data: InterviewGenerateJobData,
   options?: JobsOptions,
 ) {
-  return queue.add(INTERVIEW_GENERATE_JOB_NAME, data, options);
+  return queue.add(
+    INTERVIEW_GENERATE_JOB_NAME,
+    data,
+    mergeRetryPolicy(retryPolicies.interviewGenerate, options),
+  );
 }
 
 export function addEmbeddingJob(
@@ -47,5 +56,9 @@ export function addEmbeddingJob(
   data: EmbeddingJobData,
   options?: JobsOptions,
 ) {
-  return queue.add(EMBEDDING_JOB_NAME, data, options);
+  return queue.add(
+    EMBEDDING_JOB_NAME,
+    data,
+    mergeRetryPolicy(retryPolicies.embeddingCreate, options),
+  );
 }

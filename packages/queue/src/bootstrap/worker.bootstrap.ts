@@ -1,6 +1,6 @@
 import type { Queue, Worker } from "bullmq";
 
-import { attachWorkerLifecycleTracking } from "./job-event-tracker";
+import { attachWorkerLifecycleTracking, closeJobEventTrackerResources } from "./job-event-tracker";
 import { createEmailQueue } from "../queues";
 import { registerCronJobs } from "../scheduler";
 import {
@@ -52,6 +52,7 @@ export async function startWorkerBootstrap(): Promise<WorkerBootstrap> {
       await closeAll([
         ...managedWorkers.map((entry) => entry.worker),
         emailQueue,
+        { close: closeJobEventTrackerResources },
       ]);
     },
   };
