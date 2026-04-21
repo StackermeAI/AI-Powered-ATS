@@ -7,4 +7,4 @@ COPY packages ./packages
 
 RUN npm install
 
-CMD ["npm", "run", "worker:scoring", "--workspace", "@ai-powered-ats/queue"]
+CMD ["npm", "run", "worker", "--workspace", "@ai-powered-ats/queue"]

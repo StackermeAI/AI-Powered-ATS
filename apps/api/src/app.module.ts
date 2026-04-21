@@ -13,12 +13,14 @@ import { AiModule } from "./modules/ai/ai.module";
 import { NotesModule } from "./notes/notes.module";
 import { OrganizationsModule } from "./organizations/organizations.module";
 import { PrismaModule } from "./prisma/prisma.module";
+import { BullMqModule } from "./queue/bullmq.module";
 import { UploadsModule } from "./uploads/uploads.module";
 import { UsersModule } from "./users/users.module";
 
 @Module({
   imports: [
     PrismaModule,
+    BullMqModule,
     AiModule,
     ActivityModule,
     OrganizationsModule,
