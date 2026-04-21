@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import type { CandidateScoreResult, InterviewPlan, ResumeParseResult } from "@ai-powered-ats/ai";
@@ -11,10 +12,10 @@ import {
   JobStatus,
   Prisma,
   type Application,
+  type Candidate,
 } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
-import { EmbeddingVectorService } from "../modules/ai/embedding-vector.service";
 import { SemanticMatchingService } from "../modules/ai/semantic-matching.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { BullMqProducerService } from "../queue/bullmq-producer.service";
@@ -173,12 +174,13 @@ type ApplicationRanking = "updated" | "semantic" | "hybrid";
 
 @Injectable()
 export class ApplicationsService {
+  private readonly logger = new Logger(ApplicationsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly applicationScoringService: ApplicationScoringService,
     private readonly applicationSummaryService: ApplicationSummaryService,
     private readonly applicationInterviewKitService: ApplicationInterviewKitService,
-    private readonly embeddingVectorService: EmbeddingVectorService,
     private readonly semanticMatchingService: SemanticMatchingService,
     private readonly activityService: ActivityService,
     private readonly bullMqProducerService: BullMqProducerService,
@@ -269,16 +271,7 @@ export class ApplicationsService {
       }));
 
     if (!existingCandidate) {
-      await this.embeddingVectorService.upsertCandidateVector({
-        entityId: candidate.id,
-        organizationId: candidate.organizationId,
-        fullName: candidate.fullName,
-        email: candidate.email,
-        phone: candidate.phone,
-        headline: candidate.headline,
-        extractedText: null,
-        parsedData: null,
-      });
+      await this.enqueueCandidateEmbeddingRefresh(candidate);
     }
 
     const existingApplication = await this.prisma.application.findFirst({
@@ -1027,5 +1020,19 @@ export class ApplicationsService {
       gaps: application.gaps,
       recommendationSummary: application.recommendationSummary,
     };
+  }
+
+  private async enqueueCandidateEmbeddingRefresh(candidate: Candidate) {
+    try {
+      await this.bullMqProducerService.enqueueEmbedding({
+        entityId: candidate.id,
+        entityType: "candidate",
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      this.logger.warn(
+        `Unable to enqueue BullMQ candidate embedding refresh for ${candidate.id}: ${message}`,
+      );
+    }
   }
 }
