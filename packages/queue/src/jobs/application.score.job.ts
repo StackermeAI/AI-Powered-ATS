@@ -7,11 +7,12 @@ import {
 import type { Job } from "bullmq";
 
 import { QUEUE_NAMES } from "../constants";
+import type { BackgroundJobData } from "./job-metadata";
 import type { RegisteredJobDefinition } from "../registry";
 
 export const APPLICATION_SCORE_JOB_NAME = "application.score";
 
-export type ApplicationScoreJobData = {
+export type ApplicationScoreJobData = BackgroundJobData & {
   applicationId: string;
 };
 

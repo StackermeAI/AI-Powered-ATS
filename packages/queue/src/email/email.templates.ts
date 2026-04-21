@@ -1,3 +1,5 @@
+import type { BackgroundJobData } from "../jobs/job-metadata";
+
 type DailyDigestEmailPayload = {
   generatedFor: string;
 };
@@ -24,31 +26,28 @@ type ApplicationStageUpdatedEmailPayload = {
   previousStatus: string;
 };
 
+type EmailJobBase = BackgroundJobData & {
+  subject?: string;
+  to: string;
+};
+
 export type EmailJobData =
   | {
       payload: DailyDigestEmailPayload;
-      subject?: string;
       template: "daily-digest";
-      to: string;
-    }
+    } & EmailJobBase
   | {
       payload: OrganizationMemberInviteEmailPayload;
-      subject?: string;
       template: "organization-member-invite";
-      to: string;
-    }
+    } & EmailJobBase
   | {
       payload: PublicApplicationConfirmationEmailPayload;
-      subject?: string;
       template: "public-application-confirmation";
-      to: string;
-    }
+    } & EmailJobBase
   | {
       payload: ApplicationStageUpdatedEmailPayload;
-      subject?: string;
       template: "application-stage-updated";
-      to: string;
-    };
+    } & EmailJobBase;
 
 export type RenderedEmailTemplate = {
   html: string;

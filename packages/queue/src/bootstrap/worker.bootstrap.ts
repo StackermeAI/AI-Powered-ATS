@@ -1,5 +1,6 @@
 import type { Queue, Worker } from "bullmq";
 
+import { attachWorkerLifecycleTracking } from "./job-event-tracker";
 import { createEmailQueue } from "../queues";
 import { registerCronJobs } from "../scheduler";
 import {
@@ -20,22 +21,6 @@ export type WorkerBootstrap = {
   workers: Worker[];
 };
 
-function attachWorkerLogging(entry: ManagedWorker) {
-  entry.worker.on("ready", () => {
-    console.info(`[bullmq] ${entry.name} worker ready`);
-  });
-
-  entry.worker.on("failed", (job, error) => {
-    console.error(
-      `[bullmq] ${entry.name} worker failed job ${job?.name ?? "unknown"} (${job?.id ?? "n/a"}): ${error.message}`,
-    );
-  });
-
-  entry.worker.on("error", (error) => {
-    console.error(`[bullmq] ${entry.name} worker error: ${error.message}`);
-  });
-}
-
 async function closeAll(resources: Array<{ close: () => Promise<unknown> }>) {
   await Promise.allSettled(resources.map((resource) => resource.close()));
 }
@@ -53,7 +38,7 @@ export async function startWorkerBootstrap(): Promise<WorkerBootstrap> {
   ];
 
   for (const entry of managedWorkers) {
-    attachWorkerLogging(entry);
+    attachWorkerLifecycleTracking(entry);
   }
 
   console.info(
