@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
 import { useAuth } from "@/hooks/useAuth";
 import { useApplications } from "@/hooks/useApplications";
 import { useCandidateSearch } from "@/hooks/useCandidateSearch";
@@ -13,6 +14,12 @@ import {
   type ApplicationDetail,
   type ApplicationStatus,
 } from "@/lib/applications";
+import {
+  DASHBOARD_DATE_RANGE_OPTIONS,
+  formatDashboardDateRangeLabel,
+  matchesDashboardDateRange,
+  type DashboardDateRange,
+} from "@/lib/dashboard-filters";
 import {
   formatCandidateDate,
   formatCandidateRelativeUpdate,
@@ -72,6 +79,7 @@ export function CandidatesListPage() {
   const [searchValue, setSearchValue] = useState("");
   const [skillsValue, setSkillsValue] = useState("");
   const [semanticSearchEnabled, setSemanticSearchEnabled] = useState(false);
+  const [dateRange, setDateRange] = useState<DashboardDateRange>("ALL");
   const [stageFilter, setStageFilter] = useState<"ALL" | ApplicationStatus>("ALL");
   const [selectedJobId, setSelectedJobId] = useState("ALL");
   const [sortMode, setSortMode] = useState<CandidateSortOption>("updated");
@@ -141,6 +149,7 @@ export function CandidatesListPage() {
         stageFilter === "ALL"
           ? true
           : linkedApplications.some((application) => application.status === stageFilter);
+      const matchesDateRange = matchesDashboardDateRange(candidate.updatedAt, dateRange);
       const matchesJob =
         selectedJobId === "ALL"
           ? true
@@ -163,7 +172,7 @@ export function CandidatesListPage() {
             .toLowerCase();
       const matchesSearch = shouldSearch ? true : !normalizedSearch || searchTokens.includes(normalizedSearch);
 
-      return matchesSearch && matchesStage && matchesJob;
+      return matchesSearch && matchesStage && matchesDateRange && matchesJob;
     });
 
     return sortCandidatesForList(matchingCandidates, applicationsByCandidateId, sortMode);
@@ -171,6 +180,7 @@ export function CandidatesListPage() {
     applicationsByCandidateId,
     candidates,
     candidateSearchResults,
+    dateRange,
     normalizedSearch,
     selectedJobId,
     sortMode,
@@ -249,88 +259,89 @@ export function CandidatesListPage() {
           <span className="section-badge">{filteredCandidates.length} showing</span>
         </div>
 
-        <div className="candidate-toolbar">
-          <label className="job-field">
-            <span>Search candidates</span>
-            <input
-              className="job-input"
-              onChange={(event) => setSearchValue(event.target.value)}
-              placeholder="Search by candidate name, email, job, source, or stage"
-              value={searchValue}
-            />
-          </label>
-
-          <label className="job-field">
-            <span>Skills</span>
-            <input
-              className="job-input"
-              onChange={(event) => setSkillsValue(event.target.value)}
-              placeholder="Search by skills, comma separated"
-              value={skillsValue}
-            />
-          </label>
-
-          <label className="job-field applications-filter-field">
-            <span>Semantic</span>
-            <select
-              className="job-select"
-              onChange={(event) => setSemanticSearchEnabled(event.target.value === "semantic")}
-              value={semanticSearchEnabled ? "semantic" : "keyword"}
-            >
-              <option value="keyword">Keyword search</option>
-              <option value="semantic">Semantic assist</option>
-            </select>
-          </label>
-
-          <label className="job-field applications-filter-field">
-            <span>Stage</span>
-            <select
-              className="job-select"
-              disabled={areApplicationsLoading}
-              onChange={(event) =>
-                setStageFilter(event.target.value as "ALL" | ApplicationStatus)
-              }
-              value={stageFilter}
-            >
-              {candidateStageFilterOptions.map((status) => (
-                <option key={status} value={status}>
-                  {status === "ALL" ? "All stages" : formatApplicationStatus(status)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="job-field applications-filter-field">
-            <span>Job</span>
-            <select
-              className="job-select"
-              disabled={areApplicationsLoading}
-              onChange={(event) => setSelectedJobId(event.target.value)}
-              value={selectedJobId}
-            >
-              <option value="ALL">All jobs</option>
-              {jobOptions.map((job) => (
-                <option key={job.id} value={job.id}>
-                  {job.title}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="job-field applications-filter-field">
-            <span>Sort</span>
-            <select
-              className="job-select"
-              onChange={(event) => setSortMode(event.target.value as CandidateSortOption)}
-              value={sortMode}
-            >
-              <option value="updated">Recently updated</option>
-              <option value="newest">Newest profile</option>
-              <option value="name">Name A-Z</option>
-              <option value="applications">Most applications</option>
-            </select>
-          </label>
-        </div>
+        <DashboardFilterBar
+          className="candidate-toolbar"
+          fields={[
+            {
+              type: "search",
+              key: "search",
+              label: "Search candidates",
+              placeholder: "Search by candidate name, email, job, source, or stage",
+              value: searchValue,
+              onChange: setSearchValue,
+            },
+            {
+              type: "search",
+              key: "skills",
+              label: "Skills",
+              placeholder: "Search by skills, comma separated",
+              value: skillsValue,
+              onChange: setSkillsValue,
+            },
+            {
+              type: "select",
+              key: "semantic",
+              label: "Semantic",
+              value: semanticSearchEnabled ? "semantic" : "keyword",
+              onChange: (value) => setSemanticSearchEnabled(value === "semantic"),
+              options: [
+                { label: "Keyword search", value: "keyword" },
+                { label: "Semantic assist", value: "semantic" },
+              ],
+            },
+            {
+              type: "select",
+              key: "date-range",
+              label: "Date range",
+              value: dateRange,
+              onChange: (value) => setDateRange(value as DashboardDateRange),
+              options: DASHBOARD_DATE_RANGE_OPTIONS.map((option) => ({
+                label: formatDashboardDateRangeLabel(option),
+                value: option,
+              })),
+            },
+            {
+              type: "select",
+              key: "stage",
+              label: "Stage",
+              value: stageFilter,
+              onChange: (value) => setStageFilter(value as "ALL" | ApplicationStatus),
+              disabled: areApplicationsLoading,
+              options: candidateStageFilterOptions.map((status) => ({
+                label: status === "ALL" ? "All stages" : formatApplicationStatus(status),
+                value: status,
+              })),
+            },
+            {
+              type: "select",
+              key: "job",
+              label: "Job",
+              value: selectedJobId,
+              onChange: setSelectedJobId,
+              disabled: areApplicationsLoading,
+              options: [
+                { label: "All jobs", value: "ALL" },
+                ...jobOptions.map((job) => ({
+                  label: job.title,
+                  value: job.id,
+                })),
+              ],
+            },
+            {
+              type: "select",
+              key: "sort",
+              label: "Sort",
+              value: sortMode,
+              onChange: (value) => setSortMode(value as CandidateSortOption),
+              options: [
+                { label: "Recently updated", value: "updated" },
+                { label: "Newest profile", value: "newest" },
+                { label: "Name A-Z", value: "name" },
+                { label: "Most applications", value: "applications" },
+              ],
+            },
+          ]}
+        />
 
         {isLoading || isSearchLoading ? (
           <div className="jobs-empty-state">

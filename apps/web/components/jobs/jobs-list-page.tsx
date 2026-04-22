@@ -3,6 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
+import {
+  DASHBOARD_DATE_RANGE_OPTIONS,
+  formatDashboardDateRangeLabel,
+  matchesDashboardDateRange,
+  type DashboardDateRange,
+} from "@/lib/dashboard-filters";
 import { formatEmploymentType, formatRelativeUpdate, type JobStatus } from "@/lib/jobs";
 import { useJobs } from "@/hooks/useJobs";
 
@@ -14,19 +21,21 @@ export function JobsListPage() {
   const { jobs, isLoading, setJobStatus } = useJobs();
   const [searchValue, setSearchValue] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | JobStatus>("ALL");
+  const [dateRange, setDateRange] = useState<DashboardDateRange>("ALL");
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
 
   const normalizedSearch = searchValue.trim().toLowerCase();
 
   const filteredJobs = jobs.filter((job) => {
     const matchesStatus = statusFilter === "ALL" ? true : job.status === statusFilter;
+    const matchesDateRange = matchesDashboardDateRange(job.updatedAt, dateRange);
     const matchesSearch =
       !normalizedSearch ||
       job.title.toLowerCase().includes(normalizedSearch) ||
       job.department?.toLowerCase().includes(normalizedSearch) ||
       job.location?.toLowerCase().includes(normalizedSearch);
 
-    return matchesStatus && matchesSearch;
+    return matchesStatus && matchesDateRange && matchesSearch;
   });
 
   const publishedCount = jobs.filter((job) => job.status === "PUBLISHED").length;
@@ -108,32 +117,41 @@ export function JobsListPage() {
           <span className="section-badge">{filteredJobs.length} showing</span>
         </div>
 
-        <div className="jobs-toolbar">
-          <label className="job-field">
-            <span>Search roles</span>
-            <input
-              className="job-input"
-              onChange={(event) => setSearchValue(event.target.value)}
-              placeholder="Search by title, team, or location"
-              value={searchValue}
-            />
-          </label>
-
-          <label className="job-field jobs-filter-field">
-            <span>Status</span>
-            <select
-              className="job-select"
-              onChange={(event) => setStatusFilter(event.target.value as "ALL" | JobStatus)}
-              value={statusFilter}
-            >
-              {statusFilterOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option === "ALL" ? "All statuses" : option.toLowerCase()}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <DashboardFilterBar
+          className="jobs-toolbar"
+          fields={[
+            {
+              type: "search",
+              key: "search",
+              label: "Search roles",
+              placeholder: "Search by title, team, or location",
+              value: searchValue,
+              onChange: setSearchValue,
+            },
+            {
+              type: "select",
+              key: "date-range",
+              label: "Date range",
+              value: dateRange,
+              onChange: (value) => setDateRange(value as DashboardDateRange),
+              options: DASHBOARD_DATE_RANGE_OPTIONS.map((option) => ({
+                label: formatDashboardDateRangeLabel(option),
+                value: option,
+              })),
+            },
+            {
+              type: "select",
+              key: "status",
+              label: "Status",
+              value: statusFilter,
+              onChange: (value) => setStatusFilter(value as "ALL" | JobStatus),
+              options: statusFilterOptions.map((option) => ({
+                label: option === "ALL" ? "All statuses" : option.toLowerCase(),
+                value: option,
+              })),
+            },
+          ]}
+        />
 
         {isLoading ? (
           <div className="jobs-empty-state">
