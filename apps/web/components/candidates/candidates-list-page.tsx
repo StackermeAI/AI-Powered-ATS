@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { useAuth } from "@/hooks/useAuth";
 import { useApplications } from "@/hooks/useApplications";
+import { useCandidateSearch } from "@/hooks/useCandidateSearch";
 import { useCandidates } from "@/hooks/useCandidates";
 import {
   APPLICATION_STATUSES,
@@ -15,6 +17,7 @@ import {
   formatCandidateDate,
   formatCandidateRelativeUpdate,
 } from "@/lib/candidates";
+import type { CandidateSearchResult } from "@/hooks/useCandidateSearch";
 
 const candidateStageFilterOptions = ["ALL", ...APPLICATION_STATUSES] as const;
 const candidateSortOptions = ["updated", "newest", "name", "applications"] as const;
@@ -26,7 +29,7 @@ function compareStrings(left: string, right: string) {
 }
 
 function sortCandidatesForList(
-  candidates: ReturnType<typeof useCandidates>["candidates"],
+  candidates: Array<ReturnType<typeof useCandidates>["candidates"][number] | CandidateSearchResult>,
   applicationsByCandidateId: Map<string, ApplicationDetail[]>,
   sortMode: CandidateSortOption,
 ) {
@@ -56,15 +59,43 @@ function sortCandidatesForList(
   });
 }
 
+function isCandidateSearchResult(
+  candidate: ReturnType<typeof useCandidates>["candidates"][number] | CandidateSearchResult,
+): candidate is CandidateSearchResult {
+  return typeof candidate === "object" && candidate !== null && "search" in candidate;
+}
+
 export function CandidatesListPage() {
+  const { accessToken } = useAuth();
   const { candidates, isLoading } = useCandidates();
   const { applications, isLoading: areApplicationsLoading } = useApplications();
   const [searchValue, setSearchValue] = useState("");
+  const [skillsValue, setSkillsValue] = useState("");
+  const [semanticSearchEnabled, setSemanticSearchEnabled] = useState(false);
   const [stageFilter, setStageFilter] = useState<"ALL" | ApplicationStatus>("ALL");
   const [selectedJobId, setSelectedJobId] = useState("ALL");
   const [sortMode, setSortMode] = useState<CandidateSortOption>("updated");
 
   const normalizedSearch = searchValue.trim().toLowerCase();
+  const skillTerms = useMemo(
+    () =>
+      skillsValue
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.length >= 2),
+    [skillsValue],
+  );
+  const {
+    results: candidateSearchResults,
+    isLoading: isSearchLoading,
+    error: candidateSearchError,
+    shouldSearch,
+  } = useCandidateSearch(accessToken, {
+    query: searchValue,
+    skills: skillTerms,
+    semantic: semanticSearchEnabled,
+    limit: 25,
+  });
   const applicationsByCandidateId = useMemo(() => {
     const nextMap = new Map<string, ApplicationDetail[]>();
 
@@ -103,7 +134,8 @@ export function CandidatesListPage() {
   }, [applications]);
 
   const filteredCandidates = useMemo(() => {
-    const matchingCandidates = candidates.filter((candidate) => {
+    const candidatePool = shouldSearch ? candidateSearchResults : candidates;
+    const matchingCandidates = candidatePool.filter((candidate) => {
       const linkedApplications = applicationsByCandidateId.get(candidate.id) ?? [];
       const matchesStage =
         stageFilter === "ALL"
@@ -113,21 +145,23 @@ export function CandidatesListPage() {
         selectedJobId === "ALL"
           ? true
           : linkedApplications.some((application) => application.job.id === selectedJobId);
-      const searchTokens = [
-        candidate.fullName,
-        candidate.email,
-        candidate.phone ?? "",
-        candidate.headline ?? "",
-        ...linkedApplications.flatMap((application) => [
-          application.job.title,
-          application.source ?? "",
-          application.status,
-          application.candidate.email,
-        ]),
-      ]
-        .join(" ")
-        .toLowerCase();
-      const matchesSearch = !normalizedSearch || searchTokens.includes(normalizedSearch);
+      const searchTokens = shouldSearch
+        ? ""
+        : [
+            candidate.fullName,
+            candidate.email,
+            candidate.phone ?? "",
+            candidate.headline ?? "",
+            ...linkedApplications.flatMap((application) => [
+              application.job.title,
+              application.source ?? "",
+              application.status,
+              application.candidate.email,
+            ]),
+          ]
+            .join(" ")
+            .toLowerCase();
+      const matchesSearch = shouldSearch ? true : !normalizedSearch || searchTokens.includes(normalizedSearch);
 
       return matchesSearch && matchesStage && matchesJob;
     });
@@ -136,10 +170,12 @@ export function CandidatesListPage() {
   }, [
     applicationsByCandidateId,
     candidates,
+    candidateSearchResults,
     normalizedSearch,
     selectedJobId,
     sortMode,
     stageFilter,
+    shouldSearch,
   ]);
 
   const candidatesWithResumes = candidates.filter((candidate) => candidate.resumes?.length).length;
@@ -219,9 +255,31 @@ export function CandidatesListPage() {
             <input
               className="job-input"
               onChange={(event) => setSearchValue(event.target.value)}
-              placeholder="Search by candidate, email, job, source, or stage"
+              placeholder="Search by candidate name, email, job, source, or stage"
               value={searchValue}
             />
+          </label>
+
+          <label className="job-field">
+            <span>Skills</span>
+            <input
+              className="job-input"
+              onChange={(event) => setSkillsValue(event.target.value)}
+              placeholder="Search by skills, comma separated"
+              value={skillsValue}
+            />
+          </label>
+
+          <label className="job-field applications-filter-field">
+            <span>Semantic</span>
+            <select
+              className="job-select"
+              onChange={(event) => setSemanticSearchEnabled(event.target.value === "semantic")}
+              value={semanticSearchEnabled ? "semantic" : "keyword"}
+            >
+              <option value="keyword">Keyword search</option>
+              <option value="semantic">Semantic assist</option>
+            </select>
           </label>
 
           <label className="job-field applications-filter-field">
@@ -274,15 +332,24 @@ export function CandidatesListPage() {
           </label>
         </div>
 
-        {isLoading ? (
+        {isLoading || isSearchLoading ? (
           <div className="jobs-empty-state">
             <h3>Loading candidates</h3>
-            <p>We&apos;re opening the local recruiter candidate workspace now.</p>
+            <p>
+              {shouldSearch
+                ? "We&apos;re searching the recruiter candidate workspace now."
+                : "We&apos;re opening the local recruiter candidate workspace now."}
+            </p>
+          </div>
+        ) : candidateSearchError ? (
+          <div className="jobs-empty-state">
+            <h3>Candidate search is unavailable</h3>
+            <p>{candidateSearchError}</p>
           </div>
         ) : filteredCandidates.length === 0 ? (
           <div className="jobs-empty-state">
             <h3>No candidates match this view</h3>
-            <p>Try a broader search term or clear the linked stage and job filters.</p>
+            <p>Try a broader search term, fewer skills, or clear the linked stage and job filters.</p>
           </div>
         ) : (
           <div className="candidate-list">
@@ -309,6 +376,22 @@ export function CandidatesListPage() {
                     <span>{candidate.phone ?? "Phone pending"}</span>
                     <span>Added {formatCandidateDate(candidate.createdAt)}</span>
                   </div>
+
+                  {isCandidateSearchResult(candidate) ? (
+                    <div className="candidate-card-contact">
+                      <span>Matched by {candidate.search.matchedBy.join(", ")}</span>
+                      <span>
+                        {candidate.search.matchedSkills.length > 0
+                          ? `Skills: ${candidate.search.matchedSkills.join(", ")}`
+                          : "Skills match pending"}
+                      </span>
+                      <span>
+                        {candidate.search.semanticScore !== null
+                          ? `Semantic ${Math.round(candidate.search.semanticScore)}/100`
+                          : "Keyword-only match"}
+                      </span>
+                    </div>
+                  ) : null}
 
                   <div className="candidate-card-contact">
                     <span>
