@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { UserRole } from "@ai-powered-ats/db";
 
 import { ORGANIZATION_MEMBER_ROLES } from "../auth/role.constants";
@@ -8,6 +8,7 @@ import { OrganizationAccess } from "../common/decorators/organization-access.dec
 import { Roles } from "../common/decorators/roles.decorator";
 import { CandidatesService } from "./candidates.service";
 import { CreateCandidateDto } from "./dto/create-candidate.dto";
+import { SearchCandidatesDto } from "./dto/search-candidates.dto";
 
 @Roles(...ORGANIZATION_MEMBER_ROLES)
 @OrganizationAccess()
@@ -25,8 +26,11 @@ export class CandidatesController {
   }
 
   @Get()
-  listCandidates(@CurrentUser() currentUser: AuthenticatedUser) {
-    return this.candidatesService.listCandidates(currentUser);
+  listCandidates(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Query() searchCandidatesDto: SearchCandidatesDto,
+  ) {
+    return this.candidatesService.listCandidates(currentUser, searchCandidatesDto);
   }
 
   @OrganizationAccess({ paramKey: "organizationId" })
