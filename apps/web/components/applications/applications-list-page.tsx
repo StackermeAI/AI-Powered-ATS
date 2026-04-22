@@ -4,6 +4,13 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type Dispatch, type DragEvent, type SetStateAction, useMemo, useState } from "react";
 
+import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
+import {
+  DASHBOARD_DATE_RANGE_OPTIONS,
+  formatDashboardDateRangeLabel,
+  matchesDashboardDateRange,
+  type DashboardDateRange,
+} from "@/lib/dashboard-filters";
 import {
   APPLICATION_RANKING_OPTIONS,
   APPLICATION_STATUSES,
@@ -73,6 +80,7 @@ export function ApplicationsListPage() {
   const searchParams = useSearchParams();
   const [searchValue, setSearchValue] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | ApplicationStatus>("ALL");
+  const [dateRange, setDateRange] = useState<DashboardDateRange>("ALL");
   const [activeView, setActiveView] = useState<(typeof applicationViews)[number]>("pipeline");
   const [sortMode, setSortMode] = useState<ApplicationSortOption>("updated");
   const [rankingMode, setRankingMode] = useState<ApplicationRankingOption>("hybrid");
@@ -102,6 +110,7 @@ export function ApplicationsListPage() {
         const matchesJob = selectedJobId === "ALL" || application.job.id === selectedJobId;
         const matchesStatus =
           statusFilter === "ALL" ? true : application.status === statusFilter;
+        const matchesDateRange = matchesDashboardDateRange(application.appliedAt, dateRange);
         const matchesSearch =
           !normalizedSearch ||
           application.candidate.fullName.toLowerCase().includes(normalizedSearch) ||
@@ -111,9 +120,9 @@ export function ApplicationsListPage() {
           application.status.toLowerCase().includes(normalizedSearch) ||
           application.id.toLowerCase().includes(normalizedSearch);
 
-        return matchesJob && matchesStatus && matchesSearch;
+        return matchesJob && matchesStatus && matchesDateRange && matchesSearch;
       }),
-    [applications, normalizedSearch, selectedJobId, statusFilter],
+    [applications, dateRange, normalizedSearch, selectedJobId, statusFilter],
   );
 
   const filteredApplications = useMemo(
@@ -289,103 +298,98 @@ export function ApplicationsListPage() {
           <span className="section-badge">{matchingApplications.length} showing</span>
         </div>
 
-        <div className="applications-toolbar">
-          <label className="job-field">
-            <span>Search applications</span>
-            <input
-              className="job-input"
-              onChange={(event) => setSearchValue(event.target.value)}
-              placeholder="Search by candidate, email, job, stage, source, or ID"
-              value={searchValue}
-            />
-          </label>
-
-          <label className="job-field applications-filter-field">
-            <span>Stage</span>
-            <select
-              className="job-select"
-              onChange={(event) =>
-                setStatusFilter(event.target.value as "ALL" | ApplicationStatus)
-              }
-              value={statusFilter}
-            >
-              {allStatuses.map((status) => (
-                <option key={status} value={status}>
-                  {status === "ALL" ? "All stages" : status.toLowerCase()}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="job-field applications-filter-field">
-            <span>Job</span>
-            <select
-              className="job-select"
-              onChange={(event) => updateJobFilter(event.target.value)}
-              value={selectedJobId}
-            >
-              <option value="ALL">All jobs</option>
-              {jobs.map((job) => (
-                <option key={job.id} value={job.id}>
-                  {job.title}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="job-field applications-filter-field">
-            <span>Display</span>
-            <select
-              className="job-select"
-              onChange={(event) =>
-                setActiveView(event.target.value as (typeof applicationViews)[number])
-              }
-              value={activeView}
-            >
-              <option value="pipeline">Pipeline</option>
-              <option value="ranking">Ranking</option>
-            </select>
-          </label>
-
-          {activeView === "pipeline" ? (
-            <label className="job-field applications-filter-field">
-              <span>Sort</span>
-              <select
-                className="job-select"
-                onChange={(event) => setSortMode(event.target.value as ApplicationSortOption)}
-                value={sortMode}
-              >
-                <option value="updated">Recently updated</option>
-                <option value="applied">Recently applied</option>
-                <option value="candidate">Candidate name</option>
-                <option value="job">Job title</option>
-              </select>
-            </label>
-          ) : (
-            <label className="job-field applications-filter-field">
-              <span>Rank by</span>
-              <select
-                className="job-select"
-                onChange={(event) =>
-                  setRankingMode(event.target.value as ApplicationRankingOption)
+        <DashboardFilterBar
+          className="applications-toolbar"
+          fields={[
+            {
+              type: "search",
+              key: "search",
+              label: "Search applications",
+              placeholder: "Search by candidate, email, job, stage, source, or ID",
+              value: searchValue,
+              onChange: setSearchValue,
+            },
+            {
+              type: "select",
+              key: "date-range",
+              label: "Date range",
+              value: dateRange,
+              onChange: (value) => setDateRange(value as DashboardDateRange),
+              options: DASHBOARD_DATE_RANGE_OPTIONS.map((option) => ({
+                label: formatDashboardDateRangeLabel(option),
+                value: option,
+              })),
+            },
+            {
+              type: "select",
+              key: "stage",
+              label: "Stage",
+              value: statusFilter,
+              onChange: (value) => setStatusFilter(value as "ALL" | ApplicationStatus),
+              options: allStatuses.map((status) => ({
+                label: status === "ALL" ? "All stages" : formatApplicationStatus(status),
+                value: status,
+              })),
+            },
+            {
+              type: "select",
+              key: "job",
+              label: "Job",
+              value: selectedJobId,
+              onChange: updateJobFilter,
+              options: [
+                { label: "All jobs", value: "ALL" },
+                ...jobs.map((job) => ({
+                  label: job.title,
+                  value: job.id,
+                })),
+              ],
+            },
+            {
+              type: "select",
+              key: "display",
+              label: "Display",
+              value: activeView,
+              onChange: (value) => setActiveView(value as (typeof applicationViews)[number]),
+              options: [
+                { label: "Pipeline", value: "pipeline" },
+                { label: "Ranking", value: "ranking" },
+              ],
+            },
+            activeView === "pipeline"
+              ? {
+                  type: "select" as const,
+                  key: "sort",
+                  label: "Sort",
+                  value: sortMode,
+                  onChange: (value: string) => setSortMode(value as ApplicationSortOption),
+                  options: [
+                    { label: "Recently updated", value: "updated" },
+                    { label: "Recently applied", value: "applied" },
+                    { label: "Candidate name", value: "candidate" },
+                    { label: "Job title", value: "job" },
+                  ],
                 }
-                value={rankingMode}
-              >
-                {APPLICATION_RANKING_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option === "updated"
-                      ? "Recently updated"
-                      : option === "score"
-                        ? "AI score"
-                        : option === "semantic"
-                          ? "Semantic score"
-                          : "Hybrid score"}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
+              : {
+                  type: "select" as const,
+                  key: "ranking",
+                  label: "Rank by",
+                  value: rankingMode,
+                  onChange: (value: string) => setRankingMode(value as ApplicationRankingOption),
+                  options: APPLICATION_RANKING_OPTIONS.map((option) => ({
+                    label:
+                      option === "updated"
+                        ? "Recently updated"
+                        : option === "score"
+                          ? "AI score"
+                          : option === "semantic"
+                            ? "Semantic score"
+                            : "Hybrid score",
+                    value: option,
+                  })),
+                },
+          ]}
+        />
 
         {selectedJobId !== "ALL" ? (
           <div className="applications-job-context">
