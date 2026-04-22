@@ -339,6 +339,10 @@ button:disabled {
   padding: 20px;
 }
 
+.dashboard-main {
+  min-width: 0;
+}
+
 .dashboard-sidebar {
   position: sticky;
   top: 20px;
@@ -443,6 +447,11 @@ button:disabled {
   margin: 8px 0 0;
 }
 
+.dashboard-header-copy,
+.dashboard-header-meta {
+  min-width: 0;
+}
+
 .dashboard-page {
   gap: 20px;
 }
@@ -451,6 +460,11 @@ button:disabled {
   padding: 10px 14px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.68);
+}
+
+.dashboard-header-meta {
+  justify-content: flex-end;
+  flex-wrap: wrap;
 }
 
 .dashboard-notifications-shell {
@@ -595,6 +609,14 @@ button:disabled {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.hero-actions > *,
+.job-actions > *,
+.application-actions > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .hero-aside {
@@ -947,6 +969,12 @@ button:disabled {
   gap: 18px;
 }
 
+.jobs-toolbar > :first-child,
+.candidate-toolbar > :first-child,
+.applications-toolbar > :first-child {
+  grid-column: 1 / -1;
+}
+
 .applications-filter-field,
 .jobs-filter-field {
   max-width: none;
@@ -999,6 +1027,7 @@ button:disabled {
   align-items: start;
   overflow-x: auto;
   padding-bottom: 8px;
+  scroll-snap-type: x proximity;
 }
 
 .pipeline-column {
@@ -1013,6 +1042,7 @@ button:disabled {
     border-color 160ms ease,
     transform 160ms ease,
     box-shadow 160ms ease;
+  scroll-snap-align: start;
 }
 
 .pipeline-column.is-drop-target {
@@ -2172,17 +2202,47 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 
+  .dashboard-shell {
+    gap: 18px;
+    padding: 18px;
+  }
+
+  .dashboard-sidebar {
+    position: static;
+    height: auto;
+    padding: 22px 20px;
+  }
+
+  .dashboard-sidebar > div:first-child {
+    display: grid;
+    gap: 18px;
+  }
+
+  .dashboard-nav {
+    margin-top: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .dashboard-sidebar-footer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-header {
+    gap: 18px;
+  }
+
+  .dashboard-header-meta {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
   .pipeline-board {
     grid-auto-columns: minmax(320px, 75vw);
   }
 
   .pipeline-board-hint {
     grid-template-columns: 1fr;
-  }
-
-  .dashboard-sidebar {
-    position: static;
-    height: auto;
   }
 }
 
@@ -2229,6 +2289,62 @@ button:disabled {
     align-items: flex-start;
   }
 
+  .dashboard-shell,
+  .public-jobs-page {
+    padding: 16px;
+  }
+
+  .dashboard-nav,
+  .dashboard-sidebar-footer {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-header-copy h1,
+  .public-jobs-copy h1,
+  .public-job-detail-main h1 {
+    line-height: 1;
+  }
+
+  .dashboard-header-meta,
+  .candidate-card-contact,
+  .application-card-meta {
+    width: 100%;
+  }
+
+  .hero-actions,
+  .job-actions,
+  .application-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .hero-actions > *,
+  .job-actions > *,
+  .application-actions > *,
+  .candidate-card-footer .hero-primary,
+  .application-card-footer > .hero-primary,
+  .application-card-footer > .hero-secondary {
+    width: 100%;
+  }
+
+  .job-card,
+  .candidate-card,
+  .application-card,
+  .applications-group-card {
+    padding: 20px;
+  }
+
+  .jobs-toolbar,
+  .candidate-toolbar,
+  .applications-toolbar {
+    gap: 14px;
+  }
+
+  .pipeline-board {
+    grid-auto-columns: minmax(264px, 88vw);
+  }
+
   .notes-replies {
     padding-left: 12px;
   }
@@ -2249,6 +2365,6 @@ button:disabled {
   .dashboard-notifications-panel {
     left: 0;
     right: auto;
-    width: min(100vw - 48px, 420px);
+    width: min(calc(100vw - 32px), 420px);
   }
 }
