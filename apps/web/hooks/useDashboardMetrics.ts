@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   getDashboardAnalyticsSummary,
@@ -15,6 +15,11 @@ export function useDashboardMetrics(accessToken: string | null) {
   const [summary, setSummary] = useState<DashboardAnalyticsSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+
+  const retry = useCallback(() => {
+    setReloadToken((currentValue) => currentValue + 1);
+  }, []);
 
   useEffect(() => {
     let isActive = true;
@@ -60,11 +65,12 @@ export function useDashboardMetrics(accessToken: string | null) {
     return () => {
       isActive = false;
     };
-  }, [accessToken]);
+  }, [accessToken, reloadToken]);
 
   return {
     summary,
     isLoading,
     error,
+    retry,
   };
 }

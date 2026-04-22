@@ -1,6 +1,8 @@
 "use client";
 
+import { DashboardPageSkeleton } from "@/components/dashboard/dashboard-page-skeleton";
 import { DashboardPageTemplate } from "@/components/dashboard/dashboard-page-template";
+import { DataStateCard } from "@/components/shared/data-state-card";
 import { useDashboardMetrics } from "@/hooks/useDashboardMetrics";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -26,18 +28,44 @@ function formatHoursToScreen(value: number | null) {
 
 export default function DashboardPage() {
   const { accessToken } = useAuth();
-  const { summary, isLoading, error } = useDashboardMetrics(accessToken);
+  const { summary, isLoading, error, retry } = useDashboardMetrics(accessToken);
 
   const hires = summary?.pipeline.HIRED ?? 0;
   const rejections = summary?.pipeline.REJECTED ?? 0;
   const totalDecisions = hires + rejections;
 
+  if (isLoading && !summary) {
+    return <DashboardPageSkeleton />;
+  }
+
+  if (error && !summary) {
+    return (
+      <DataStateCard
+        actionLabel="Retry loading metrics"
+        description={error}
+        onAction={retry}
+        title="Dashboard metrics are unavailable"
+      />
+    );
+  }
+
+  if (!summary) {
+    return (
+      <DataStateCard
+        actionLabel="Retry loading metrics"
+        description="No recruiter metrics are available yet for this dashboard view."
+        onAction={retry}
+        title="No dashboard metrics yet"
+      />
+    );
+  }
+
   return (
     <DashboardPageTemplate
-      accentLabel={isLoading ? "Loading" : error ? "Attention" : "Live metrics"}
+      accentLabel={isLoading ? "Refreshing" : error ? "Attention" : "Live metrics"}
       description={
         error
-          ? error
+          ? `${error} Showing the last successful dashboard snapshot.`
           : "Keep the recruiter team pointed at the roles, candidates, and application outcomes that define hiring momentum."
       }
       highlights={[
@@ -104,7 +132,7 @@ export default function DashboardPage() {
           meta: summary?.cache
             ? `Queue snapshot available from ${new Date(summary.cache.generatedAt).toLocaleString()}.`
             : "Live metrics are rendering without a cached queue snapshot.",
-          pill: summary?.cache ? "Cached" : "Live",
+          pill: error ? "Retry available" : summary?.cache ? "Cached" : "Live",
         },
       ]}
       title="Run recruiting from one clear operating view"

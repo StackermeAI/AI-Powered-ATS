@@ -1487,6 +1487,81 @@ button {
   justify-items: flex-start;
 }
 
+.data-state-card {
+  margin-top: 8px;
+}
+
+.skeleton-stack {
+  display: grid;
+  gap: 12px;
+}
+
+.skeleton-grow {
+  min-width: 0;
+  width: 100%;
+}
+
+.skeleton-block {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: rgba(20, 38, 29, 0.08);
+}
+
+.skeleton-block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.46),
+    transparent
+  );
+  animation: skeleton-shimmer 1.2s infinite;
+}
+
+.skeleton-title {
+  width: min(420px, 88%);
+  height: 44px;
+}
+
+.skeleton-line {
+  width: 100%;
+  height: 14px;
+}
+
+.skeleton-line-short {
+  width: min(240px, 68%);
+}
+
+.skeleton-inline {
+  width: min(180px, 44%);
+}
+
+.skeleton-badge {
+  width: 110px;
+  height: 34px;
+  border-radius: 999px;
+}
+
+.skeleton-button {
+  width: 160px;
+  height: 48px;
+}
+
+.skeleton-metric {
+  width: 140px;
+  height: 52px;
+}
+
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
 .jobs-empty-state h2,
 .jobs-empty-state h3,
 .section-card h2,

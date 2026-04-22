@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { apiClient, getApiBaseUrl } from "@/lib/api-client";
 import type { CandidateProfile } from "@/lib/candidates";
@@ -50,11 +50,15 @@ export function useCandidateSearch(accessToken: string | null, input: CandidateS
   const [results, setResults] = useState<CandidateSearchResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
   const shouldSearch = useMemo(
     () => Boolean(input.query.trim() || input.skills.length > 0 || input.semantic),
     [input.query, input.semantic, input.skills.length],
   );
+  const retry = useCallback(() => {
+    setReloadToken((currentValue) => currentValue + 1);
+  }, []);
 
   useEffect(() => {
     let isActive = true;
@@ -120,12 +124,13 @@ export function useCandidateSearch(accessToken: string | null, input: CandidateS
       isActive = false;
       window.clearTimeout(timeoutId);
     };
-  }, [accessToken, input, shouldSearch]);
+  }, [accessToken, input, reloadToken, shouldSearch]);
 
   return {
     results,
     isLoading,
     error,
     shouldSearch,
+    retry,
   };
 }

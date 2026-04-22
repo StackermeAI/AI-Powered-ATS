@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   getDashboardAnalyticsJobs,
@@ -15,6 +15,11 @@ export function useDashboardJobsAnalytics(accessToken: string | null, limit = 5)
   const [jobsAnalytics, setJobsAnalytics] = useState<DashboardAnalyticsJobs | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+
+  const retry = useCallback(() => {
+    setReloadToken((currentValue) => currentValue + 1);
+  }, []);
 
   useEffect(() => {
     let isActive = true;
@@ -60,11 +65,12 @@ export function useDashboardJobsAnalytics(accessToken: string | null, limit = 5)
     return () => {
       isActive = false;
     };
-  }, [accessToken, limit]);
+  }, [accessToken, limit, reloadToken]);
 
   return {
     jobsAnalytics,
     isLoading,
     error,
+    retry,
   };
 }
