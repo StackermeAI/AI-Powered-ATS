@@ -1,15 +1,27 @@
 :root {
   --bg: #f3efe7;
   --surface: rgba(255, 250, 243, 0.9);
+  --surface-strong: rgba(255, 252, 247, 0.96);
+  --surface-soft: rgba(255, 255, 255, 0.62);
   --surface-dark: #163127;
   --text: #14261d;
   --text-muted: #5b675f;
+  --text-soft: #738078;
   --line: rgba(20, 38, 29, 0.12);
+  --line-strong: rgba(20, 38, 29, 0.18);
   --accent: #d66b2d;
   --accent-strong: #bd5520;
   --accent-soft: rgba(214, 107, 45, 0.14);
   --success-soft: rgba(58, 125, 92, 0.14);
+  --card-radius: 26px;
+  --card-radius-sm: 20px;
+  --control-radius: 16px;
+  --space-1: 10px;
+  --space-2: 14px;
+  --space-3: 18px;
+  --space-4: 24px;
   --shadow: 0 24px 60px rgba(31, 33, 26, 0.14);
+  --shadow-soft: 0 16px 34px rgba(31, 33, 26, 0.08);
 }
 
 * {
@@ -29,11 +41,13 @@ body {
   min-height: 100vh;
   color: var(--text);
   font-family: var(--font-body), sans-serif;
+  line-height: 1.55;
 }
 
 a {
   color: inherit;
   text-decoration: none;
+  transition: color 140ms ease, opacity 140ms ease, transform 140ms ease;
 }
 
 button,
@@ -45,6 +59,21 @@ select {
 
 button {
   cursor: pointer;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+button:hover {
+  transform: translateY(-1px);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+  transform: none;
 }
 
 .shell-page {
@@ -172,7 +201,7 @@ button {
 .section-card,
 .timeline-card,
 .empty-protected-card {
-  border-radius: 28px;
+  border-radius: var(--card-radius);
 }
 
 .auth-highlight,
@@ -206,8 +235,8 @@ button {
 .section-card,
 .timeline-card,
 .empty-protected-card {
-  background: var(--surface);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: var(--surface-strong);
+  border: 1px solid rgba(255, 255, 255, 0.58);
   box-shadow: var(--shadow);
   backdrop-filter: blur(20px);
 }
@@ -237,14 +266,14 @@ button {
 .dashboard-main,
 .dashboard-page,
 .section-card {
-  gap: 16px;
+  gap: var(--space-3);
 }
 
 .auth-input {
   width: 100%;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.8);
-  border-radius: 14px;
+  border-radius: var(--control-radius);
   padding: 14px 16px;
   outline: none;
 }
@@ -254,9 +283,10 @@ button {
 .hero-primary,
 .hero-secondary {
   border: 0;
-  border-radius: 16px;
-  padding: 14px 18px;
+  border-radius: var(--control-radius);
+  padding: 13px 18px;
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .auth-submit,
@@ -386,12 +416,20 @@ button {
   background: rgba(255, 255, 255, 0.78);
 }
 
+.hero-primary:hover,
+.hero-secondary:hover,
+.auth-submit:hover,
+.dashboard-signout:hover,
+.auth-link-button:hover {
+  box-shadow: var(--shadow-soft);
+}
+
 .dashboard-header,
 .hero-card,
 .metric-card,
 .section-card,
 .timeline-card {
-  padding: 22px;
+  padding: var(--space-4);
 }
 
 .dashboard-header-copy h1,
@@ -403,6 +441,10 @@ button {
 .dashboard-header-copy p,
 .page-copy p {
   margin: 8px 0 0;
+}
+
+.dashboard-page {
+  gap: 20px;
 }
 
 .dashboard-chip {
@@ -545,20 +587,39 @@ button {
 
 .hero-card {
   grid-template-columns: minmax(0, 1.3fr) minmax(260px, 360px);
-  gap: 20px;
+  gap: 22px;
 }
 
 .hero-actions {
-  margin-top: 24px;
+  margin-top: 26px;
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
 }
 
 .hero-aside {
-  padding: 20px;
-  border-radius: 22px;
+  padding: 22px;
+  border-radius: var(--card-radius-sm);
   background: linear-gradient(160deg, rgba(214, 107, 45, 0.14), rgba(22, 49, 39, 0.12));
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.hero-copy {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.hero-copy h2,
+.hero-aside strong,
+.section-heading h2,
+.timeline-card h3,
+.metric-card h3,
+.job-card h3,
+.candidate-card h3,
+.application-card h3,
+.application-ranking-card h3 {
+  letter-spacing: -0.04em;
 }
 
 .hero-aside ul,
@@ -571,7 +632,7 @@ button {
 .hero-aside li,
 .timeline-list li,
 .line-item {
-  padding: 12px 0;
+  padding: 14px 0;
   border-top: 1px solid rgba(20, 38, 29, 0.08);
 }
 
@@ -584,24 +645,44 @@ button {
 
 .section-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.metric-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 100%;
+}
+
+.metric-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.metric-card p {
+  margin: 0;
 }
 
 .metric-value {
-  margin-top: 12px;
+  margin-top: 6px;
   font-family: var(--font-display), sans-serif;
-  font-size: 2.6rem;
+  font-size: clamp(2.2rem, 4vw, 2.8rem);
+  line-height: 0.96;
 }
 
 .metric-trend,
 .line-item-pill,
 .section-badge {
-  padding: 8px 12px;
-  font-size: 0.82rem;
+  padding: 7px 12px;
+  font-size: 0.76rem;
   font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
 
 .metric-trend {
-  margin-top: 14px;
+  margin-top: 10px;
   background: var(--success-soft);
   color: #2e7052;
 }
@@ -613,9 +694,28 @@ button {
 }
 
 .line-item-meta {
-  margin-top: 4px;
-  color: var(--text-muted);
-  font-size: 0.9rem;
+  margin-top: 6px;
+  color: var(--text-soft);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.line-item-list {
+  display: grid;
+  gap: 0;
+}
+
+.line-item {
+  align-items: flex-start;
+}
+
+.line-item-copy {
+  min-width: 0;
+}
+
+.line-item-title {
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 .empty-protected {
@@ -828,16 +928,12 @@ button {
 }
 
 .jobs-toolbar {
-  grid-template-columns: minmax(0, 1fr) minmax(200px, 240px);
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
 
 .candidate-toolbar {
   display: grid;
-  grid-template-columns:
-    minmax(0, 1fr)
-    minmax(170px, 210px)
-    minmax(190px, 240px)
-    minmax(170px, 210px);
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 18px;
 }
 
@@ -847,17 +943,13 @@ button {
 
 .applications-toolbar {
   display: grid;
-  grid-template-columns:
-    minmax(0, 1fr)
-    minmax(170px, 210px)
-    minmax(170px, 230px)
-    minmax(160px, 200px)
-    minmax(160px, 200px);
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 18px;
 }
 
-.applications-filter-field {
-  max-width: 240px;
+.applications-filter-field,
+.jobs-filter-field {
+  max-width: none;
 }
 
 .applications-job-context {
@@ -990,13 +1082,14 @@ button {
 .candidate-resume-excerpt,
 .applications-group-card,
 .application-card {
-  border-radius: 22px;
+  border-radius: var(--card-radius-sm);
 }
 
 .job-card {
-  padding: 22px;
+  padding: 24px;
   border: 1px solid rgba(20, 38, 29, 0.08);
-  background: rgba(255, 255, 255, 0.56);
+  background: var(--surface-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
 .job-card-header,
@@ -1041,24 +1134,24 @@ button {
 
 .job-card-meta {
   flex-wrap: wrap;
-  margin-top: 8px;
-  color: var(--text-muted);
-  font-size: 0.92rem;
+  margin-top: 10px;
+  color: var(--text-soft);
+  font-size: 0.9rem;
 }
 
 .job-card-description,
 .job-description,
 .candidate-headline {
   color: var(--text-muted);
-  line-height: 1.75;
+  line-height: 1.72;
 }
 
 .job-card-description {
-  margin: 18px 0 0;
+  margin: 16px 0 0;
 }
 
 .job-card-footer {
-  margin-top: 18px;
+  margin-top: 20px;
   align-items: center;
 }
 
@@ -1076,21 +1169,23 @@ button {
 }
 
 .candidate-card {
-  padding: 22px;
+  padding: 24px;
   border: 1px solid rgba(20, 38, 29, 0.08);
-  background: rgba(255, 255, 255, 0.56);
+  background: var(--surface-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
 .applications-group-card,
 .application-card {
-  padding: 22px;
+  padding: 24px;
   border: 1px solid rgba(20, 38, 29, 0.08);
-  background: rgba(255, 255, 255, 0.56);
+  background: var(--surface-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
 .pipeline-application-card {
   padding: 18px;
-  border-radius: 20px;
+  border-radius: var(--card-radius-sm);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 249, 241, 0.82)),
     rgba(255, 255, 255, 0.62);
@@ -1122,14 +1217,14 @@ button {
 .application-insight-card,
 .application-ai-summary-card,
 .pipeline-empty-card {
-  border-radius: 22px;
+  border-radius: var(--card-radius-sm);
 }
 
 .application-ranking-feature,
 .application-ranking-card {
-  padding: 22px;
+  padding: 24px;
   border: 1px solid rgba(20, 38, 29, 0.08);
-  background: rgba(255, 255, 255, 0.56);
+  background: var(--surface-soft);
 }
 
 .application-ranking-feature {
@@ -1189,7 +1284,7 @@ button {
 .application-score-card,
 .application-insight-card,
 .application-ai-summary-card {
-  padding: 18px;
+  padding: 20px;
   border: 1px solid rgba(20, 38, 29, 0.08);
   background: rgba(255, 255, 255, 0.72);
 }
@@ -1379,11 +1474,15 @@ button {
 
 .job-field {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .job-field span {
-  font-weight: 600;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-soft);
 }
 
 .job-field-full {
@@ -1395,10 +1494,33 @@ button {
 .job-textarea {
   width: 100%;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.8);
-  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+  border-radius: var(--control-radius);
   padding: 14px 16px;
   outline: none;
+  color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease;
+}
+
+.auth-input:focus,
+.job-input:focus,
+.job-select:focus,
+.job-textarea:focus {
+  border-color: rgba(214, 107, 45, 0.46);
+  box-shadow:
+    0 0 0 4px rgba(214, 107, 45, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.job-input::placeholder,
+.job-textarea::placeholder,
+.auth-input::placeholder {
+  color: #8a948e;
 }
 
 .upload-field-heading,
@@ -1479,12 +1601,14 @@ button {
   padding: 14px 16px;
   background: rgba(135, 45, 32, 0.1);
   color: #7f2f22;
+  border: 1px solid rgba(127, 47, 34, 0.16);
 }
 
 .jobs-empty-state {
   display: grid;
   gap: 12px;
   justify-items: flex-start;
+  padding: 8px 0;
 }
 
 .data-state-card {
@@ -1577,9 +1701,10 @@ button {
 
 .job-description {
   padding: 20px;
-  background: rgba(255, 255, 255, 0.56);
+  background: rgba(255, 255, 255, 0.64);
   border: 1px solid rgba(20, 38, 29, 0.08);
   white-space: pre-wrap;
+  line-height: 1.78;
 }
 
 .job-detail-grid,
