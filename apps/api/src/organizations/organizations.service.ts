@@ -10,6 +10,7 @@ import {
 } from "@nestjs/common";
 import { UserRole, type Organization, type Prisma, type User } from "@ai-powered-ats/db";
 
+import { ActivityService } from "../activity/activity.service";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { hashPassword } from "../auth/utils/password.util";
 import { EmailService } from "../email/email.service";
@@ -47,6 +48,7 @@ export type SerializedOrganizationAnalyticsSnapshot =
 export class OrganizationsService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly activityService: ActivityService,
     private readonly usersService: UsersService,
     private readonly emailService: EmailService,
     private readonly queueAdminService: QueueAdminService,
@@ -207,6 +209,14 @@ export class OrganizationsService {
       recipientName: member.name,
       role: member.role,
       temporaryPassword: input.password ? null : temporaryPassword,
+    });
+    await this.activityService.logOrganizationMemberInvited({
+      organizationId,
+      actorId: currentUser.id,
+      memberId: member.id,
+      memberEmail: member.email,
+      memberName: member.name,
+      role: member.role,
     });
 
     return {

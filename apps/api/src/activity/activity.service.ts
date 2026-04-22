@@ -3,6 +3,7 @@ import {
   ActivityLogType,
   ActivityLogVisibility,
   ApplicationStatus,
+  JobStatus,
   UserRole,
   Prisma,
 } from "@ai-powered-ats/db";
@@ -11,6 +12,7 @@ import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { ListActivityLogsDto } from "./dto/list-activity-logs.dto";
+import { ListOrganizationActivityLogsDto } from "./dto/list-organization-activity-logs.dto";
 
 function formatApplicationStatus(status: ApplicationStatus) {
   return `${status.charAt(0)}${status.slice(1).toLowerCase()}`;
@@ -44,7 +46,7 @@ export type SerializedActivityLog =
   | {
       id: string;
       type: "CANDIDATE_ADDED";
-      visibility: "RECRUITER_VISIBLE";
+      visibility: ActivityLogVisibility;
       actor: SerializedActivityLogActor;
       candidateId: string | null;
       applicationId: string | null;
@@ -57,7 +59,7 @@ export type SerializedActivityLog =
   | {
       id: string;
       type: "APPLICATION_STAGE_CHANGED";
-      visibility: "RECRUITER_VISIBLE";
+      visibility: ActivityLogVisibility;
       actor: SerializedActivityLogActor;
       candidateId: string | null;
       applicationId: string | null;
@@ -72,7 +74,7 @@ export type SerializedActivityLog =
   | {
       id: string;
       type: "APPLICATION_REVIEW_UPDATED";
-      visibility: "RECRUITER_VISIBLE";
+      visibility: ActivityLogVisibility;
       actor: SerializedActivityLogActor;
       candidateId: string | null;
       applicationId: string | null;
@@ -86,8 +88,83 @@ export type SerializedActivityLog =
     }
   | {
       id: string;
+      type: "JOB_CREATED";
+      visibility: ActivityLogVisibility;
+      actor: SerializedActivityLogActor;
+      candidateId: string | null;
+      applicationId: string | null;
+      createdAt: string;
+      metadata: {
+        jobId: string;
+        jobTitle: string;
+        status: JobStatus;
+      };
+    }
+  | {
+      id: string;
+      type: "JOB_UPDATED";
+      visibility: ActivityLogVisibility;
+      actor: SerializedActivityLogActor;
+      candidateId: string | null;
+      applicationId: string | null;
+      createdAt: string;
+      metadata: {
+        jobId: string;
+        jobTitle: string;
+        changedFields: string[];
+      };
+    }
+  | {
+      id: string;
+      type: "JOB_STATUS_CHANGED";
+      visibility: ActivityLogVisibility;
+      actor: SerializedActivityLogActor;
+      candidateId: string | null;
+      applicationId: string | null;
+      createdAt: string;
+      metadata: {
+        jobId: string;
+        jobTitle: string;
+        fromStatus: JobStatus;
+        toStatus: JobStatus;
+      };
+    }
+  | {
+      id: string;
+      type: "ORGANIZATION_MEMBER_INVITED";
+      visibility: ActivityLogVisibility;
+      actor: SerializedActivityLogActor;
+      candidateId: string | null;
+      applicationId: string | null;
+      createdAt: string;
+      metadata: {
+        memberId: string;
+        memberEmail: string;
+        memberName: string | null;
+        role: UserRole;
+      };
+    }
+  | {
+      id: string;
+      type: "USER_UPDATED";
+      visibility: ActivityLogVisibility;
+      actor: SerializedActivityLogActor;
+      candidateId: string | null;
+      applicationId: string | null;
+      createdAt: string;
+      metadata: {
+        targetUserId: string;
+        targetUserEmail: string;
+        targetUserName: string | null;
+        changedFields: string[];
+        previousRole: UserRole | null;
+        nextRole: UserRole | null;
+      };
+    }
+  | {
+      id: string;
       type: "NOTE_ADDED";
-      visibility: "RECRUITER_VISIBLE";
+      visibility: ActivityLogVisibility;
       actor: SerializedActivityLogActor;
       candidateId: string | null;
       applicationId: string | null;
@@ -132,28 +209,37 @@ export class ActivityService {
 
     const activityLogs = await this.prisma.activityLog.findMany({
       where: {
+        organizationId: currentUser.organizationId,
         ...(filters.candidateId ? { candidateId: filters.candidateId } : {}),
         ...(filters.applicationId ? { applicationId: filters.applicationId } : {}),
-        OR: [
-          {
-            candidate: {
-              organizationId: currentUser.organizationId,
-            },
-          },
-          {
-            application: {
-              candidate: {
-                organizationId: currentUser.organizationId,
-              },
-              job: {
-                organizationId: currentUser.organizationId,
-              },
-            },
-          },
-        ],
+        visibility: {
+          in: this.getAllowedVisibilities(currentUser.role),
+        },
       },
       include: activityLogInclude,
       orderBy: [{ createdAt: "desc" }],
+    });
+
+    return activityLogs.map((activityLog) => this.serializeActivityLog(activityLog));
+  }
+
+  async listOrganizationActivityLogs(
+    currentUser: AuthenticatedUser,
+    listOrganizationActivityLogsDto: ListOrganizationActivityLogsDto,
+  ): Promise<SerializedActivityLog[]> {
+    const filters = this.validateOrganizationListFilters(listOrganizationActivityLogsDto);
+    const activityLogs = await this.prisma.activityLog.findMany({
+      where: {
+        organizationId: currentUser.organizationId,
+        visibility: {
+          in: this.getAllowedVisibilities(currentUser.role),
+        },
+        ...(filters.actorId ? { actorId: filters.actorId } : {}),
+        ...(filters.types.length > 0 ? { type: { in: filters.types } } : {}),
+      },
+      include: activityLogInclude,
+      orderBy: [{ createdAt: "desc" }],
+      take: filters.limit,
     });
 
     return activityLogs.map((activityLog) => this.serializeActivityLog(activityLog));
@@ -171,6 +257,7 @@ export class ActivityService {
   ): Promise<void> {
     await prismaClient.activityLog.create({
       data: {
+        organizationId: input.organizationId,
         type: ActivityLogType.CANDIDATE_ADDED,
         visibility: ActivityLogVisibility.RECRUITER_VISIBLE,
         actorId: input.actorId,
@@ -208,6 +295,7 @@ export class ActivityService {
   ): Promise<void> {
     await prismaClient.activityLog.create({
       data: {
+        organizationId: input.organizationId,
         type: ActivityLogType.APPLICATION_STAGE_CHANGED,
         visibility: ActivityLogVisibility.RECRUITER_VISIBLE,
         actorId: input.actorId,
@@ -255,6 +343,7 @@ export class ActivityService {
   ): Promise<void> {
     await prismaClient.activityLog.create({
       data: {
+        organizationId: input.organizationId,
         type: ActivityLogType.APPLICATION_REVIEW_UPDATED,
         visibility: ActivityLogVisibility.RECRUITER_VISIBLE,
         actorId: input.actorId,
@@ -294,6 +383,7 @@ export class ActivityService {
   ): Promise<void> {
     await prismaClient.activityLog.create({
       data: {
+        organizationId: input.organizationId,
         type: ActivityLogType.NOTE_ADDED,
         visibility: ActivityLogVisibility.RECRUITER_VISIBLE,
         actorId: input.actorId,
@@ -320,6 +410,141 @@ export class ActivityService {
     });
   }
 
+  async logJobCreated(
+    input: {
+      organizationId: string;
+      actorId: string | null;
+      jobId: string;
+      jobTitle: string;
+      status: JobStatus;
+    },
+    prismaClient: ActivityLogWriter = this.prisma,
+  ): Promise<void> {
+    await prismaClient.activityLog.create({
+      data: {
+        organizationId: input.organizationId,
+        type: ActivityLogType.JOB_CREATED,
+        visibility: ActivityLogVisibility.RECRUITER_VISIBLE,
+        actorId: input.actorId,
+        metadata: {
+          jobId: input.jobId,
+          jobTitle: input.jobTitle,
+          status: input.status,
+        },
+      },
+    });
+  }
+
+  async logJobUpdated(
+    input: {
+      organizationId: string;
+      actorId: string | null;
+      jobId: string;
+      jobTitle: string;
+      changedFields: string[];
+    },
+    prismaClient: ActivityLogWriter = this.prisma,
+  ): Promise<void> {
+    await prismaClient.activityLog.create({
+      data: {
+        organizationId: input.organizationId,
+        type: ActivityLogType.JOB_UPDATED,
+        visibility: ActivityLogVisibility.RECRUITER_VISIBLE,
+        actorId: input.actorId,
+        metadata: {
+          jobId: input.jobId,
+          jobTitle: input.jobTitle,
+          changedFields: [...new Set(input.changedFields)].sort(),
+        },
+      },
+    });
+  }
+
+  async logJobStatusChanged(
+    input: {
+      organizationId: string;
+      actorId: string | null;
+      jobId: string;
+      jobTitle: string;
+      fromStatus: JobStatus;
+      toStatus: JobStatus;
+    },
+    prismaClient: ActivityLogWriter = this.prisma,
+  ): Promise<void> {
+    await prismaClient.activityLog.create({
+      data: {
+        organizationId: input.organizationId,
+        type: ActivityLogType.JOB_STATUS_CHANGED,
+        visibility: ActivityLogVisibility.RECRUITER_VISIBLE,
+        actorId: input.actorId,
+        metadata: {
+          jobId: input.jobId,
+          jobTitle: input.jobTitle,
+          fromStatus: input.fromStatus,
+          toStatus: input.toStatus,
+        },
+      },
+    });
+  }
+
+  async logOrganizationMemberInvited(
+    input: {
+      organizationId: string;
+      actorId: string | null;
+      memberId: string;
+      memberEmail: string;
+      memberName: string | null;
+      role: UserRole;
+    },
+    prismaClient: ActivityLogWriter = this.prisma,
+  ): Promise<void> {
+    await prismaClient.activityLog.create({
+      data: {
+        organizationId: input.organizationId,
+        type: ActivityLogType.ORGANIZATION_MEMBER_INVITED,
+        visibility: ActivityLogVisibility.ADMIN_VISIBLE,
+        actorId: input.actorId,
+        metadata: {
+          memberId: input.memberId,
+          memberEmail: input.memberEmail,
+          memberName: input.memberName,
+          role: input.role,
+        },
+      },
+    });
+  }
+
+  async logUserUpdated(
+    input: {
+      organizationId: string;
+      actorId: string | null;
+      targetUserId: string;
+      targetUserEmail: string;
+      targetUserName: string | null;
+      changedFields: string[];
+      previousRole: UserRole | null;
+      nextRole: UserRole | null;
+    },
+    prismaClient: ActivityLogWriter = this.prisma,
+  ): Promise<void> {
+    await prismaClient.activityLog.create({
+      data: {
+        organizationId: input.organizationId,
+        type: ActivityLogType.USER_UPDATED,
+        visibility: ActivityLogVisibility.ADMIN_VISIBLE,
+        actorId: input.actorId,
+        metadata: {
+          targetUserId: input.targetUserId,
+          targetUserEmail: input.targetUserEmail,
+          targetUserName: input.targetUserName,
+          changedFields: [...new Set(input.changedFields)].sort(),
+          previousRole: input.previousRole,
+          nextRole: input.nextRole,
+        },
+      },
+    });
+  }
+
   private validateListFilters(listActivityLogsDto: ListActivityLogsDto) {
     const filters = {
       candidateId: this.normalizeOptionalId(listActivityLogsDto?.candidateId, "candidateId"),
@@ -331,6 +556,16 @@ export class ActivityService {
     }
 
     return filters;
+  }
+
+  private validateOrganizationListFilters(
+    listOrganizationActivityLogsDto: ListOrganizationActivityLogsDto,
+  ) {
+    return {
+      actorId: this.normalizeOptionalId(listOrganizationActivityLogsDto?.actorId, "actorId"),
+      types: this.normalizeActivityLogTypes(listOrganizationActivityLogsDto?.type),
+      limit: this.normalizeLimit(listOrganizationActivityLogsDto?.limit),
+    };
   }
 
   private normalizeOptionalId(value: unknown, fieldName: string) {
@@ -431,6 +666,76 @@ export class ActivityService {
           },
         };
       }
+      case ActivityLogType.JOB_CREATED: {
+        const metadata = this.getMetadataRecord(activityLog.metadata);
+
+        return {
+          ...baseActivityLog,
+          type: "JOB_CREATED",
+          metadata: {
+            jobId: this.readString(metadata, "jobId", ""),
+            jobTitle: this.readString(metadata, "jobTitle", "Role"),
+            status: this.readJobStatus(metadata, "status"),
+          },
+        };
+      }
+      case ActivityLogType.JOB_UPDATED: {
+        const metadata = this.getMetadataRecord(activityLog.metadata);
+
+        return {
+          ...baseActivityLog,
+          type: "JOB_UPDATED",
+          metadata: {
+            jobId: this.readString(metadata, "jobId", ""),
+            jobTitle: this.readString(metadata, "jobTitle", "Role"),
+            changedFields: this.readStringArray(metadata, "changedFields"),
+          },
+        };
+      }
+      case ActivityLogType.JOB_STATUS_CHANGED: {
+        const metadata = this.getMetadataRecord(activityLog.metadata);
+
+        return {
+          ...baseActivityLog,
+          type: "JOB_STATUS_CHANGED",
+          metadata: {
+            jobId: this.readString(metadata, "jobId", ""),
+            jobTitle: this.readString(metadata, "jobTitle", "Role"),
+            fromStatus: this.readJobStatus(metadata, "fromStatus"),
+            toStatus: this.readJobStatus(metadata, "toStatus"),
+          },
+        };
+      }
+      case ActivityLogType.ORGANIZATION_MEMBER_INVITED: {
+        const metadata = this.getMetadataRecord(activityLog.metadata);
+
+        return {
+          ...baseActivityLog,
+          type: "ORGANIZATION_MEMBER_INVITED",
+          metadata: {
+            memberId: this.readString(metadata, "memberId", ""),
+            memberEmail: this.readString(metadata, "memberEmail", ""),
+            memberName: this.readNullableString(metadata, "memberName"),
+            role: this.readUserRole(metadata, "role"),
+          },
+        };
+      }
+      case ActivityLogType.USER_UPDATED: {
+        const metadata = this.getMetadataRecord(activityLog.metadata);
+
+        return {
+          ...baseActivityLog,
+          type: "USER_UPDATED",
+          metadata: {
+            targetUserId: this.readString(metadata, "targetUserId", ""),
+            targetUserEmail: this.readString(metadata, "targetUserEmail", ""),
+            targetUserName: this.readNullableString(metadata, "targetUserName"),
+            changedFields: this.readStringArray(metadata, "changedFields"),
+            previousRole: this.readOptionalUserRole(metadata, "previousRole"),
+            nextRole: this.readOptionalUserRole(metadata, "nextRole"),
+          },
+        };
+      }
       case ActivityLogType.NOTE_ADDED: {
         const metadata = this.getMetadataRecord(activityLog.metadata);
 
@@ -509,6 +814,16 @@ export class ActivityService {
     return ApplicationStatus.APPLIED;
   }
 
+  private readJobStatus(metadata: Record<string, unknown>, key: string): JobStatus {
+    const value = metadata[key];
+
+    if (typeof value === "string" && Object.values(JobStatus).includes(value as JobStatus)) {
+      return value as JobStatus;
+    }
+
+    return JobStatus.DRAFT;
+  }
+
   private readOptionalRating(metadata: Record<string, unknown>, key: string): number | null {
     const value = metadata[key];
 
@@ -523,7 +838,89 @@ export class ActivityService {
     return metadata[key] === true;
   }
 
+  private readStringArray(metadata: Record<string, unknown>, key: string) {
+    const value = metadata[key];
+
+    if (!Array.isArray(value)) {
+      return [];
+    }
+
+    return value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0);
+  }
+
+  private readNullableString(metadata: Record<string, unknown>, key: string) {
+    const value = metadata[key];
+
+    return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+  }
+
   private readScope(metadata: Record<string, unknown>): "CANDIDATE" | "APPLICATION" {
     return metadata.scope === "APPLICATION" ? "APPLICATION" : "CANDIDATE";
+  }
+
+  private readUserRole(metadata: Record<string, unknown>, key: string): UserRole {
+    const value = metadata[key];
+
+    if (typeof value === "string" && Object.values(UserRole).includes(value as UserRole)) {
+      return value as UserRole;
+    }
+
+    return UserRole.RECRUITER;
+  }
+
+  private readOptionalUserRole(metadata: Record<string, unknown>, key: string): UserRole | null {
+    const value = metadata[key];
+
+    if (typeof value === "string" && Object.values(UserRole).includes(value as UserRole)) {
+      return value as UserRole;
+    }
+
+    return null;
+  }
+
+  private normalizeActivityLogTypes(value: unknown): ActivityLogType[] {
+    if (value === undefined || value === null || value === "") {
+      return [];
+    }
+
+    const rawValues = Array.isArray(value)
+      ? value
+      : typeof value === "string"
+        ? value.split(",")
+        : [value];
+
+    const normalizedValues = rawValues
+      .filter((entry): entry is string => typeof entry === "string")
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+
+    for (const entry of normalizedValues) {
+      if (!Object.values(ActivityLogType).includes(entry as ActivityLogType)) {
+        throw new BadRequestException("type must be a valid activity log type");
+      }
+    }
+
+    return [...new Set(normalizedValues as ActivityLogType[])];
+  }
+
+  private normalizeLimit(value: unknown) {
+    if (value === undefined || value === null || value === "") {
+      return 50;
+    }
+
+    const numericValue =
+      typeof value === "string" ? Number.parseInt(value, 10) : Number.NaN;
+
+    if (!Number.isInteger(numericValue) || numericValue < 1 || numericValue > 100) {
+      throw new BadRequestException("limit must be an integer between 1 and 100");
+    }
+
+    return numericValue;
+  }
+
+  private getAllowedVisibilities(role: UserRole): ActivityLogVisibility[] {
+    return role === UserRole.ADMIN
+      ? [ActivityLogVisibility.RECRUITER_VISIBLE, ActivityLogVisibility.ADMIN_VISIBLE]
+      : [ActivityLogVisibility.RECRUITER_VISIBLE];
   }
 }

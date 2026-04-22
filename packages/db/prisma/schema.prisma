@@ -45,10 +45,16 @@ enum ActivityLogType {
   APPLICATION_STAGE_CHANGED
   APPLICATION_REVIEW_UPDATED
   NOTE_ADDED
+  JOB_CREATED
+  JOB_UPDATED
+  JOB_STATUS_CHANGED
+  ORGANIZATION_MEMBER_INVITED
+  USER_UPDATED
 }
 
 enum ActivityLogVisibility {
   RECRUITER_VISIBLE
+  ADMIN_VISIBLE
 }
 
 model Organization {
@@ -61,6 +67,7 @@ model Organization {
   jobs       Job[]
   candidates Candidate[]
   embeddings EmbeddingVector[]
+  activityLogs ActivityLog[]
 }
 
 model User {
@@ -204,6 +211,7 @@ model Note {
 
 model ActivityLog {
   id            String                @id @default(uuid())
+  organizationId String
   type          ActivityLogType
   visibility    ActivityLogVisibility @default(RECRUITER_VISIBLE)
   actorId       String?
@@ -211,10 +219,12 @@ model ActivityLog {
   applicationId String?
   metadata      Json
   createdAt     DateTime              @default(now())
+  organization  Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   actor         User?                 @relation(fields: [actorId], references: [id], onDelete: SetNull)
   candidate     Candidate?            @relation(fields: [candidateId], references: [id], onDelete: SetNull)
   application   Application?          @relation(fields: [applicationId], references: [id], onDelete: SetNull)
 
+  @@index([organizationId, createdAt])
   @@index([candidateId, createdAt])
   @@index([applicationId, createdAt])
   @@index([actorId, createdAt])
