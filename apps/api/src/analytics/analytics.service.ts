@@ -142,6 +142,10 @@ export type DashboardJobsResponse = {
   generatedAt: string;
   organizationId: string;
   totalJobs: number;
+  summary: {
+    totalApplications: number;
+    topPerformingJobIds: string[];
+  };
   items: Array<{
     jobId: string;
     title: string;
@@ -156,6 +160,15 @@ export type DashboardJobsResponse = {
     conversion: {
       interviewRate: number;
       hiredRate: number;
+    };
+    stageProgress: Array<{
+      stage: ApplicationStatus;
+      count: number;
+      conversionFromApplied: number;
+    }>;
+    ranking: {
+      score: number;
+      label: string;
     };
     quality: {
       averageAiScore: number | null;
@@ -369,7 +382,7 @@ export class AnalyticsService {
     const applicationsByJobId = this.groupApplicationsByJobId(dataset.applications);
     const interviewsByApplicationId = this.groupInterviewsByApplicationId(dataset.interviews);
 
-    const items = dataset.jobs
+    const rankedItems = dataset.jobs
       .map((job) => {
         const applications = applicationsByJobId.get(job.id) ?? [];
         const pipeline = this.buildStageCountMap(applications);
@@ -378,6 +391,19 @@ export class AnalyticsService {
 
           return count + interviews.filter((interview) => interview.status === InterviewStatus.SCHEDULED).length;
         }, 0);
+
+        const interviewRate = this.toPercentage(
+          pipeline.INTERVIEW + pipeline.OFFER + pipeline.HIRED,
+          applications.length,
+        );
+        const hiredRate = this.toPercentage(pipeline.HIRED, applications.length);
+        const rankingScore = Number(
+          (
+            (applications.length * 0.45)
+            + (interviewRate * 0.35)
+            + (hiredRate * 0.2)
+          ).toFixed(1),
+        );
 
         return {
           jobId: job.id,
@@ -392,11 +418,23 @@ export class AnalyticsService {
           },
           pipeline,
           conversion: {
-            interviewRate: this.toPercentage(
-              pipeline.INTERVIEW + pipeline.OFFER + pipeline.HIRED,
-              applications.length,
-            ),
-            hiredRate: this.toPercentage(pipeline.HIRED, applications.length),
+            interviewRate,
+            hiredRate,
+          },
+          stageProgress: [
+            ApplicationStatus.APPLIED,
+            ApplicationStatus.SCREENING,
+            ApplicationStatus.INTERVIEW,
+            ApplicationStatus.OFFER,
+            ApplicationStatus.HIRED,
+          ].map((stage) => ({
+            stage,
+            count: pipeline[stage],
+            conversionFromApplied: this.toPercentage(pipeline[stage], pipeline.APPLIED),
+          })),
+          ranking: {
+            score: rankingScore,
+            label: rankingScore >= 60 ? "Top-performing" : rankingScore >= 30 ? "Promising" : "Emerging",
           },
           quality: {
             averageAiScore: this.computeAverageNumber(
@@ -411,18 +449,26 @@ export class AnalyticsService {
         };
       })
       .sort((left, right) => {
+        if (right.ranking.score !== left.ranking.score) {
+          return right.ranking.score - left.ranking.score;
+        }
+
         if (right.totals.applications !== left.totals.applications) {
           return right.totals.applications - left.totals.applications;
         }
 
         return right.conversion.hiredRate - left.conversion.hiredRate;
-      })
-      .slice(0, normalizedLimit);
+      });
+    const items = rankedItems.slice(0, normalizedLimit);
 
     return {
       generatedAt: new Date().toISOString(),
       organizationId: currentUser.organizationId,
       totalJobs: dataset.jobs.length,
+      summary: {
+        totalApplications: dataset.applications.length,
+        topPerformingJobIds: rankedItems.slice(0, 3).map((item) => item.jobId),
+      },
       items,
     };
   }
