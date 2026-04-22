@@ -3,6 +3,7 @@
 import { DashboardPageTemplate } from "@/components/dashboard/dashboard-page-template";
 import { useAuth } from "@/hooks/useAuth";
 import { useDashboardFunnel } from "@/hooks/useDashboardFunnel";
+import { useDashboardJobsAnalytics } from "@/hooks/useDashboardJobsAnalytics";
 
 function formatPercent(value: number | null | undefined) {
   if (typeof value !== "number") {
@@ -27,19 +28,27 @@ function formatStageLabel(stage: string) {
 export default function DashboardAnalyticsPage() {
   const { accessToken } = useAuth();
   const { funnel, isLoading, error } = useDashboardFunnel(accessToken);
+  const {
+    jobsAnalytics,
+    isLoading: isJobsLoading,
+    error: jobsError,
+  } = useDashboardJobsAnalytics(accessToken, 5);
   const [applied, screening, interview, offer, hired] = funnel?.stages ?? [];
+  const topJob = jobsAnalytics?.items[0] ?? null;
+  const isLoadingPage = isLoading || isJobsLoading;
+  const pageError = error ?? jobsError ?? null;
 
   return (
     <DashboardPageTemplate
-      accentLabel={isLoading ? "Loading" : error ? "Attention" : "Funnel live"}
+      accentLabel={isLoadingPage ? "Loading" : pageError ? "Attention" : "Analytics live"}
       description={
-        error
-          ? error
-          : "Read stage conversion counts and funnel drop-off in the same recruiter shell used for day-to-day hiring work."
+        pageError
+          ? pageError
+          : "Read hiring funnel movement and job performance in the same recruiter shell used for day-to-day hiring work."
       }
       highlights={[
         `Applied to screening: ${formatCount(funnel?.summary.stageConversionCounts.appliedToScreening)} candidates advanced.`,
-        `Screening to interview: ${formatCount(funnel?.summary.stageConversionCounts.screeningToInterview)} candidates reached interviews.`,
+        `Top job volume: ${topJob ? `${topJob.title} has ${formatCount(topJob.totals.applications)} applications` : "Job performance metrics are loading"}.`,
         `Offer to hired: ${formatCount(funnel?.summary.stageConversionCounts.offerToHired)} hires with ${formatCount(funnel?.rejectedCount)} total rejections recorded.`,
       ]}
       metrics={[
@@ -67,20 +76,27 @@ export default function DashboardAnalyticsPage() {
           trend: hired ? `${formatCount(hired.count)} hires` : "--",
           body: "Late-stage close rate helps show whether final decisions are turning into accepted hires.",
         },
+        {
+          label: "Top-performing job",
+          value: topJob ? formatCount(topJob.totals.applications) : "--",
+          trend: topJob ? `${topJob.ranking.label} • ${formatPercent(topJob.conversion.interviewRate)}` : "--",
+          body: "Job performance combines application volume with stage progress to surface the roles moving best.",
+        },
       ]}
-      primaryItems={
-        funnel?.stages.map((stage) => ({
-          title: `${formatStageLabel(stage.stage)} stage`,
-          meta: `${formatCount(stage.count)} candidates, ${formatPercent(stage.conversionFromApplied)} of applied, ${formatPercent(stage.visualization.widthPercent)} relative funnel width.`,
-          pill: `${formatPercent(stage.conversionFromPrevious ?? stage.conversionFromApplied)}`,
-        })) ?? [
+      primaryItems={[
+        ...(jobsAnalytics?.items.map((job) => ({
+          title: job.title,
+          meta: `${formatCount(job.totals.applications)} applications, ${formatCount(job.stageProgress[2]?.count)} reached interview, ${formatPercent(job.conversion.hiredRate)} hired rate.`,
+          pill: job.ranking.label,
+        })) ?? []),
+        ...((jobsAnalytics?.items.length ?? 0) === 0 ? [
           {
-            title: "Applied stage",
-            meta: "Funnel analytics will appear here once live metrics load.",
+            title: "Job analytics pending",
+            meta: "Applications per job and stage progress will appear here once live metrics load.",
             pill: "Pending",
           },
-        ]
-      }
+        ] : []),
+      ]}
       secondaryItems={[
         {
           title: "Pre-screening drop-off",
@@ -93,9 +109,14 @@ export default function DashboardAnalyticsPage() {
           pill: "Drop-off",
         },
         {
-          title: "Visualization ceiling",
-          meta: `${formatCount(funnel?.summary.maxStageCount)} candidates define the widest stage for chart scaling.`,
-          pill: "Scale",
+          title: "Top-performing jobs",
+          meta: jobsAnalytics?.items.length
+            ? jobsAnalytics.items
+              .slice(0, 3)
+              .map((job) => `${job.title} (${formatCount(job.totals.applications)})`)
+              .join(", ")
+            : "Top-performing jobs will appear here once live metrics load.",
+          pill: "Jobs",
         },
       ]}
       title="Make recruiter performance easier to read"
