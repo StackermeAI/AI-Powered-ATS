@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
+import { DataStateCard } from "@/components/shared/data-state-card";
+import { SkeletonBlock } from "@/components/shared/skeleton-block";
 import { useAuth } from "@/hooks/useAuth";
 import { useApplications } from "@/hooks/useApplications";
 import { useCandidateSearch } from "@/hooks/useCandidateSearch";
@@ -98,6 +100,7 @@ export function CandidatesListPage() {
     isLoading: isSearchLoading,
     error: candidateSearchError,
     shouldSearch,
+    retry: retryCandidateSearch,
   } = useCandidateSearch(accessToken, {
     query: searchValue,
     skills: skillTerms,
@@ -344,24 +347,46 @@ export function CandidatesListPage() {
         />
 
         {isLoading || isSearchLoading ? (
-          <div className="jobs-empty-state">
-            <h3>Loading candidates</h3>
-            <p>
-              {shouldSearch
-                ? "We&apos;re searching the recruiter candidate workspace now."
-                : "We&apos;re opening the local recruiter candidate workspace now."}
-            </p>
+          <div className="candidate-list">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <article className="candidate-card skeleton-stack" key={`candidate-skeleton-${index}`}>
+                <div className="candidate-card-top">
+                  <div className="skeleton-stack skeleton-grow">
+                    <SkeletonBlock className="skeleton-line skeleton-line-short" />
+                    <SkeletonBlock className="skeleton-line" />
+                  </div>
+                  <SkeletonBlock className="skeleton-badge" />
+                </div>
+                <div className="candidate-card-contact">
+                  <SkeletonBlock className="skeleton-line skeleton-inline" />
+                  <SkeletonBlock className="skeleton-line skeleton-inline" />
+                </div>
+                <div className="candidate-card-contact">
+                  <SkeletonBlock className="skeleton-line" />
+                </div>
+                <div className="candidate-card-footer">
+                  <SkeletonBlock className="skeleton-line skeleton-line-short" />
+                  <SkeletonBlock className="skeleton-button" />
+                </div>
+              </article>
+            ))}
           </div>
         ) : candidateSearchError ? (
-          <div className="jobs-empty-state">
-            <h3>Candidate search is unavailable</h3>
-            <p>{candidateSearchError}</p>
-          </div>
+          <DataStateCard
+            actionLabel="Retry candidate search"
+            description={candidateSearchError}
+            onAction={retryCandidateSearch}
+            title="Candidate search is unavailable"
+          />
         ) : filteredCandidates.length === 0 ? (
-          <div className="jobs-empty-state">
-            <h3>No candidates match this view</h3>
-            <p>Try a broader search term, fewer skills, or clear the linked stage and job filters.</p>
-          </div>
+          <DataStateCard
+            description={
+              shouldSearch
+                ? "Try a broader name query, fewer skills, or switch semantic assist back to keyword mode."
+                : "Try a broader search term, fewer skills, or clear the linked stage, date, and job filters."
+            }
+            title={shouldSearch ? "No candidates matched this search" : "No candidates match this view"}
+          />
         ) : (
           <div className="candidate-list">
             {filteredCandidates.map((candidate) => {
