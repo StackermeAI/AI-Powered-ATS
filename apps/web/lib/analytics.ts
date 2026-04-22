@@ -42,12 +42,58 @@ export type DashboardAnalyticsSummary = {
   } | null;
 };
 
+export type DashboardAnalyticsFunnel = {
+  generatedAt: string;
+  organizationId: string;
+  totalApplications: number;
+  rejectedCount: number;
+  summary: {
+    stageConversionCounts: {
+      appliedToScreening: number;
+      screeningToInterview: number;
+      interviewToOffer: number;
+      offerToHired: number;
+    };
+    dropOffCounts: {
+      preScreening: number;
+      postScreening: number;
+      postInterview: number;
+      postOffer: number;
+    };
+    maxStageCount: number;
+  };
+  stages: Array<{
+    stage: "APPLIED" | "SCREENING" | "INTERVIEW" | "OFFER" | "HIRED";
+    count: number;
+    conversionFromPrevious: number | null;
+    conversionFromApplied: number;
+    dropOffFromPrevious: number | null;
+    visualization: {
+      widthPercent: number;
+      intensity: number;
+      label: string;
+    };
+  }>;
+};
+
 export function buildDashboardAnalyticsSummaryUrl() {
   return `${getApiBaseUrl()}/analytics/dashboard/summary`;
 }
 
+export function buildDashboardAnalyticsFunnelUrl() {
+  return `${getApiBaseUrl()}/analytics/dashboard/funnel`;
+}
+
 export async function getDashboardAnalyticsSummary(accessToken: string) {
   return apiClient<DashboardAnalyticsSummary>(buildDashboardAnalyticsSummaryUrl(), {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+}
+
+export async function getDashboardAnalyticsFunnel(accessToken: string) {
+  return apiClient<DashboardAnalyticsFunnel>(buildDashboardAnalyticsFunnelUrl(), {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },

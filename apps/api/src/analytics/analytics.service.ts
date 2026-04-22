@@ -88,11 +88,32 @@ export type DashboardFunnelResponse = {
   organizationId: string;
   totalApplications: number;
   rejectedCount: number;
+  summary: {
+    stageConversionCounts: {
+      appliedToScreening: number;
+      screeningToInterview: number;
+      interviewToOffer: number;
+      offerToHired: number;
+    };
+    dropOffCounts: {
+      preScreening: number;
+      postScreening: number;
+      postInterview: number;
+      postOffer: number;
+    };
+    maxStageCount: number;
+  };
   stages: Array<{
     stage: ApplicationStatus;
     count: number;
     conversionFromPrevious: number | null;
     conversionFromApplied: number;
+    dropOffFromPrevious: number | null;
+    visualization: {
+      widthPercent: number;
+      intensity: number;
+      label: string;
+    };
   }>;
 };
 
@@ -229,16 +250,35 @@ export class AnalyticsService {
   async getDashboardFunnel(currentUser: AuthenticatedUser): Promise<DashboardFunnelResponse> {
     const dataset = await this.loadDashboardDataset(currentUser.organizationId);
     const pipeline = this.buildStageCountMap(dataset.applications);
+    const maxStageCount = Math.max(...CORE_FUNNEL_STAGES.map((stage) => pipeline[stage]), 0);
+    const stageConversionCounts = {
+      appliedToScreening: pipeline.SCREENING,
+      screeningToInterview: pipeline.INTERVIEW,
+      interviewToOffer: pipeline.OFFER,
+      offerToHired: pipeline.HIRED,
+    };
+    const dropOffCounts = {
+      preScreening: Math.max(pipeline.APPLIED - pipeline.SCREENING, 0),
+      postScreening: Math.max(pipeline.SCREENING - pipeline.INTERVIEW, 0),
+      postInterview: Math.max(pipeline.INTERVIEW - pipeline.OFFER, 0),
+      postOffer: Math.max(pipeline.OFFER - pipeline.HIRED, 0),
+    };
 
     return {
       generatedAt: new Date().toISOString(),
       organizationId: currentUser.organizationId,
       totalApplications: dataset.applications.length,
       rejectedCount: pipeline.REJECTED,
+      summary: {
+        stageConversionCounts,
+        dropOffCounts,
+        maxStageCount,
+      },
       stages: CORE_FUNNEL_STAGES.map((stage, index) => {
         const count = pipeline[stage];
         const previousStage = index === 0 ? null : CORE_FUNNEL_STAGES[index - 1];
         const previousCount = previousStage ? pipeline[previousStage] : null;
+        const widthPercent = maxStageCount === 0 ? 0 : Number(((count / maxStageCount) * 100).toFixed(1));
 
         return {
           stage,
@@ -246,6 +286,13 @@ export class AnalyticsService {
           conversionFromPrevious:
             previousCount === null ? null : this.toPercentage(count, previousCount),
           conversionFromApplied: this.toPercentage(count, pipeline.APPLIED),
+          dropOffFromPrevious:
+            previousCount === null ? null : Math.max(previousCount - count, 0),
+          visualization: {
+            widthPercent,
+            intensity: widthPercent,
+            label: `${count} candidates`,
+          },
         };
       }),
     };
