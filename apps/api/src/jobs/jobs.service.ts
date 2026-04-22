@@ -8,6 +8,7 @@ import {
 import { JobStatus, type Job, type Prisma } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { ActivityService } from "../activity/activity.service";
 import { BullMqProducerService } from "../queue/bullmq-producer.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { slugify } from "../utils/slugify";
@@ -51,6 +52,7 @@ export class JobsService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly activityService: ActivityService,
     private readonly jobParserService: JobParserService,
     private readonly bullMqProducerService: BullMqProducerService,
   ) {}
@@ -74,6 +76,13 @@ export class JobsService {
       },
     });
     await this.enqueueJobEmbeddingRefresh(job);
+    await this.activityService.logJobCreated({
+      organizationId: currentUser.organizationId,
+      actorId: currentUser.id,
+      jobId: job.id,
+      jobTitle: job.title,
+      status: job.status,
+    });
 
     return this.serializeJob(job);
   }
@@ -166,6 +175,13 @@ export class JobsService {
       data: updateData,
     });
     await this.enqueueJobEmbeddingRefresh(updatedJob);
+    await this.activityService.logJobUpdated({
+      organizationId: currentUser.organizationId,
+      actorId: currentUser.id,
+      jobId: updatedJob.id,
+      jobTitle: updatedJob.title,
+      changedFields: Object.keys(updateData),
+    });
 
     return this.serializeJob(updatedJob);
   }
@@ -181,6 +197,14 @@ export class JobsService {
       where: { id: job.id },
       data: { status: JobStatus.PUBLISHED },
     });
+    await this.activityService.logJobStatusChanged({
+      organizationId: currentUser.organizationId,
+      actorId: currentUser.id,
+      jobId: updatedJob.id,
+      jobTitle: updatedJob.title,
+      fromStatus: job.status,
+      toStatus: updatedJob.status,
+    });
 
     return this.serializeJob(updatedJob);
   }
@@ -195,6 +219,14 @@ export class JobsService {
     const updatedJob = await this.prisma.job.update({
       where: { id: job.id },
       data: { status: JobStatus.DRAFT },
+    });
+    await this.activityService.logJobStatusChanged({
+      organizationId: currentUser.organizationId,
+      actorId: currentUser.id,
+      jobId: updatedJob.id,
+      jobTitle: updatedJob.title,
+      fromStatus: job.status,
+      toStatus: updatedJob.status,
     });
 
     return this.serializeJob(updatedJob);

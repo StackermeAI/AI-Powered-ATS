@@ -9,6 +9,10 @@ import { formatApplicationStatus } from "./applications";
 
 export type { ActivityActor, ActivityLog, ActivityLogVisibility, ListActivityLogsInput };
 
+function formatJobStatus(status: "DRAFT" | "PUBLISHED" | "CLOSED") {
+  return `${status.charAt(0)}${status.slice(1).toLowerCase()}`;
+}
+
 const activityDateFormatter = new Intl.DateTimeFormat("en", {
   month: "short",
   day: "numeric",
@@ -58,6 +62,16 @@ export function formatActivityHeadline(activity: ActivityLog) {
       return `Stage changed to ${formatApplicationStatus(activity.metadata.toStatus)}`;
     case "APPLICATION_REVIEW_UPDATED":
       return "Recruiter review updated";
+    case "JOB_CREATED":
+      return "Job created";
+    case "JOB_UPDATED":
+      return "Job updated";
+    case "JOB_STATUS_CHANGED":
+      return `Job changed to ${formatJobStatus(activity.metadata.toStatus)}`;
+    case "ORGANIZATION_MEMBER_INVITED":
+      return "Organization member invited";
+    case "USER_UPDATED":
+      return "User updated";
     case "NOTE_ADDED":
       return activity.metadata.scope === "APPLICATION" ? "Application note added" : "Candidate note added";
   }
@@ -75,6 +89,16 @@ export function formatActivityDescription(activity: ActivityLog) {
       return `${activity.metadata.candidateName} moved from ${formatApplicationStatus(activity.metadata.fromStatus)} to ${formatApplicationStatus(activity.metadata.toStatus)} for ${activity.metadata.jobTitle}.`;
     case "APPLICATION_REVIEW_UPDATED":
       return `${activity.metadata.candidateName} was given ${activity.metadata.recruiterRating === null ? "no manual recruiter score" : `${activity.metadata.recruiterRating}/5`} for ${activity.metadata.jobTitle}${activity.metadata.hasEvaluationNotes ? ", with evaluation notes saved." : "."}`;
+    case "JOB_CREATED":
+      return `${activity.metadata.jobTitle} was created in ${formatJobStatus(activity.metadata.status)} status.`;
+    case "JOB_UPDATED":
+      return `${activity.metadata.jobTitle} was updated${activity.metadata.changedFields.length > 0 ? `: ${activity.metadata.changedFields.join(", ")}.` : "."}`;
+    case "JOB_STATUS_CHANGED":
+      return `${activity.metadata.jobTitle} moved from ${formatJobStatus(activity.metadata.fromStatus)} to ${formatJobStatus(activity.metadata.toStatus)}.`;
+    case "ORGANIZATION_MEMBER_INVITED":
+      return `${activity.metadata.memberName ?? activity.metadata.memberEmail} was invited as ${activity.metadata.role.toLowerCase()}.`;
+    case "USER_UPDATED":
+      return `${activity.metadata.targetUserName ?? activity.metadata.targetUserEmail} was updated${activity.metadata.changedFields.length > 0 ? `: ${activity.metadata.changedFields.join(", ")}.` : "."}`;
     case "NOTE_ADDED":
       return activity.metadata.notePreview;
   }
@@ -91,6 +115,10 @@ export function formatActivityActor(actor: ActivityActor) {
 export function formatActivityVisibility(visibility: ActivityLogVisibility) {
   if (visibility === "RECRUITER_VISIBLE") {
     return "Recruiter visible";
+  }
+
+  if (visibility === "ADMIN_VISIBLE") {
+    return "Admin only";
   }
 
   return "Visible";

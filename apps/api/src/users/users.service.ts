@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { UserRole, type Prisma, type User } from "@ai-powered-ats/db";
 
+import { ActivityService } from "../activity/activity.service";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
 import { UpdateProfileDto } from "./dto/update-profile.dto";
@@ -20,7 +21,10 @@ export type SerializedUser = {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly activityService: ActivityService,
+  ) {}
 
   async findByEmail(email: string, client: PrismaClientLike = this.prisma): Promise<User | null> {
     return client.user.findUnique({
@@ -127,6 +131,16 @@ export class UsersService {
     const updatedUser = await this.prisma.user.update({
       where: { id: existingUser.id },
       data: updateData,
+    });
+    await this.activityService.logUserUpdated({
+      organizationId: currentUser.organizationId,
+      actorId: currentUser.id,
+      targetUserId: updatedUser.id,
+      targetUserEmail: updatedUser.email,
+      targetUserName: updatedUser.name,
+      changedFields: Object.keys(updateData),
+      previousRole: existingUser.role,
+      nextRole: updatedUser.role,
     });
 
     return this.toPublicUser(updatedUser);
