@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 
 import { ActivityModule } from "./activity/activity.module";
+import { AnalyticsModule } from "./analytics/analytics.module";
 import { ApplicationsModule } from "./applications/applications.module";
 import { AuthModule } from "./auth/auth.module";
 import { CandidatesModule } from "./candidates/candidates.module";
@@ -27,6 +28,7 @@ import { UsersModule } from "./users/users.module";
     EmailModule,
     NotificationsModule,
     ActivityModule,
+    AnalyticsModule,
     OrganizationsModule,
     UsersModule,
     JobsModule,
