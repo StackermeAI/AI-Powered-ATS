@@ -1,67 +1,110 @@
+"use client";
+
 import { DashboardPageTemplate } from "@/components/dashboard/dashboard-page-template";
+import { useDashboardMetrics } from "@/hooks/useDashboardMetrics";
+import { useAuth } from "@/hooks/useAuth";
+
+function formatMetricValue(value: number | null | undefined) {
+  if (typeof value !== "number") {
+    return "--";
+  }
+
+  return value.toLocaleString("en-US");
+}
+
+function formatHoursToScreen(value: number | null) {
+  if (value === null) {
+    return "Pending";
+  }
+
+  if (value < 24) {
+    return `${value}h avg`;
+  }
+
+  return `${(value / 24).toFixed(1)}d avg`;
+}
 
 export default function DashboardPage() {
+  const { accessToken } = useAuth();
+  const { summary, isLoading, error } = useDashboardMetrics(accessToken);
+
+  const hires = summary?.pipeline.HIRED ?? 0;
+  const rejections = summary?.pipeline.REJECTED ?? 0;
+  const totalDecisions = hires + rejections;
+
   return (
     <DashboardPageTemplate
-      accentLabel="Today"
-      description="Keep the recruiter team pointed at the roles, stages, and conversations most likely to move hiring forward this week."
+      accentLabel={isLoading ? "Loading" : error ? "Attention" : "Live metrics"}
+      description={
+        error
+          ? error
+          : "Keep the recruiter team pointed at the roles, candidates, and application outcomes that define hiring momentum."
+      }
       highlights={[
-        "Three engineering roles are ready for recruiter outreach.",
-        "Two late-stage applications need stage decisions today.",
-        "One hiring manager loop is at risk of slipping by 24 hours.",
+        `Published jobs: ${formatMetricValue(summary?.totals.publishedJobs)} active in the recruiter workspace.`,
+        `Hires vs rejections: ${formatMetricValue(hires)} to ${formatMetricValue(rejections)} across ${formatMetricValue(totalDecisions)} closed decisions.`,
+        `Interview velocity: ${formatMetricValue(summary?.velocity.openInterviewsNext7Days)} scheduled interviews over the next 7 days.`,
       ]}
       metrics={[
         {
-          label: "Open roles",
-          value: "12",
-          trend: "+3 this week",
-          body: "Role count is climbing, so the shell puts jobs and applications one click apart.",
+          label: "Total jobs",
+          value: formatMetricValue(summary?.totals.jobs),
+          trend: `${formatMetricValue(summary?.totals.publishedJobs)} published`,
+          body: "All recruiter-visible jobs across draft, published, and closed states.",
         },
         {
-          label: "Active candidates",
-          value: "148",
-          trend: "68 in motion",
-          body: "Candidate flow stays visible so recruiters can balance sourcing with conversion.",
+          label: "Total candidates",
+          value: formatMetricValue(summary?.totals.candidates),
+          trend: `${formatMetricValue(summary?.totals.activeApplications)} active applications`,
+          body: "Candidate volume stays visible so recruiting load and intake scale are easy to read.",
         },
         {
-          label: "Stage movement",
-          value: "26",
-          trend: "9 today",
-          body: "Fast stage updates help spot where interviews or offers are stalling.",
+          label: "Total applications",
+          value: formatMetricValue(summary?.totals.applications),
+          trend: `${summary ? `${summary.conversion.interviewRate}% interview rate` : "--"}`,
+          body: "Application volume reflects the top of the funnel and how much active review is in flight.",
+        },
+        {
+          label: "Hires / rejections",
+          value: `${formatMetricValue(hires)} / ${formatMetricValue(rejections)}`,
+          trend: summary ? `${summary.conversion.hiredRate}% hired rate` : "--",
+          body: "Decision outcomes make late-stage health visible without leaving the overview page.",
         },
       ]}
       primaryItems={[
         {
-          title: "Senior Backend Engineer",
-          meta: "Needs recruiter review before publish and manager sync.",
-          pill: "Needs action",
+          title: "Pipeline snapshot",
+          meta: `Applied ${formatMetricValue(summary?.pipeline.APPLIED)}, screening ${formatMetricValue(summary?.pipeline.SCREENING)}, interview ${formatMetricValue(summary?.pipeline.INTERVIEW)}.`,
+          pill: "Funnel",
         },
         {
-          title: "Priya Raman application",
-          meta: "Offer-ready profile waiting on final recruiter notes.",
-          pill: "Late stage",
+          title: "Decision health",
+          meta: `Offers at ${formatMetricValue(summary?.pipeline.OFFER)} with ${summary ? `${summary.conversion.offerAcceptanceRate}% offer acceptance` : "offer acceptance pending"}.`,
+          pill: "Outcome",
         },
         {
-          title: "Design Systems candidate batch",
-          meta: "New referrals added and ready for first-pass screening.",
-          pill: "Fresh intake",
+          title: "Recruiter responsiveness",
+          meta: `Average time to screen is ${formatHoursToScreen(summary?.velocity.averageHoursToScreen ?? null)}.`,
+          pill: "Speed",
         },
       ]}
       secondaryItems={[
         {
-          title: "Interview calendar pressure",
-          meta: "Three loops cluster on Thursday afternoon.",
-          pill: "Schedule",
+          title: "Quality signal",
+          meta: `Average AI score: ${summary?.quality.averageAiScore ?? "Pending"}${summary?.quality.averageAiScore !== null && summary?.quality.averageAiScore !== undefined ? "/100" : ""}.`,
+          pill: "Score",
         },
         {
-          title: "Application quality signal",
-          meta: "Screening-to-interview conversion is up compared with last week.",
-          pill: "Quality",
+          title: "Manual review signal",
+          meta: `Average recruiter rating: ${summary?.quality.averageRecruiterRating ?? "Pending"}${summary?.quality.averageRecruiterRating !== null && summary?.quality.averageRecruiterRating !== undefined ? "/5" : ""}.`,
+          pill: "Review",
         },
         {
-          title: "Recruiter navigation shell",
-          meta: "Jobs, candidates, applications, interviews, and analytics are all protected pages.",
-          pill: "UX",
+          title: "Cache status",
+          meta: summary?.cache
+            ? `Queue snapshot available from ${new Date(summary.cache.generatedAt).toLocaleString()}.`
+            : "Live metrics are rendering without a cached queue snapshot.",
+          pill: summary?.cache ? "Cached" : "Live",
         },
       ]}
       title="Run recruiting from one clear operating view"
