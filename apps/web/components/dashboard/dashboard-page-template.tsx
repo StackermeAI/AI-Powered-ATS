@@ -33,7 +33,7 @@ export function DashboardPageTemplate({
   return (
     <div className="dashboard-page">
       <section className="hero-card">
-        <div>
+        <div className="hero-copy">
           <h2>{title}</h2>
           <p>{description}</p>
           <div className="hero-actions">
@@ -75,11 +75,11 @@ export function DashboardPageTemplate({
             </div>
             <span className="section-badge">Priority</span>
           </div>
-          <div>
+          <div className="line-item-list">
             {primaryItems.map((item) => (
               <div className="line-item" key={item.title}>
-                <div>
-                  <div>{item.title}</div>
+                <div className="line-item-copy">
+                  <div className="line-item-title">{item.title}</div>
                   <div className="line-item-meta">{item.meta}</div>
                 </div>
                 <span className="line-item-pill">{item.pill}</span>
@@ -94,7 +94,7 @@ export function DashboardPageTemplate({
           <ul className="timeline-list">
             {secondaryItems.map((item) => (
               <li key={item.title}>
-                <div>{item.title}</div>
+                <div className="line-item-title">{item.title}</div>
                 <div className="line-item-meta">{item.meta}</div>
               </li>
             ))}
