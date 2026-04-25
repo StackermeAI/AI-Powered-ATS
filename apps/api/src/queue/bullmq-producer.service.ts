@@ -20,13 +20,13 @@ import {
 
 @Injectable()
 export class BullMqProducerService implements OnModuleDestroy {
-  private readonly resumeQueue = createResumeQueue();
-  private readonly aiTaskQueue = createAiTaskQueue();
-  private readonly embeddingQueue = createEmbeddingQueue();
-  private readonly emailQueue = createEmailQueue();
+  private resumeQueue?: ReturnType<typeof createResumeQueue>;
+  private aiTaskQueue?: ReturnType<typeof createAiTaskQueue>;
+  private embeddingQueue?: ReturnType<typeof createEmbeddingQueue>;
+  private emailQueue?: ReturnType<typeof createEmailQueue>;
 
   async enqueueResumeParse(data: ResumeParseJobData) {
-    return addResumeParseJob(this.resumeQueue, prepareBackgroundJobData(data, {
+    return addResumeParseJob(this.getResumeQueue(), prepareBackgroundJobData(data, {
       entityId: data.resumeId,
       entityType: "resume",
       operation: "resume.parse",
@@ -39,7 +39,7 @@ export class BullMqProducerService implements OnModuleDestroy {
   }
 
   async enqueueApplicationScore(data: ApplicationScoreJobData) {
-    return addApplicationScoreJob(this.aiTaskQueue, prepareBackgroundJobData(data, {
+    return addApplicationScoreJob(this.getAiTaskQueue(), prepareBackgroundJobData(data, {
       entityId: data.applicationId,
       entityType: "application",
       operation: "application.score",
@@ -52,7 +52,7 @@ export class BullMqProducerService implements OnModuleDestroy {
   }
 
   async enqueueInterviewGenerate(data: InterviewGenerateJobData) {
-    return addInterviewGenerateJob(this.aiTaskQueue, prepareBackgroundJobData(data, {
+    return addInterviewGenerateJob(this.getAiTaskQueue(), prepareBackgroundJobData(data, {
       entityId: data.applicationId,
       entityType: "application",
       operation: "interview.generate",
@@ -65,7 +65,7 @@ export class BullMqProducerService implements OnModuleDestroy {
   }
 
   async enqueueEmbedding(data: EmbeddingJobData) {
-    return addEmbeddingJob(this.embeddingQueue, prepareBackgroundJobData(data, {
+    return addEmbeddingJob(this.getEmbeddingQueue(), prepareBackgroundJobData(data, {
       entityId: data.entityId,
       entityType: data.entityType,
       operation: "embedding.create",
@@ -78,7 +78,7 @@ export class BullMqProducerService implements OnModuleDestroy {
   }
 
   async enqueueEmail(data: EmailJobData) {
-    return addEmailJob(this.emailQueue, prepareBackgroundJobData(data, {
+    return addEmailJob(this.getEmailQueue(), prepareBackgroundJobData(data, {
       entityId: data.to,
       entityType: "email",
       operation: data.template === "daily-digest" ? "email.daily-digest" : "email.send",
@@ -90,10 +90,30 @@ export class BullMqProducerService implements OnModuleDestroy {
 
   async onModuleDestroy() {
     await Promise.allSettled([
-      this.resumeQueue.close(),
-      this.aiTaskQueue.close(),
-      this.embeddingQueue.close(),
-      this.emailQueue.close(),
+      this.resumeQueue?.close(),
+      this.aiTaskQueue?.close(),
+      this.embeddingQueue?.close(),
+      this.emailQueue?.close(),
     ]);
+  }
+
+  private getResumeQueue() {
+    this.resumeQueue ??= createResumeQueue();
+    return this.resumeQueue;
+  }
+
+  private getAiTaskQueue() {
+    this.aiTaskQueue ??= createAiTaskQueue();
+    return this.aiTaskQueue;
+  }
+
+  private getEmbeddingQueue() {
+    this.embeddingQueue ??= createEmbeddingQueue();
+    return this.embeddingQueue;
+  }
+
+  private getEmailQueue() {
+    this.emailQueue ??= createEmailQueue();
+    return this.emailQueue;
   }
 }

@@ -65,15 +65,8 @@ const CONFIGURED_WORKERS = ["resume", "scoring", "embedding", "email", "maintena
 
 @Injectable()
 export class HealthService implements OnModuleDestroy {
-  private readonly redis = createRedisClient();
-  private readonly queues = new Map(
-    HEALTH_QUEUE_NAMES.map((name) => [
-      name,
-      new Queue(name, {
-        connection: bullConnection,
-      }),
-    ]),
-  );
+  private redis?: ReturnType<typeof createRedisClient>;
+  private queues?: Map<QueueName, Queue>;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -103,8 +96,8 @@ export class HealthService implements OnModuleDestroy {
 
   async onModuleDestroy() {
     await Promise.allSettled([
-      this.redis.quit(),
-      ...[...this.queues.values()].map((queue) => queue.close()),
+      this.redis?.quit(),
+      ...[...(this.queues?.values() ?? [])].map((queue) => queue.close()),
     ]);
   }
 
@@ -131,7 +124,7 @@ export class HealthService implements OnModuleDestroy {
     const startedAt = performance.now();
 
     try {
-      const result = await this.redis.ping();
+      const result = await this.getRedis().ping();
 
       return {
         status: result === "PONG" ? "ok" : "degraded",
@@ -150,7 +143,7 @@ export class HealthService implements OnModuleDestroy {
   private async getWorkerHealth(): Promise<WorkerHealth> {
     try {
       const queues = await Promise.all(
-        [...this.queues.entries()].map(async ([name, queue]) => {
+        [...this.getQueues().entries()].map(async ([name, queue]) => {
           const counts = await queue.getJobCounts(
             "waiting",
             "active",
@@ -239,5 +232,23 @@ export class HealthService implements OnModuleDestroy {
 
   private toLatency(startedAt: number) {
     return Math.round((performance.now() - startedAt) * 100) / 100;
+  }
+
+  private getRedis() {
+    this.redis ??= createRedisClient();
+    return this.redis;
+  }
+
+  private getQueues() {
+    this.queues ??= new Map(
+      HEALTH_QUEUE_NAMES.map((name) => [
+        name,
+        new Queue(name, {
+          connection: bullConnection,
+        }),
+      ]),
+    );
+
+    return this.queues;
   }
 }
