@@ -1,0 +1,1 @@
+-- Intentionally empty migration kept for migration history consistency.
