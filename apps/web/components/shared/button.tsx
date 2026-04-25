@@ -49,7 +49,7 @@ export function Button(props: ButtonProps) {
   const content = (
     <>
       {icon ? <span className="ui-button-icon">{icon}</span> : null}
-      <span>{isLoading ? "Working..." : children}</span>
+      <span>{children}</span>
     </>
   );
   const buttonClassName = getButtonClassName({ className, isLoading, size, variant });
