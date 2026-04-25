@@ -18,32 +18,35 @@ export default function RegisterPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   return (
-    <main className="auth-shell">
-      <section className="auth-hero">
-        <div className="auth-brand">
-          <div className="auth-brand-mark">AI</div>
-          <span>AI Powered ATS</span>
+    <main className="auth-shell register-shell">
+      <section className="auth-hero register-hero">
+        <div className="login-hero-top">
+          <div className="auth-brand login-brand">
+            <div className="auth-brand-mark login-brand-mark">SA</div>
+            <span>StackermeAI</span>
+          </div>
+          <span className="login-trust-pill">SOC-ready hiring workspace</span>
         </div>
 
-        <div>
+        <div className="register-hero-copy">
           <span className="auth-eyebrow">Team setup</span>
-          <h1>Stand up the recruiter workspace with a live account and org.</h1>
+          <h1 className="auth-hero-title">Create your AI recruiting workspace.</h1>
           <p>
-            Registration creates an API-backed account, provisions an organization, and opens the
-            protected recruiter workspace immediately.
+            Set up your organization, invite recruiters, and start managing candidates from one
+            secure dashboard.
           </p>
         </div>
 
-        <div className="auth-highlights">
-          <div className="auth-highlight">
+        <div className="auth-highlights auth-feature-grid">
+          <div className="auth-highlight auth-feature-card">
             <strong>Org shell</strong>
             <span>Organization context appears in the sidebar and header immediately.</span>
           </div>
-          <div className="auth-highlight">
+          <div className="auth-highlight auth-feature-card">
             <strong>Recruiter-first</strong>
             <span>The left rail is tuned for jobs, candidates, applications, and interviews.</span>
           </div>
-          <div className="auth-highlight">
+          <div className="auth-highlight auth-feature-card">
             <strong>Expandable</strong>
             <span>The same auth flow now unlocks protected recruiter APIs and stage updates.</span>
           </div>
@@ -128,15 +131,17 @@ export default function RegisterPage() {
             </button>
           </form>
 
-          <div className="auth-helper">
-            Passwords must be at least 8 characters and include both letters and numbers.
-          </div>
+          <div className="auth-card-footer">
+            <div className="auth-helper">
+              Passwords must be at least 8 characters and include both letters and numbers.
+            </div>
 
-          <div className="auth-link-row">
-            <span>Already have a session?</span>
-            <Link className="auth-link" href="/login">
-              Back to login
-            </Link>
+            <div className="auth-link-row">
+              <span>Already have a session?</span>
+              <Link className="auth-link" href="/login">
+                Back to login
+              </Link>
+            </div>
           </div>
         </div>
       </section>
