@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { Button } from "@/components/shared";
 import { useAuthContext } from "@/components/shared/auth-provider";
 import { loginWithPassword } from "@/lib/auth-api";
 
@@ -18,45 +19,67 @@ export default function LoginPage() {
   const nextPath = searchParams.get("next") ?? "/dashboard";
 
   return (
-    <main className="auth-shell">
-      <section className="auth-hero">
-        <div className="auth-brand">
-          <div className="auth-brand-mark">AI</div>
-          <span>AI Powered ATS</span>
+    <main className="auth-shell login-shell">
+      <section className="auth-hero login-hero">
+        <div className="login-hero-top">
+          <div className="auth-brand login-brand">
+            <div className="auth-brand-mark login-brand-mark">SA</div>
+            <span>StackermeAI</span>
+          </div>
+          <span className="login-trust-pill">SOC-ready hiring workspace</span>
         </div>
 
-        <div>
+        <div className="login-hero-copy">
           <span className="auth-eyebrow">Recruiter cockpit</span>
-          <h1>Move from role launch to hire without losing the thread.</h1>
+          <h1>AI-powered hiring, organized around trust.</h1>
           <p>
-            This dashboard shell gives recruiters a protected workspace, fast navigation, and a
-            calmer operating surface for jobs, candidates, applications, interviews, and analytics.
+            Score candidates, move pipeline stages, and keep every recruiter decision traceable in
+            one calm operating workspace.
           </p>
         </div>
 
-        <div className="auth-highlights">
-          <div className="auth-highlight">
-            <strong>Protected</strong>
-            <span>Recruiter pages stay behind a real authenticated session.</span>
+        <div className="login-intelligence-card">
+          <div className="login-intelligence-header">
+            <span>Live hiring intelligence</span>
+            <strong>92%</strong>
           </div>
-          <div className="auth-highlight">
-            <strong>Scoped</strong>
-            <span>Navigation is tuned for recruiter workflows, not a generic admin menu.</span>
+          <div className="login-signal-bars" aria-hidden="true">
+            <span style={{ height: "44%" }} />
+            <span style={{ height: "72%" }} />
+            <span style={{ height: "58%" }} />
+            <span style={{ height: "88%" }} />
+            <span style={{ height: "66%" }} />
           </div>
-          <div className="auth-highlight">
-            <strong>Ready</strong>
-            <span>The dashboard now signs into the live API instead of a placeholder shell.</span>
+          <div className="login-signal-grid">
+            <div>
+              <strong>AI match</strong>
+              <span>Explainable scorecards</span>
+            </div>
+            <div>
+              <strong>Audit trail</strong>
+              <span>Notes, stages, activity</span>
+            </div>
           </div>
         </div>
       </section>
 
       <section className="auth-panel">
-        <div className="auth-card">
-          <h2>Sign in</h2>
-          <p>Open the recruiter dashboard with your live API account.</p>
+        <div className="auth-card login-card">
+          <div className="login-card-brand">
+            <div className="login-card-mark">AI</div>
+            <div>
+              <strong>Welcome back</strong>
+              <span>AI-powered hiring workspace</span>
+            </div>
+          </div>
+
+          <div className="login-card-heading">
+            <h2>Sign in to StackermeAI</h2>
+            <p>Open your recruiter command center and continue the hiring work that matters.</p>
+          </div>
 
           <form
-            className="auth-form"
+            className="auth-form login-form"
             onSubmit={async (event) => {
               event.preventDefault();
               setErrorMessage(null);
@@ -75,43 +98,53 @@ export default function LoginPage() {
               }
             }}
           >
-            <div className="auth-field">
+            <div className="auth-field login-field">
               <label htmlFor="login-email">Work email</label>
-              <input
-                className="auth-input"
-                id="login-email"
-                onChange={(event) => setEmail(event.target.value)}
-                value={email}
-              />
+              <div className="login-input-shell">
+                <span className="login-input-icon" aria-hidden="true">
+                  @
+                </span>
+                <input
+                  className="auth-input login-input"
+                  id="login-email"
+                  onChange={(event) => setEmail(event.target.value)}
+                  type="email"
+                  value={email}
+                />
+              </div>
             </div>
 
-            <div className="auth-field">
+            <div className="auth-field login-field">
               <label htmlFor="login-password">Password</label>
-              <input
-                className="auth-input"
-                id="login-password"
-                onChange={(event) => setPassword(event.target.value)}
-                type="password"
-                value={password}
-              />
+              <div className="login-input-shell">
+                <span className="login-input-icon" aria-hidden="true">
+                  *
+                </span>
+                <input
+                  className="auth-input login-input"
+                  id="login-password"
+                  onChange={(event) => setPassword(event.target.value)}
+                  type="password"
+                  value={password}
+                />
+              </div>
             </div>
 
-            {errorMessage ? <div className="job-form-error">{errorMessage}</div> : null}
+            {errorMessage ? <div className="login-error">{errorMessage}</div> : null}
 
-            <button className="auth-submit" type="submit">
+            <Button className="auth-submit login-submit" isLoading={isSubmitting} type="submit">
               {isSubmitting ? "Signing in..." : "Open recruiter dashboard"}
-            </button>
+            </Button>
           </form>
 
-          <div className="auth-helper">
-            Seeded demo credentials default to `admin@example.com` and `ChangeMe123!` unless your
-            environment overrides them.
+          <div className="login-demo-note">
+            Demo: <strong>admin@example.com</strong> / <strong>ChangeMe123!</strong>
           </div>
 
-          <div className="auth-link-row">
-            <span>Need an account shell too?</span>
+          <div className="auth-link-row login-link-row">
+            <span>Don&apos;t have an account?</span>
             <Link className="auth-link" href="/register">
-              Go to register
+              Create one →
             </Link>
           </div>
         </div>
