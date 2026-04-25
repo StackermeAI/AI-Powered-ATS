@@ -20,6 +20,9 @@ const bodyFont = IBM_Plex_Sans({
 export const metadata: Metadata = {
   title: "AI Powered ATS",
   description: "Frontend for the AI Powered ATS platform.",
+  icons: {
+    icon: "/icon.svg",
+  },
 };
 
 type RootLayoutProps = {

@@ -1,5 +1,4 @@
 export * from "./analytics";
-export * from "./bootstrap";
 export * from "./config";
 export * from "./connection";
 export * from "./constants";

@@ -33,9 +33,10 @@ export const redisUrl = queueConfig.redis.url;
 export const redisOptions = parseRedisUrl(redisUrl);
 export const bullConnection: ConnectionOptions = redisOptions;
 
-export function createRedisClient() {
+export function createRedisClient(overrides: Partial<RedisOptions> = {}) {
   const client = new Redis({
     ...redisOptions,
+    ...overrides,
     lazyConnect: true,
   });
 

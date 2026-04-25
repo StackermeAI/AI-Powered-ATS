@@ -1,6 +1,7 @@
 import type { Queue, Worker } from "bullmq";
 
 import { attachWorkerLifecycleTracking, closeJobEventTrackerResources } from "./job-event-tracker";
+import { createRedisClient, redisUrl } from "../connection";
 import { createEmailQueue, createMaintenanceQueue } from "../queues";
 import { registerCronJobs } from "../scheduler";
 import {
@@ -26,7 +27,29 @@ async function closeAll(resources: Array<{ close: () => Promise<unknown> }>) {
   await Promise.allSettled(resources.map((resource) => resource.close()));
 }
 
+async function ensureRedisIsReachable() {
+  const client = createRedisClient({
+    enableOfflineQueue: false,
+    retryStrategy: () => null,
+  });
+
+  try {
+    await client.connect();
+    await client.ping();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+
+    throw new Error(
+      `Redis is not reachable at ${redisUrl}. Start Redis or update REDIS_URL before running the worker. Original error: ${message}`,
+    );
+  } finally {
+    client.disconnect();
+  }
+}
+
 export async function startWorkerBootstrap(): Promise<WorkerBootstrap> {
+  await ensureRedisIsReachable();
+
   const emailQueue = createEmailQueue();
   const maintenanceQueue = createMaintenanceQueue();
 
