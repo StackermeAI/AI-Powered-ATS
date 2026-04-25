@@ -34,7 +34,14 @@ export const redisOptions = parseRedisUrl(redisUrl);
 export const bullConnection: ConnectionOptions = redisOptions;
 
 export function createRedisClient() {
-  return new Redis(redisOptions);
+  const client = new Redis({
+    ...redisOptions,
+    lazyConnect: true,
+  });
+
+  client.on("error", () => {});
+
+  return client;
 }
 
 export function createQueueOptions(): QueueOptions {
