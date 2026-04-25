@@ -60,7 +60,7 @@ type CreateNotificationInput = {
 
 @Injectable()
 export class NotificationsService implements OnModuleDestroy {
-  private readonly redis = createRedisClient();
+  private redis?: ReturnType<typeof createRedisClient>;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -70,14 +70,15 @@ export class NotificationsService implements OnModuleDestroy {
     currentUser: AuthenticatedUser,
     limit?: number,
   ): Promise<NotificationFeed> {
+    const redis = this.getRedis();
     const normalizedLimit = this.normalizeLimit(limit);
-    const notificationIds = await this.redis.zrevrange(
+    const notificationIds = await redis.zrevrange(
       this.getAllNotificationsKey(currentUser.id),
       0,
       normalizedLimit - 1,
     );
     const notifications = await this.loadNotifications(notificationIds);
-    const unreadCount = await this.redis.zcard(this.getUnreadNotificationsKey(currentUser.id));
+    const unreadCount = await redis.zcard(this.getUnreadNotificationsKey(currentUser.id));
 
     return {
       notifications: notifications.filter(
@@ -88,6 +89,7 @@ export class NotificationsService implements OnModuleDestroy {
   }
 
   async markAsRead(id: string, currentUser: AuthenticatedUser): Promise<NotificationRecord> {
+    const redis = this.getRedis();
     const notification = await this.getNotificationOrFail(id, currentUser);
 
     if (notification.readAt) {
@@ -99,14 +101,15 @@ export class NotificationsService implements OnModuleDestroy {
       readAt: new Date().toISOString(),
     };
 
-    await this.saveNotification(nextNotification, this.redis);
-    await this.redis.zrem(this.getUnreadNotificationsKey(currentUser.id), id);
+    await this.saveNotification(nextNotification, redis);
+    await redis.zrem(this.getUnreadNotificationsKey(currentUser.id), id);
 
     return nextNotification;
   }
 
   async markAllAsRead(currentUser: AuthenticatedUser): Promise<NotificationFeed> {
-    const unreadIds = await this.redis.zrange(this.getUnreadNotificationsKey(currentUser.id), 0, -1);
+    const redis = this.getRedis();
+    const unreadIds = await redis.zrange(this.getUnreadNotificationsKey(currentUser.id), 0, -1);
 
     if (unreadIds.length === 0) {
       return this.listNotifications(currentUser, DEFAULT_NOTIFICATION_LIMIT);
@@ -114,7 +117,7 @@ export class NotificationsService implements OnModuleDestroy {
 
     const unreadNotifications = await this.loadNotifications(unreadIds);
     const timestamp = new Date().toISOString();
-    const pipeline = this.redis.pipeline();
+    const pipeline = redis.pipeline();
 
     unreadNotifications.forEach((notification) => {
       if (notification.organizationId !== currentUser.organizationId || notification.readAt) {
@@ -137,6 +140,7 @@ export class NotificationsService implements OnModuleDestroy {
   }
 
   async createOrganizationNotificationRecords(input: CreateNotificationInput) {
+    const redis = this.getRedis();
     const recipients = await this.prisma.user.findMany({
       where: {
         organizationId: input.organizationId,
@@ -155,7 +159,7 @@ export class NotificationsService implements OnModuleDestroy {
 
     const createdAt = new Date().toISOString();
     const score = new Date(createdAt).getTime();
-    const pipeline = this.redis.pipeline();
+    const pipeline = redis.pipeline();
 
     recipients.forEach((recipient) => {
       const notification: NotificationRecord = {
@@ -184,11 +188,11 @@ export class NotificationsService implements OnModuleDestroy {
   }
 
   async onModuleDestroy() {
-    await this.redis.quit();
+    await this.redis?.quit();
   }
 
   private async getNotificationOrFail(id: string, currentUser: AuthenticatedUser) {
-    const rawNotification = await this.redis.get(this.getNotificationKey(id));
+    const rawNotification = await this.getRedis().get(this.getNotificationKey(id));
 
     if (!rawNotification) {
       throw new NotFoundException("Notification not found");
@@ -211,7 +215,7 @@ export class NotificationsService implements OnModuleDestroy {
       return [];
     }
 
-    const records = await this.redis.mget(ids.map((id) => this.getNotificationKey(id)));
+    const records = await this.getRedis().mget(ids.map((id) => this.getNotificationKey(id)));
 
     return records
       .filter((record): record is string => typeof record === "string")
@@ -238,13 +242,14 @@ export class NotificationsService implements OnModuleDestroy {
   }
 
   private async trimNotificationHistory(userId: string) {
-    const ids = await this.redis.zrange(this.getAllNotificationsKey(userId), 0, -MAX_NOTIFICATIONS_PER_USER - 1);
+    const redis = this.getRedis();
+    const ids = await redis.zrange(this.getAllNotificationsKey(userId), 0, -MAX_NOTIFICATIONS_PER_USER - 1);
 
     if (ids.length === 0) {
       return;
     }
 
-    const pipeline = this.redis.pipeline();
+    const pipeline = redis.pipeline();
 
     ids.forEach((id) => {
       pipeline.zrem(this.getAllNotificationsKey(userId), id);
@@ -273,5 +278,10 @@ export class NotificationsService implements OnModuleDestroy {
 
   private getUnreadNotificationsKey(userId: string) {
     return `notifications:user:${userId}:unread`;
+  }
+
+  private getRedis() {
+    this.redis ??= createRedisClient();
+    return this.redis;
   }
 }

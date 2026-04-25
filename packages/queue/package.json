@@ -16,21 +16,22 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "tsc --noEmit -p tsconfig.json",
-    "worker": "tsx src/bootstrap/worker.bootstrap.ts",
-    "worker:resume": "tsx src/workers/resume.worker.ts",
-    "worker:scoring": "tsx src/workers/scoring.worker.ts",
-    "worker:embedding": "tsx src/workers/embedding.worker.ts",
-    "worker:maintenance": "tsx src/workers/maintenance.worker.ts",
-    "worker:email": "tsx src/workers/email.worker.ts"
+    "worker": "node --env-file=../../.env --import tsx src/bootstrap/worker.bootstrap.ts",
+    "worker:resume": "node --env-file=../../.env --import tsx src/workers/resume.worker.ts",
+    "worker:scoring": "node --env-file=../../.env --import tsx src/workers/scoring.worker.ts",
+    "worker:embedding": "node --env-file=../../.env --import tsx src/workers/embedding.worker.ts",
+    "worker:maintenance": "node --env-file=../../.env --import tsx src/workers/maintenance.worker.ts",
+    "worker:email": "node --env-file=../../.env --import tsx src/workers/email.worker.ts"
   },
   "dependencies": {
     "@ai-powered-ats/ai": "^0.1.0",
     "@ai-powered-ats/db": "^0.1.0",
-    "@aws-sdk/client-s3": "^3.1031.0",
-    "bullmq": "^5.58.5",
+    "@aws-sdk/client-s3": "^3.893.0",
+    "bullmq": "^5.76.1",
     "ioredis": "^5.7.0",
     "mammoth": "^1.12.0",
-    "pdf-parse": "^2.4.5"
+    "pdf-parse": "^2.4.5",
+    "prisma": "6.19.3"
   },
   "devDependencies": {
     "@types/node": "^24.6.0",

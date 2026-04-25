@@ -53,7 +53,7 @@ services:
     environment:
       POSTGRES_DB: ats_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: 1234
     ports:
       - "5432:5432"
     volumes:
@@ -62,7 +62,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "6480:6379"
     volumes:
       - redis-data:/data
 

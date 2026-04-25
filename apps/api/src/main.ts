@@ -1,3 +1,5 @@
+import "./config/load-root-env";
+
 import { NestFactory } from "@nestjs/core";
 
 import { validationSchema } from "./config/validation.schema";

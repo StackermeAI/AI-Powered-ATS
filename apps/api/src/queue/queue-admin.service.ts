@@ -55,23 +55,14 @@ export type SerializedDeadLetterJobList = {
 
 @Injectable()
 export class QueueAdminService implements OnModuleDestroy {
-  private readonly deadLetterQueue = new Queue<DeadLetterJobData>(
-    QUEUE_NAMES.deadLetter,
-    {
-      connection: bullConnection,
-      defaultJobOptions: {
-        attempts: 1,
-        removeOnComplete: false,
-        removeOnFail: false,
-      },
-    },
-  );
+  private deadLetterQueue?: Queue<DeadLetterJobData>;
 
   async listFailedJobs(limit = 25): Promise<SerializedDeadLetterJobList> {
     const normalizedLimit = Math.min(Math.max(Math.trunc(limit) || 25, 1), 100);
+    const deadLetterQueue = this.getDeadLetterQueue();
     const [jobs, counts] = await Promise.all([
-      this.deadLetterQueue.getJobs(["waiting", "delayed", "prioritized"], 0, normalizedLimit - 1, false),
-      this.deadLetterQueue.getJobCounts("waiting", "delayed", "prioritized"),
+      deadLetterQueue.getJobs(["waiting", "delayed", "prioritized"], 0, normalizedLimit - 1, false),
+      deadLetterQueue.getJobCounts("waiting", "delayed", "prioritized"),
     ]);
 
     return {
@@ -83,7 +74,23 @@ export class QueueAdminService implements OnModuleDestroy {
   }
 
   async onModuleDestroy() {
-    await this.deadLetterQueue.close();
+    await this.deadLetterQueue?.close();
+  }
+
+  private getDeadLetterQueue() {
+    this.deadLetterQueue ??= new Queue<DeadLetterJobData>(
+      QUEUE_NAMES.deadLetter,
+      {
+        connection: bullConnection,
+        defaultJobOptions: {
+          attempts: 1,
+          removeOnComplete: false,
+          removeOnFail: false,
+        },
+      },
+    );
+
+    return this.deadLetterQueue;
   }
 
   private serializeDeadLetterJob(

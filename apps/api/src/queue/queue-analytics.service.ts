@@ -30,10 +30,10 @@ function getOrganizationAnalyticsCacheKey(organizationId: string) {
 
 @Injectable()
 export class QueueAnalyticsService implements OnModuleDestroy {
-  private readonly redis = createRedisClient();
+  private redis?: ReturnType<typeof createRedisClient>;
 
   async getOrganizationAnalyticsSnapshot(organizationId: string): Promise<OrganizationAnalyticsSnapshot | null> {
-    const snapshot = await this.redis.get(getOrganizationAnalyticsCacheKey(organizationId));
+    const snapshot = await this.getRedis().get(getOrganizationAnalyticsCacheKey(organizationId));
 
     if (!snapshot) {
       return null;
@@ -43,6 +43,11 @@ export class QueueAnalyticsService implements OnModuleDestroy {
   }
 
   async onModuleDestroy() {
-    await this.redis.quit();
+    await this.redis?.quit();
+  }
+
+  private getRedis() {
+    this.redis ??= createRedisClient();
+    return this.redis;
   }
 }

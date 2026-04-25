@@ -12,21 +12,18 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "tsc --noEmit -p tsconfig.json",
-    "generate": "prisma generate",
-    "migrate:dev": "prisma migrate dev",
-    "migrate:deploy": "prisma migrate deploy",
-    "db:push": "prisma db push",
-    "db:seed": "tsx src/seed.ts"
-  },
-  "prisma": {
-    "seed": "tsx src/seed.ts"
+    "generate": "node ./scripts/with-root-env.cjs prisma generate",
+    "migrate:dev": "node ./scripts/with-root-env.cjs prisma migrate dev",
+    "migrate:deploy": "node ./scripts/with-root-env.cjs prisma migrate deploy",
+    "db:push": "node ./scripts/with-root-env.cjs prisma db push",
+    "db:seed": "node ./scripts/with-root-env.cjs tsx src/seed.ts"
   },
   "dependencies": {
-    "@prisma/client": "^6.7.0"
+    "@prisma/client": "6.19.3"
   },
   "devDependencies": {
     "@types/node": "^24.6.0",
-    "prisma": "^6.7.0",
+    "prisma": "6.19.3",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
   }
