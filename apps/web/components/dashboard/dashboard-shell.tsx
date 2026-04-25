@@ -5,18 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useNotifications } from "@/hooks/useNotifications";
-import {
-  formatNotificationActor,
-  formatNotificationRelativeTime,
-  formatNotificationTypeLabel,
-} from "@/lib/notifications";
+import { NotificationPanel } from "@/components/shared";
 import { useAuthContext } from "../shared/auth-provider";
 
 const recruiterNav = [
-  { href: "/dashboard", icon: "A", title: "Overview", description: "Activity and pace" },
+  { href: "/dashboard", icon: "O", title: "Overview", description: "Activity and pace" },
   { href: "/dashboard/jobs", icon: "J", title: "Jobs", description: "Open roles and publishing" },
   { href: "/dashboard/candidates", icon: "C", title: "Candidates", description: "Profiles and intake" },
-  { href: "/dashboard/applications", icon: "P", title: "Applications", description: "Pipeline and stages" },
+  { href: "/dashboard/applications", icon: "A", title: "Applications", description: "Pipeline and stages" },
   { href: "/dashboard/interviews", icon: "I", title: "Interviews", description: "Scheduling and loops" },
   { href: "/dashboard/analytics", icon: "R", title: "Reports", description: "Signals and trends" },
 ];
@@ -168,72 +164,19 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               </button>
 
               {isNotificationsOpen ? (
-                <div className="dashboard-notifications-panel">
-                  <div className="dashboard-notifications-panel-header">
-                    <div>
-                      <strong>Inbox</strong>
-                      <span>{unreadCount} unread</span>
-                    </div>
-                    <button
-                      className="dashboard-notifications-action"
-                      disabled={unreadCount === 0}
-                      onClick={() => {
-                        void markAllNotificationsAsRead();
-                      }}
-                      type="button"
-                    >
-                      Mark all read
-                    </button>
-                  </div>
-
-                  {isNotificationsLoading ? (
-                    <div className="dashboard-notifications-empty">
-                      <strong>Loading notifications</strong>
-                      <span>Pulling the latest recruiter events into your inbox.</span>
-                    </div>
-                  ) : notificationsError ? (
-                    <div className="dashboard-notifications-empty">
-                      <strong>Notifications unavailable</strong>
-                      <span>{notificationsError}</span>
-                    </div>
-                  ) : notifications.length === 0 ? (
-                    <div className="dashboard-notifications-empty">
-                      <strong>No notifications yet</strong>
-                      <span>Event-driven updates will start appearing here as hiring activity happens.</span>
-                    </div>
-                  ) : (
-                    <div className="dashboard-notifications-list">
-                      {notifications.map((notification) => (
-                        <Link
-                          className={`dashboard-notification-card${notification.readAt ? "" : " is-unread"}`}
-                          href={notification.href}
-                          key={notification.id}
-                          onClick={() => {
-                            if (!notification.readAt) {
-                              void markNotificationAsRead(notification.id);
-                            }
-
-                            setIsNotificationsOpen(false);
-                          }}
-                        >
-                          <div className="dashboard-notification-card-top">
-                            <span className="dashboard-notification-type">
-                              {formatNotificationTypeLabel(notification.type)}
-                            </span>
-                            <span className="dashboard-notification-time">
-                              {formatNotificationRelativeTime(notification.createdAt)}
-                            </span>
-                          </div>
-                          <strong>{notification.title}</strong>
-                          <p>{notification.body}</p>
-                          <span className="dashboard-notification-actor">
-                            {formatNotificationActor(notification.actor)}
-                          </span>
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <NotificationPanel
+                  error={notificationsError}
+                  isLoading={isNotificationsLoading}
+                  notifications={notifications}
+                  onClose={() => setIsNotificationsOpen(false)}
+                  onMarkAllRead={() => {
+                    void markAllNotificationsAsRead();
+                  }}
+                  onMarkRead={(notificationId) => {
+                    void markNotificationAsRead(notificationId);
+                  }}
+                  unreadCount={unreadCount}
+                />
               ) : null}
             </div>
             <div className="dashboard-chip">
