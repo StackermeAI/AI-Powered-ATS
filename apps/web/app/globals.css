@@ -656,9 +656,9 @@ button:disabled {
   flex-wrap: wrap;
 }
 
-.hero-actions > *,
-.job-actions > *,
-.application-actions > * {
+.hero-actions>*,
+.job-actions>*,
+.application-actions>* {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1014,9 +1014,9 @@ button:disabled {
   gap: 18px;
 }
 
-.jobs-toolbar > :first-child,
-.candidate-toolbar > :first-child,
-.applications-toolbar > :first-child {
+.jobs-toolbar> :first-child,
+.candidate-toolbar> :first-child,
+.applications-toolbar> :first-child {
   grid-column: 1 / -1;
 }
 
@@ -1712,12 +1712,10 @@ button:disabled {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.46),
-    transparent
-  );
+  background: linear-gradient(90deg,
+      transparent,
+      rgba(255, 255, 255, 0.46),
+      transparent);
   animation: skeleton-shimmer 1.2s infinite;
 }
 
@@ -2218,6 +2216,7 @@ button:disabled {
 }
 
 @media (max-width: 1100px) {
+
   .auth-shell,
   .dashboard-shell,
   .hero-card,
@@ -2258,7 +2257,7 @@ button:disabled {
     padding: 22px 20px;
   }
 
-  .dashboard-sidebar > div:first-child {
+  .dashboard-sidebar>div:first-child {
     display: grid;
     gap: 18px;
   }
@@ -2292,6 +2291,7 @@ button:disabled {
 }
 
 @media (max-width: 720px) {
+
   .auth-hero,
   .auth-card,
   .dashboard-sidebar,
@@ -2364,12 +2364,12 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 
-  .hero-actions > *,
-  .job-actions > *,
-  .application-actions > *,
+  .hero-actions>*,
+  .job-actions>*,
+  .application-actions>*,
   .candidate-card-footer .hero-primary,
-  .application-card-footer > .hero-primary,
-  .application-card-footer > .hero-secondary {
+  .application-card-footer>.hero-primary,
+  .application-card-footer>.hero-secondary {
     width: 100%;
   }
 
@@ -3134,6 +3134,7 @@ select {
 }
 
 @media (max-width: 720px) {
+
   .ui-page-header,
   .dashboard-header,
   .ui-data-state {
@@ -3545,5 +3546,152 @@ select {
   .login-card {
     padding: 22px;
     border-radius: 20px;
+  }
+}
+
+/* Register and shared auth density */
+.register-shell {
+  grid-template-columns: minmax(0, 1.45fr) minmax(420px, 0.55fr);
+}
+
+.register-hero {
+  padding: clamp(36px, 5vw, 56px);
+  gap: 30px;
+}
+
+.register-hero-copy {
+  display: grid;
+  gap: 14px;
+  max-width: 980px;
+}
+
+.auth-hero-title,
+.register-hero .auth-hero-title {
+  margin: 0;
+  max-width: 980px;
+  font-size: clamp(42px, 4.2vw, 64px);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+}
+
+.register-hero-copy p {
+  max-width: 620px;
+  line-height: 1.55;
+}
+
+.register-shell .auth-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px;
+}
+
+.register-shell .auth-card {
+  width: 100%;
+  max-width: 390px;
+  padding: 32px;
+  border-radius: 22px;
+}
+
+.register-shell .auth-card h2 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.register-shell .auth-card p {
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.register-shell .auth-field {
+  gap: 6px;
+}
+
+.register-shell .auth-field label {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.register-shell .auth-input {
+  height: 38px;
+  min-height: 38px;
+  font-size: 13px;
+  padding: 8px 12px;
+}
+
+.register-shell .auth-form {
+  gap: 14px;
+}
+
+.register-shell .auth-helper {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.register-shell .auth-card-footer {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.register-shell .auth-link-row {
+  margin: 0;
+  align-items: center;
+}
+
+.auth-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 1080px;
+}
+
+.auth-feature-card {
+  padding: 18px;
+  border-radius: 16px;
+}
+
+.auth-feature-card strong {
+  font-size: 16px;
+}
+
+.auth-feature-card span {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+@media (max-width: 1100px) {
+  .register-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .register-shell .auth-panel {
+    padding: 32px;
+  }
+
+  .auth-feature-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .register-hero,
+  .register-shell .auth-panel {
+    padding: 24px;
+  }
+
+  .auth-hero-title,
+  .register-hero .auth-hero-title {
+    font-size: clamp(34px, 11vw, 44px);
+  }
+
+  .auth-feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .register-shell .auth-card {
+    max-width: none;
+    padding: 24px;
   }
 }
