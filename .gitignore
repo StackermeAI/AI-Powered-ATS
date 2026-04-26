@@ -9,10 +9,10 @@ out/
 dist/
 build/
 
-# env
-.env
-.env.local
-.env.*.local
+# # env
+# *.env
+# .env.local
+# .env.*.local
 
 # logs
 npm-debug.log*
@@ -31,3 +31,5 @@ Thumbs.db
 
 # misc
 coverage/
+.env
+.env.*
