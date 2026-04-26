@@ -5,18 +5,17 @@ import type {
   Resume,
 } from "../../../packages/types/src/candidate";
 
-import { DEMO_ORGANIZATION_ID } from "./jobs";
+import { LOCAL_ORGANIZATION_ID } from "./jobs";
 
 export type { Candidate, CandidateProfile, CreateCandidateInput, Resume };
 
 export const CANDIDATES_STORAGE_KEY = "ats-dashboard-candidates";
-
-const completedResumeState = {
-  parseStatus: "COMPLETED" as const,
-  parseError: null,
-  parseStartedAt: null,
-  parseCompletedAt: null,
-};
+const LEGACY_CANDIDATE_IDS = new Set([
+  "candidate-rina-solis",
+  "candidate-elliot-tan",
+  "candidate-khadija-noor",
+  "candidate-mateo-vargas",
+]);
 
 const dateFormatter = new Intl.DateTimeFormat("en", {
   month: "short",
@@ -24,187 +23,10 @@ const dateFormatter = new Intl.DateTimeFormat("en", {
   year: "numeric",
 });
 
-const demoCandidates: CandidateProfile[] = [
-  {
-    id: "candidate-rina-solis",
-    organizationId: DEMO_ORGANIZATION_ID,
-    fullName: "Rina Solis",
-    email: "rina.solis@example.com",
-    phone: "+1 (415) 555-0184",
-    headline: "Senior Product Designer focused on design systems and recruiter tooling",
-    createdAt: "2026-04-11T09:15:00.000Z",
-    updatedAt: "2026-04-16T05:40:00.000Z",
-    resumes: [
-      {
-        ...completedResumeState,
-        id: "resume-rina-portfolio",
-        candidateId: "candidate-rina-solis",
-        applicationId: "application-rina-platform",
-        fileName: "rina-solis-portfolio.pdf",
-        fileUrl: "/api/uploads/resumes/resume-rina-portfolio/file",
-        previewUrl: "/api/uploads/resumes/resume-rina-portfolio/preview",
-        canPreview: true,
-        storagePath: "demo-org/candidate-rina-solis/resume-rina-portfolio.pdf",
-        mimeType: "application/pdf",
-        fileSizeBytes: 245760,
-        version: 1,
-        isCurrent: true,
-        extractedText: "Led platform design programs, hiring workflow redesign, and design system adoption.",
-        parsedData: null,
-        createdAt: "2026-04-11T09:20:00.000Z",
-      },
-    ],
-    currentResume: {
-      ...completedResumeState,
-      id: "resume-rina-portfolio",
-      candidateId: "candidate-rina-solis",
-      applicationId: "application-rina-platform",
-      fileName: "rina-solis-portfolio.pdf",
-      fileUrl: "/api/uploads/resumes/resume-rina-portfolio/file",
-      previewUrl: "/api/uploads/resumes/resume-rina-portfolio/preview",
-      canPreview: true,
-      storagePath: "demo-org/candidate-rina-solis/resume-rina-portfolio.pdf",
-      mimeType: "application/pdf",
-      fileSizeBytes: 245760,
-      version: 1,
-      isCurrent: true,
-      extractedText: "Led platform design programs, hiring workflow redesign, and design system adoption.",
-      parsedData: null,
-      createdAt: "2026-04-11T09:20:00.000Z",
-    },
-  },
-  {
-    id: "candidate-elliot-tan",
-    organizationId: DEMO_ORGANIZATION_ID,
-    fullName: "Elliot Tan",
-    email: "elliot.tan@example.com",
-    phone: "+94 77 555 0147",
-    headline: "Full stack engineer with TypeScript, NestJS, and workflow automation depth",
-    createdAt: "2026-04-10T14:05:00.000Z",
-    updatedAt: "2026-04-15T12:10:00.000Z",
-    resumes: [
-      {
-        ...completedResumeState,
-        id: "resume-elliot-main",
-        candidateId: "candidate-elliot-tan",
-        applicationId: "application-elliot-engineer",
-        fileName: "elliot-tan-resume.pdf",
-        fileUrl: "/api/uploads/resumes/resume-elliot-main/file",
-        previewUrl: "/api/uploads/resumes/resume-elliot-main/preview",
-        canPreview: true,
-        storagePath: "demo-org/candidate-elliot-tan/resume-elliot-main.pdf",
-        mimeType: "application/pdf",
-        fileSizeBytes: 198656,
-        version: 1,
-        isCurrent: true,
-        extractedText: "Built internal ATS workflows, queue-backed ingestion services, and recruiter analytics dashboards.",
-        parsedData: null,
-        createdAt: "2026-04-10T14:10:00.000Z",
-      },
-    ],
-    currentResume: {
-      ...completedResumeState,
-      id: "resume-elliot-main",
-      candidateId: "candidate-elliot-tan",
-      applicationId: "application-elliot-engineer",
-      fileName: "elliot-tan-resume.pdf",
-      fileUrl: "/api/uploads/resumes/resume-elliot-main/file",
-      previewUrl: "/api/uploads/resumes/resume-elliot-main/preview",
-      canPreview: true,
-      storagePath: "demo-org/candidate-elliot-tan/resume-elliot-main.pdf",
-      mimeType: "application/pdf",
-      fileSizeBytes: 198656,
-      version: 1,
-      isCurrent: true,
-      extractedText: "Built internal ATS workflows, queue-backed ingestion services, and recruiter analytics dashboards.",
-      parsedData: null,
-      createdAt: "2026-04-10T14:10:00.000Z",
-    },
-  },
-  {
-    id: "candidate-khadija-noor",
-    organizationId: DEMO_ORGANIZATION_ID,
-    fullName: "Khadija Noor",
-    email: "khadija.noor@example.com",
-    phone: null,
-    headline: "Talent operations specialist with scheduling and high-volume coordination experience",
-    createdAt: "2026-04-08T07:25:00.000Z",
-    updatedAt: "2026-04-13T10:00:00.000Z",
-    resumes: [
-      {
-        ...completedResumeState,
-        id: "resume-khadija-ops",
-        candidateId: "candidate-khadija-noor",
-        applicationId: "application-khadija-ops",
-        fileName: "khadija-noor-ops.pdf",
-        fileUrl: "/api/uploads/resumes/resume-khadija-ops/file",
-        previewUrl: "/api/uploads/resumes/resume-khadija-ops/preview",
-        canPreview: true,
-        storagePath: "demo-org/candidate-khadija-noor/resume-khadija-ops.pdf",
-        mimeType: "application/pdf",
-        fileSizeBytes: 176128,
-        version: 1,
-        isCurrent: true,
-        extractedText: "Managed candidate communications, interview logistics, and recruiter enablement documentation.",
-        parsedData: null,
-        createdAt: "2026-04-08T07:40:00.000Z",
-      },
-    ],
-    currentResume: {
-      ...completedResumeState,
-      id: "resume-khadija-ops",
-      candidateId: "candidate-khadija-noor",
-      applicationId: "application-khadija-ops",
-      fileName: "khadija-noor-ops.pdf",
-      fileUrl: "/api/uploads/resumes/resume-khadija-ops/file",
-      previewUrl: "/api/uploads/resumes/resume-khadija-ops/preview",
-      canPreview: true,
-      storagePath: "demo-org/candidate-khadija-noor/resume-khadija-ops.pdf",
-      mimeType: "application/pdf",
-      fileSizeBytes: 176128,
-      version: 1,
-      isCurrent: true,
-      extractedText: "Managed candidate communications, interview logistics, and recruiter enablement documentation.",
-      parsedData: null,
-      createdAt: "2026-04-08T07:40:00.000Z",
-    },
-  },
-  {
-    id: "candidate-mateo-vargas",
-    organizationId: DEMO_ORGANIZATION_ID,
-    fullName: "Mateo Vargas",
-    email: "mateo.vargas@example.com",
-    phone: "+34 612 555 017",
-    headline: "Revenue operations leader blending process design, analytics, and GTM planning",
-    createdAt: "2026-04-04T11:30:00.000Z",
-    updatedAt: "2026-04-14T08:35:00.000Z",
-    resumes: [],
-    currentResume: null,
-  },
-];
-
 function sortCandidates(candidates: CandidateProfile[]) {
   return [...candidates].sort(
     (left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
   );
-}
-
-function ensureStorageSeed() {
-  if (typeof window === "undefined") {
-    return sortCandidates(demoCandidates.map((candidate) => normalizeCandidateProfile(candidate)));
-  }
-
-  const existing = window.localStorage.getItem(CANDIDATES_STORAGE_KEY);
-
-  if (!existing) {
-    const seededCandidates = sortCandidates(
-      demoCandidates.map((candidate) => normalizeCandidateProfile(candidate)),
-    );
-    window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify(seededCandidates));
-    return seededCandidates;
-  }
-
-  return null;
 }
 
 export function formatCandidateDate(timestamp: string) {
@@ -233,36 +55,36 @@ export function formatCandidateRelativeUpdate(timestamp: string) {
 }
 
 export function readCandidatesFromStorage() {
-  const seededCandidates = ensureStorageSeed();
-
-  if (seededCandidates) {
-    return seededCandidates;
-  }
-
   if (typeof window === "undefined") {
-    return sortCandidates(demoCandidates);
+    return [];
   }
 
   const rawValue = window.localStorage.getItem(CANDIDATES_STORAGE_KEY);
 
   if (!rawValue) {
-    return sortCandidates(demoCandidates);
+    return [];
   }
 
   try {
     const parsed = JSON.parse(rawValue) as CandidateProfile[];
 
     if (!Array.isArray(parsed)) {
-      return sortCandidates(demoCandidates.map((candidate) => normalizeCandidateProfile(candidate)));
+      window.localStorage.removeItem(CANDIDATES_STORAGE_KEY);
+      return [];
     }
 
-    return sortCandidates(parsed.map((candidate) => normalizeCandidateProfile(candidate)));
+    const candidates = parsed
+      .filter((candidate) => !LEGACY_CANDIDATE_IDS.has(candidate.id))
+      .map((candidate) => normalizeCandidateProfile(candidate));
+
+    if (candidates.length !== parsed.length) {
+      window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify(sortCandidates(candidates)));
+    }
+
+    return sortCandidates(candidates);
   } catch {
-    const seededCandidates = sortCandidates(
-      demoCandidates.map((candidate) => normalizeCandidateProfile(candidate)),
-    );
-    window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify(seededCandidates));
-    return seededCandidates;
+    window.localStorage.removeItem(CANDIDATES_STORAGE_KEY);
+    return [];
   }
 }
 
@@ -349,7 +171,7 @@ export function createCandidateInStorage(input: CreateCandidateInput) {
   const now = new Date().toISOString();
   const newCandidate: CandidateProfile = {
     id: typeof crypto !== "undefined" ? crypto.randomUUID() : `candidate-${Date.now()}`,
-    organizationId: DEMO_ORGANIZATION_ID,
+    organizationId: LOCAL_ORGANIZATION_ID,
     fullName,
     email,
     phone: normalizeOptionalText(input.phone),

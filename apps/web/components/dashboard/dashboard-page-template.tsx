@@ -76,15 +76,24 @@ export function DashboardPageTemplate({
             <span className="section-badge">Priority</span>
           </div>
           <div className="line-item-list">
-            {primaryItems.map((item) => (
-              <div className="line-item" key={item.title}>
-                <div className="line-item-copy">
-                  <div className="line-item-title">{item.title}</div>
-                  <div className="line-item-meta">{item.meta}</div>
+            {primaryItems.length > 0 ? (
+              primaryItems.map((item) => (
+                <div className="line-item" key={item.title}>
+                  <div className="line-item-copy">
+                    <div className="line-item-title">{item.title}</div>
+                    <div className="line-item-meta">{item.meta}</div>
+                  </div>
+                  <span className="line-item-pill">{item.pill}</span>
                 </div>
-                <span className="line-item-pill">{item.pill}</span>
+              ))
+            ) : (
+              <div className="line-item">
+                <div className="line-item-copy">
+                  <div className="line-item-title">No current focus items</div>
+                  <div className="line-item-meta">New activity will appear here when it is available.</div>
+                </div>
               </div>
-            ))}
+            )}
           </div>
         </article>
 

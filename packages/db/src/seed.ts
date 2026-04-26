@@ -12,27 +12,43 @@ function hashPassword(password: string) {
 }
 
 async function main() {
+  const organizationName = process.env.SEED_ORG_NAME?.trim();
+  const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim();
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+
+  if (!organizationName || !adminEmail || !adminPassword) {
+    console.info(
+      "No seed data was created. Set SEED_ORG_NAME, SEED_ADMIN_EMAIL, and SEED_ADMIN_PASSWORD to provision an initial admin.",
+    );
+    return;
+  }
+
+  const organizationSlug = organizationName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
   const organization = await prisma.organization.upsert({
-    where: { slug: "demo-org" },
+    where: { slug: organizationSlug },
     update: {},
     create: {
-      name: process.env.SEED_ORG_NAME ?? "Demo Organization",
-      slug: "demo-org",
+      name: organizationName,
+      slug: organizationSlug,
     },
   });
 
   await prisma.user.upsert({
-    where: { email: process.env.SEED_ADMIN_EMAIL ?? "admin@example.com" },
+    where: { email: adminEmail },
     update: {
       name: "Platform Admin",
-      passwordHash: hashPassword(process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe123!"),
+      passwordHash: hashPassword(adminPassword),
       role: "ADMIN",
       organizationId: organization.id,
     },
     create: {
       name: "Platform Admin",
-      email: process.env.SEED_ADMIN_EMAIL ?? "admin@example.com",
-      passwordHash: hashPassword(process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe123!"),
+      email: adminEmail,
+      passwordHash: hashPassword(adminPassword),
       role: "ADMIN",
       organizationId: organization.id,
     },

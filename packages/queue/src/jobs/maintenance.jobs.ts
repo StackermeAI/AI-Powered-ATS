@@ -328,7 +328,7 @@ async function buildOrganizationAnalyticsSnapshot(organizationId: string) {
     .filter((entry) => entry.status !== ApplicationStatus.REJECTED && entry.status !== ApplicationStatus.HIRED)
     .reduce((sum, entry) => sum + entry._count._all, 0);
 
-  const averageHoursToScreenSamples = recentApplications
+  const averageHoursToScreenValues = recentApplications
     .map((application) => {
       const screeningEvent = application.activityLogs.find((log) => {
         if (!isRecord(log.metadata)) {
@@ -347,11 +347,11 @@ async function buildOrganizationAnalyticsSnapshot(organizationId: string) {
     })
     .filter((value): value is number => typeof value === "number");
 
-  const averageHoursToScreen = averageHoursToScreenSamples.length > 0
+  const averageHoursToScreen = averageHoursToScreenValues.length > 0
     ? Number(
         (
-          averageHoursToScreenSamples.reduce((sum, hours) => sum + hours, 0)
-          / averageHoursToScreenSamples.length
+          averageHoursToScreenValues.reduce((sum, hours) => sum + hours, 0)
+          / averageHoursToScreenValues.length
         ).toFixed(2),
       )
     : null;

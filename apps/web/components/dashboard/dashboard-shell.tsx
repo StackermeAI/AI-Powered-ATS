@@ -196,7 +196,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="dashboard-chip">
               <span>Org</span>
-              <strong>{user?.organizationName ?? "StackHire Labs"}</strong>
+              <strong>{user?.organizationName ?? "Workspace"}</strong>
             </div>
           </div>
         </header>
