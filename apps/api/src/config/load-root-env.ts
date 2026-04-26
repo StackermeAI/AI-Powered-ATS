@@ -32,7 +32,11 @@ function loadRootEnv() {
       value = value.slice(1, -1);
     }
 
-    if (process.env[key] === undefined) {
+    if (value === "") {
+      continue;
+    }
+
+    if (process.env[key] === undefined || process.env[key] === "") {
       process.env[key] = value.replace(/\\n/g, "\n");
     }
   }
