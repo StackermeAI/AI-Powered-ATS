@@ -1,6 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import {
+  BarChart3,
+  BriefcaseBusiness,
+  CalendarDays,
+  ClipboardList,
+  LayoutDashboard,
+  Users,
+} from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -9,12 +17,12 @@ import { NotificationPanel } from "@/components/shared";
 import { useAuthContext } from "../shared/auth-provider";
 
 const recruiterNav = [
-  { href: "/dashboard", icon: "O", title: "Overview", description: "Activity and pace" },
-  { href: "/dashboard/jobs", icon: "J", title: "Jobs", description: "Open roles and publishing" },
-  { href: "/dashboard/candidates", icon: "C", title: "Candidates", description: "Profiles and intake" },
-  { href: "/dashboard/applications", icon: "A", title: "Applications", description: "Pipeline and stages" },
-  { href: "/dashboard/interviews", icon: "I", title: "Interviews", description: "Scheduling and loops" },
-  { href: "/dashboard/analytics", icon: "R", title: "Reports", description: "Signals and trends" },
+  { href: "/dashboard", icon: LayoutDashboard, title: "Overview", description: "Activity and pace" },
+  { href: "/dashboard/jobs", icon: BriefcaseBusiness, title: "Jobs", description: "Open roles and publishing" },
+  { href: "/dashboard/candidates", icon: Users, title: "Candidates", description: "Profiles and intake" },
+  { href: "/dashboard/applications", icon: ClipboardList, title: "Applications", description: "Pipeline and stages" },
+  { href: "/dashboard/interviews", icon: CalendarDays, title: "Interviews", description: "Scheduling and loops" },
+  { href: "/dashboard/analytics", icon: BarChart3, title: "Reports", description: "Signals and trends" },
 ];
 
 const pageTitles: Record<string, { title: string; description: string }> = {
@@ -88,16 +96,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     <div className="dashboard-shell">
       <aside className="dashboard-sidebar">
         <div>
-          <div className="dashboard-logo">
+          {/* <div className="dashboard-logo">
             <div className="dashboard-logo-mark">AI</div>
             <div className="dashboard-logo-copy">
               <strong>AI Powered ATS</strong>
               <span>Recruiter command shell</span>
             </div>
-          </div>
+          </div> */}
 
           {user ? (
-            <div className="dashboard-user">
+            <div className="dashboard-user sidebar-user-card">
               <strong>{user.name}</strong>
               <span>
                 {user.role.toLowerCase()} at {user.organizationName}
@@ -108,17 +116,20 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <nav aria-label="Recruiter navigation" className="dashboard-nav">
             {recruiterNav.map((item) => {
               const isActive = isRouteActive(pathname, item.href);
+              const Icon = item.icon;
 
               return (
                 <Link
-                  className={`dashboard-nav-link${isActive ? " is-active" : ""}`}
+                  className={`dashboard-nav-link sidebar-nav-link${isActive ? " is-active active" : ""}`}
                   href={item.href}
                   key={item.href}
                 >
-                  <span className="dashboard-nav-icon">{item.icon}</span>
+                  <span className="dashboard-nav-icon sidebar-nav-icon">
+                    <Icon aria-hidden="true" size={19} strokeWidth={2.2} />
+                  </span>
                   <span className="dashboard-nav-copy">
-                    <strong>{item.title}</strong>
-                    <span>{item.description}</span>
+                    <strong className="sidebar-nav-title">{item.title}</strong>
+                    <span className="sidebar-nav-description">{item.description}</span>
                   </span>
                 </Link>
               );
@@ -132,7 +143,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <strong>Protected recruiter pages</strong>
           </div>
           <button
-            className="auth-link-button dashboard-signout"
+            className="auth-link-button dashboard-signout sidebar-signout"
             onClick={() => {
               signOut();
               router.push("/login");

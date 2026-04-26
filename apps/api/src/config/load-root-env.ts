@@ -1,6 +1,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
+const DEFAULT_DATABASE_URL =
+  "postgresql://postgres:1234@localhost:5432/ats_db?schema=public";
+
 function loadRootEnv() {
   const rootEnvPath = path.resolve(__dirname, "..", "..", "..", "..", ".env");
 
@@ -32,10 +35,14 @@ function loadRootEnv() {
       value = value.slice(1, -1);
     }
 
-    if (process.env[key] === undefined) {
+    if (value && (process.env[key] === undefined || process.env[key] === "")) {
       process.env[key] = value.replace(/\\n/g, "\n");
     }
   }
 }
 
 loadRootEnv();
+
+if (!process.env.DATABASE_URL?.trim()) {
+  process.env.DATABASE_URL = DEFAULT_DATABASE_URL;
+}

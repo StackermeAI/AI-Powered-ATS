@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, OnModuleDestroy } from "@nestjs/common";
+import { Injectable, Logger, NotFoundException, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
 import { UserRole } from "@ai-powered-ats/db";
 import { createRedisClient } from "@ai-powered-ats/queue";
 import type { Redis } from "ioredis";
@@ -60,7 +60,9 @@ type CreateNotificationInput = {
 
 @Injectable()
 export class NotificationsService implements OnModuleDestroy {
+  private readonly logger = new Logger(NotificationsService.name);
   private redis?: ReturnType<typeof createRedisClient>;
+  private hasLoggedRedisWarning = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -70,73 +72,96 @@ export class NotificationsService implements OnModuleDestroy {
     currentUser: AuthenticatedUser,
     limit?: number,
   ): Promise<NotificationFeed> {
-    const redis = this.getRedis();
-    const normalizedLimit = this.normalizeLimit(limit);
-    const notificationIds = await redis.zrevrange(
-      this.getAllNotificationsKey(currentUser.id),
-      0,
-      normalizedLimit - 1,
-    );
-    const notifications = await this.loadNotifications(notificationIds);
-    const unreadCount = await redis.zcard(this.getUnreadNotificationsKey(currentUser.id));
+    try {
+      const redis = this.getRedis();
+      const normalizedLimit = this.normalizeLimit(limit);
+      const notificationIds = await redis.zrevrange(
+        this.getAllNotificationsKey(currentUser.id),
+        0,
+        normalizedLimit - 1,
+      );
+      const notifications = await this.loadNotifications(notificationIds);
+      const unreadCount = await redis.zcard(this.getUnreadNotificationsKey(currentUser.id));
 
-    return {
-      notifications: notifications.filter(
-        (notification) => notification.organizationId === currentUser.organizationId,
-      ),
-      unreadCount,
-    };
+      return {
+        notifications: notifications.filter(
+          (notification) => notification.organizationId === currentUser.organizationId,
+        ),
+        unreadCount,
+      };
+    } catch (error) {
+      this.logRedisWarning(error);
+
+      return {
+        notifications: [],
+        unreadCount: 0,
+      };
+    }
   }
 
   async markAsRead(id: string, currentUser: AuthenticatedUser): Promise<NotificationRecord> {
-    const redis = this.getRedis();
-    const notification = await this.getNotificationOrFail(id, currentUser);
+    try {
+      const redis = this.getRedis();
+      const notification = await this.getNotificationOrFail(id, currentUser);
 
-    if (notification.readAt) {
-      return notification;
+      if (notification.readAt) {
+        return notification;
+      }
+
+      const nextNotification: NotificationRecord = {
+        ...notification,
+        readAt: new Date().toISOString(),
+      };
+
+      await this.saveNotification(nextNotification, redis);
+      await redis.zrem(this.getUnreadNotificationsKey(currentUser.id), id);
+
+      return nextNotification;
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+
+      this.logRedisWarning(error);
+      this.notificationStoreUnavailable();
     }
-
-    const nextNotification: NotificationRecord = {
-      ...notification,
-      readAt: new Date().toISOString(),
-    };
-
-    await this.saveNotification(nextNotification, redis);
-    await redis.zrem(this.getUnreadNotificationsKey(currentUser.id), id);
-
-    return nextNotification;
   }
 
   async markAllAsRead(currentUser: AuthenticatedUser): Promise<NotificationFeed> {
-    const redis = this.getRedis();
-    const unreadIds = await redis.zrange(this.getUnreadNotificationsKey(currentUser.id), 0, -1);
+    try {
+      const redis = this.getRedis();
+      const unreadIds = await redis.zrange(this.getUnreadNotificationsKey(currentUser.id), 0, -1);
 
-    if (unreadIds.length === 0) {
-      return this.listNotifications(currentUser, DEFAULT_NOTIFICATION_LIMIT);
-    }
-
-    const unreadNotifications = await this.loadNotifications(unreadIds);
-    const timestamp = new Date().toISOString();
-    const pipeline = redis.pipeline();
-
-    unreadNotifications.forEach((notification) => {
-      if (notification.organizationId !== currentUser.organizationId || notification.readAt) {
-        return;
+      if (unreadIds.length === 0) {
+        return this.listNotifications(currentUser, DEFAULT_NOTIFICATION_LIMIT);
       }
 
-      void this.saveNotification(
-        {
-          ...notification,
-          readAt: timestamp,
-        },
-        pipeline,
-      );
-    });
+      const unreadNotifications = await this.loadNotifications(unreadIds);
+      const timestamp = new Date().toISOString();
+      const pipeline = redis.pipeline();
 
-    pipeline.del(this.getUnreadNotificationsKey(currentUser.id));
-    await pipeline.exec();
+      unreadNotifications.forEach((notification) => {
+        if (notification.organizationId !== currentUser.organizationId || notification.readAt) {
+          return;
+        }
 
-    return this.listNotifications(currentUser, DEFAULT_NOTIFICATION_LIMIT);
+        void this.saveNotification(
+          {
+            ...notification,
+            readAt: timestamp,
+          },
+          pipeline,
+        );
+      });
+
+      pipeline.del(this.getUnreadNotificationsKey(currentUser.id));
+      await pipeline.exec();
+
+      return this.listNotifications(currentUser, DEFAULT_NOTIFICATION_LIMIT);
+    } catch (error) {
+      this.logRedisWarning(error);
+      this.notificationStoreUnavailable();
+    }
   }
 
   async createOrganizationNotificationRecords(input: CreateNotificationInput) {
@@ -182,13 +207,30 @@ export class NotificationsService implements OnModuleDestroy {
       pipeline.zadd(this.getUnreadNotificationsKey(recipient.id), score, notification.id);
     });
 
-    await pipeline.exec();
+    try {
+      await pipeline.exec();
+    } catch (error) {
+      this.logRedisWarning(error);
+      return;
+    }
 
-    await Promise.all(recipients.map((recipient) => this.trimNotificationHistory(recipient.id)));
+    await Promise.all(
+      recipients.map((recipient) => this.trimNotificationHistory(recipient.id).catch((error) => {
+        this.logRedisWarning(error);
+      })),
+    );
   }
 
   async onModuleDestroy() {
-    await this.redis?.quit();
+    if (!this.redis) {
+      return;
+    }
+
+    try {
+      await this.redis.quit();
+    } catch {
+      this.redis.disconnect();
+    }
   }
 
   private async getNotificationOrFail(id: string, currentUser: AuthenticatedUser) {
@@ -223,11 +265,34 @@ export class NotificationsService implements OnModuleDestroy {
   }
 
   private parseNotification(rawNotification: string): NotificationRecord {
-    const notification = JSON.parse(rawNotification) as StoredNotificationRecord;
+    const notification = JSON.parse(rawNotification) as Partial<StoredNotificationRecord>;
+
+    if (
+      typeof notification.id !== "string"
+      || typeof notification.userId !== "string"
+      || typeof notification.organizationId !== "string"
+      || typeof notification.type !== "string"
+      || typeof notification.title !== "string"
+      || typeof notification.body !== "string"
+      || typeof notification.href !== "string"
+      || typeof notification.createdAt !== "string"
+    ) {
+      throw new Error("Invalid notification payload");
+    }
 
     return {
-      ...notification,
-      readAt: notification.readAt,
+      id: notification.id,
+      userId: notification.userId,
+      organizationId: notification.organizationId,
+      type: notification.type as NotificationType,
+      actor: notification.actor ?? null,
+      title: notification.title,
+      body: notification.body,
+      href: notification.href,
+      candidateId: notification.candidateId ?? null,
+      applicationId: notification.applicationId ?? null,
+      readAt: notification.readAt ?? null,
+      createdAt: notification.createdAt,
     };
   }
 
@@ -281,7 +346,28 @@ export class NotificationsService implements OnModuleDestroy {
   }
 
   private getRedis() {
-    this.redis ??= createRedisClient();
+    this.redis ??= createRedisClient({
+      connectTimeout: 1_000,
+      maxRetriesPerRequest: 1,
+      retryStrategy: () => null,
+    });
     return this.redis;
+  }
+
+  private logRedisWarning(error: unknown) {
+    if (this.hasLoggedRedisWarning) {
+      return;
+    }
+
+    this.hasLoggedRedisWarning = true;
+    const message = error instanceof Error ? error.message : String(error);
+
+    this.logger.warn(
+      `Notifications cache unavailable; returning an empty notification feed. ${message}`,
+    );
+  }
+
+  private notificationStoreUnavailable(): never {
+    throw new ServiceUnavailableException("Notifications are temporarily unavailable");
   }
 }

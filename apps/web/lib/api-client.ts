@@ -3,7 +3,10 @@ export function getApiBaseUrl() {
 }
 
 export async function apiClient<T>(input: RequestInfo | URL, init?: RequestInit) {
-  const response = await fetch(input, init);
+  const response = await fetch(input, {
+    cache: "no-store",
+    ...init,
+  });
 
   if (!response.ok) {
     let errorMessage = `API request failed with status ${response.status}`;

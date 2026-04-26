@@ -2,6 +2,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
+const DEFAULT_DATABASE_URL =
+  "postgresql://postgres:1234@localhost:5432/ats_db?schema=public";
+
 function parseEnvFile(content) {
   const env = {};
 
@@ -28,7 +31,9 @@ function parseEnvFile(content) {
     }
 
     value = value.replace(/\\n/g, "\n");
-    env[key] = value;
+    if (value) {
+      env[key] = value;
+    }
   }
 
   return env;
@@ -44,13 +49,17 @@ function loadRootEnv() {
   const parsedEnv = parseEnvFile(fs.readFileSync(rootEnvPath, "utf8"));
 
   for (const [key, value] of Object.entries(parsedEnv)) {
-    if (process.env[key] === undefined) {
+    if (process.env[key] === undefined || process.env[key] === "") {
       process.env[key] = value;
     }
   }
 }
 
 loadRootEnv();
+
+if (!process.env.DATABASE_URL?.trim()) {
+  process.env.DATABASE_URL = DEFAULT_DATABASE_URL;
+}
 
 const [command, ...args] = process.argv.slice(2);
 
