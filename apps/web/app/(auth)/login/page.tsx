@@ -23,8 +23,8 @@ export default function LoginPage() {
       <section className="auth-hero login-hero">
         <div className="login-hero-top">
           <div className="auth-brand login-brand">
-            <div className="auth-brand-mark login-brand-mark">SA</div>
-            <span>StackermeAI</span>
+            {/* <div className="auth-brand-mark login-brand-mark">SA</div>
+            <span>StackermeAI</span> */}
           </div>
           <span className="login-trust-pill">SOC-ready hiring workspace</span>
         </div>
