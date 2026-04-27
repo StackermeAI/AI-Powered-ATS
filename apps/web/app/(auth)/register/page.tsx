@@ -10,10 +10,10 @@ import { registerAccount } from "@/lib/auth-api";
 export default function RegisterPage() {
   const { signIn } = useAuthContext();
   const router = useRouter();
-  const [name, setName] = useState("Maya Carter");
-  const [email, setEmail] = useState("maya@stackhire.demo");
-  const [organizationName, setOrganizationName] = useState("StackHire Labs");
-  const [password, setPassword] = useState("Recruiter123");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [organizationName, setOrganizationName] = useState("");
+  const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 

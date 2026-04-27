@@ -527,7 +527,7 @@ export class CandidatesService {
   private async computeSemanticScores(organizationId: string, query: string) {
     const normalizedQuery = this.embeddingContentService.buildCandidateContent({
       fullName: query,
-      email: "query@example.com",
+      email: "search-query@local.invalid",
       phone: null,
       headline: query,
       extractedText: query,

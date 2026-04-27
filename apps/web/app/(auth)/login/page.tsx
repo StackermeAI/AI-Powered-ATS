@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 
 import { Button } from "@/components/shared";
 import { useAuthContext } from "@/components/shared/auth-provider";
 import { loginWithPassword } from "@/lib/auth-api";
 
-export default function LoginPage() {
+function LoginPageContent() {
   const { signIn } = useAuthContext();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [email, setEmail] = useState("admin@example.com");
-  const [password, setPassword] = useState("ChangeMe123!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const nextPath = searchParams.get("next") ?? "/dashboard";
@@ -137,10 +137,6 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="login-demo-note">
-            Demo: <strong>admin@example.com</strong> / <strong>ChangeMe123!</strong>
-          </div>
-
           <div className="auth-link-row login-link-row">
             <span>Don&apos;t have an account?</span>
             <Link className="auth-link" href="/register">
@@ -150,5 +146,13 @@ export default function LoginPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginPageContent />
+    </Suspense>
   );
 }

@@ -122,7 +122,7 @@ export function JobForm({
               onChange={(event) =>
                 setValues((current) => ({ ...current, title: event.target.value }))
               }
-              placeholder="Senior Product Designer"
+              placeholder="Job title"
               value={values.title}
             />
           </label>
@@ -135,7 +135,7 @@ export function JobForm({
               onChange={(event) =>
                 setValues((current) => ({ ...current, department: event.target.value }))
               }
-              placeholder="Design"
+              placeholder="Department"
               value={values.department}
             />
           </label>
@@ -148,7 +148,7 @@ export function JobForm({
               onChange={(event) =>
                 setValues((current) => ({ ...current, location: event.target.value }))
               }
-              placeholder="Remote, US"
+              placeholder="Location"
               value={values.location}
             />
           </label>
