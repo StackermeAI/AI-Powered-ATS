@@ -398,7 +398,7 @@ export function PublicApplyPage({ jobId }: PublicApplyPageProps) {
                   onChange={(event) =>
                     setFormValues((current) => ({ ...current, fullName: event.target.value }))
                   }
-                  placeholder="Jane Doe"
+                  placeholder="Full name"
                   value={formValues.fullName}
                 />
               </label>
@@ -410,7 +410,7 @@ export function PublicApplyPage({ jobId }: PublicApplyPageProps) {
                   onChange={(event) =>
                     setFormValues((current) => ({ ...current, email: event.target.value }))
                   }
-                  placeholder="jane@example.com"
+                  placeholder="Email address"
                   type="email"
                   value={formValues.email}
                 />
@@ -423,7 +423,7 @@ export function PublicApplyPage({ jobId }: PublicApplyPageProps) {
                   onChange={(event) =>
                     setFormValues((current) => ({ ...current, phone: event.target.value }))
                   }
-                  placeholder="+1 (555) 123 4567"
+                  placeholder="Phone number"
                   value={formValues.phone}
                 />
               </label>

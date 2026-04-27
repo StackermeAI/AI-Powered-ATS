@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-
 import { useNotifications } from "@/hooks/useNotifications";
 import { NotificationPanel } from "@/components/shared";
 import { useAuthContext } from "../shared/auth-provider";
@@ -96,14 +95,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          {user ? (
+          {/* {user ? (
             <div className="dashboard-user">
               <strong>{user.name}</strong>
               <span>
                 {user.role.toLowerCase()} at {user.organizationName}
               </span>
             </div>
-          ) : null}
+          ) : null} */}
 
           <nav aria-label="Recruiter navigation" className="dashboard-nav">
             {recruiterNav.map((item) => {
@@ -185,7 +184,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="dashboard-chip">
               <span>Org</span>
-              <strong>{user?.organizationName ?? "StackHire Labs"}</strong>
+              <strong>{user?.organizationName ?? "Your organization"}</strong>
             </div>
           </div>
         </header>

@@ -18,30 +18,32 @@ export async function registerCronJobs(
   emailQueue: Queue<EmailJobData>,
   maintenanceQueue: Queue<CleanupJobData | ReminderDispatchJobData | AnalyticsRefreshJobData>,
 ) {
-  await emailQueue.add(
-    EMAIL_DIGEST_JOB_NAME,
-    prepareBackgroundJobData({
-      to: process.env.DAILY_DIGEST_EMAIL ?? "ops@example.com",
-      subject: "Daily recruiter digest",
-      template: "daily-digest",
-      payload: {
-        generatedFor: "recruiting-ops",
+  if (process.env.DAILY_DIGEST_EMAIL) {
+    await emailQueue.add(
+      EMAIL_DIGEST_JOB_NAME,
+      prepareBackgroundJobData({
+        to: process.env.DAILY_DIGEST_EMAIL,
+        subject: "Daily recruiter digest",
+        template: "daily-digest",
+        payload: {
+          generatedFor: "recruiting-ops",
+        },
+      }, {
+        entityId: process.env.DAILY_DIGEST_EMAIL,
+        entityType: "email",
+        operation: "email.daily-digest",
+        queueName: QUEUE_NAMES.emailDelivery,
+        source: "scheduler",
+        trigger: "daily-cron",
+      }),
+      {
+        jobId: "daily-recruiter-digest",
+        repeat: {
+          pattern: "0 8 * * *",
+        },
       },
-    }, {
-      entityId: process.env.DAILY_DIGEST_EMAIL ?? "ops@example.com",
-      entityType: "email",
-      operation: "email.daily-digest",
-      queueName: QUEUE_NAMES.emailDelivery,
-      source: "scheduler",
-      trigger: "daily-cron",
-    }),
-    {
-      jobId: "daily-recruiter-digest",
-      repeat: {
-        pattern: "0 8 * * *",
-      },
-    },
-  );
+    );
+  }
 
   await addCleanupJob(maintenanceQueue, prepareBackgroundJobData({
     pendingUploadMaxAgeHours: 24,

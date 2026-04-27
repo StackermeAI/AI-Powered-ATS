@@ -4,67 +4,47 @@ export default function DashboardInterviewsPage() {
   return (
     <DashboardPageTemplate
       accentLabel="Interviews"
-      description="Give recruiters a clear place to coordinate loops, identify schedule risk, and keep debriefs moving."
+      description="Coordinate loops, identify schedule risk, and keep debriefs moving once interview activity is available."
       highlights={[
-        "Thursday has the heaviest interview load this week.",
-        "Two debriefs are still missing hiring manager feedback.",
-        "Candidate experience risk climbs fastest when scheduling spans more than five days.",
+        "No scheduled interviews are available yet.",
+        "Debrief follow-up will appear after interview loops are created.",
+        "Scheduling risk signals will populate from live interview activity.",
       ]}
       metrics={[
         {
           label: "Upcoming loops",
-          value: "14",
-          trend: "5 today",
-          body: "Interview scheduling is visible here even before the richer interview UI lands.",
+          value: "0",
+          trend: "None scheduled",
+          body: "Interview scheduling metrics will appear here when loops are booked.",
         },
         {
           label: "Pending debriefs",
-          value: "4",
-          trend: "Needs attention",
-          body: "Debrief lag is one of the fastest ways to lose candidate momentum.",
+          value: "0",
+          trend: "No pending feedback",
+          body: "Debrief status will update after interview feedback is requested.",
         },
         {
           label: "On-time feedback",
-          value: "81%",
-          trend: "+4%",
-          body: "The shell keeps recruiters focused on follow-through, not just scheduling.",
+          value: "--",
+          trend: "Awaiting activity",
+          body: "Feedback timeliness will be calculated once interview data exists.",
         },
       ]}
       primaryItems={[
         {
-          title: "Backend Engineer onsite loop",
-          meta: "Panel booked, recruiter still needs one interviewer confirmation.",
-          pill: "Schedule",
-        },
-        {
-          title: "Platform Designer debrief",
-          meta: "Feedback missing from two panelists.",
-          pill: "Debrief",
-        },
-        {
-          title: "Operations Lead screen",
-          meta: "Candidate requested earlier times and recruiter follow-up is due.",
-          pill: "Candidate",
+          title: "No interview focus items",
+          meta: "Interview loops, feedback requests, and candidate follow-ups will appear here.",
+          pill: "Empty",
         },
       ]}
       secondaryItems={[
         {
-          title: "Loop density",
-          meta: "Thursday afternoons are now the busiest block for the org.",
-          pill: "Load",
-        },
-        {
-          title: "Interview quality",
-          meta: "Shorter debrief latency is improving stage confidence.",
-          pill: "Signal",
-        },
-        {
-          title: "Recruiter role",
-          meta: "Navigation keeps interviews beside applications for fast context switching.",
-          pill: "Flow",
+          title: "Interview radar is empty",
+          meta: "Live scheduling and feedback signals will appear when interview workflows are connected.",
+          pill: "Empty",
         },
       ]}
-      title="Coordinate interviews without losing momentum"
+      title="Coordinate interviews from live activity"
     />
   );
 }
