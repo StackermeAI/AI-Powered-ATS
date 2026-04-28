@@ -2,8 +2,24 @@ export function getApiBaseUrl() {
   return process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "http://localhost:3001/api";
 }
 
+function normalizeRequestInit(init?: RequestInit): RequestInit {
+  const nextInit: RequestInit = {
+    ...init,
+    credentials: init?.credentials ?? "include",
+  };
+  const headers = new Headers(init?.headers);
+
+  if (headers.get("Authorization") === "Bearer cookie-session") {
+    headers.delete("Authorization");
+  }
+
+  nextInit.headers = headers;
+
+  return nextInit;
+}
+
 export async function apiClient<T>(input: RequestInfo | URL, init?: RequestInit) {
-  const response = await fetch(input, init);
+  const response = await fetch(input, normalizeRequestInit(init));
 
   if (!response.ok) {
     let errorMessage = `API request failed with status ${response.status}`;
@@ -53,6 +69,7 @@ export function uploadFileWithProgress<T>(
     const request = new XMLHttpRequest();
 
     request.open("POST", url);
+    request.withCredentials = true;
 
     request.upload.addEventListener("progress", (event) => {
       if (!event.lengthComputable) {
@@ -103,6 +120,7 @@ export function uploadBinaryWithProgress(
     const request = new XMLHttpRequest();
 
     request.open(options?.method ?? "PUT", url);
+    request.withCredentials = true;
 
     Object.entries(options?.headers ?? {}).forEach(([key, value]) => {
       request.setRequestHeader(key, value);

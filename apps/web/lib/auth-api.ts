@@ -4,7 +4,6 @@ import { type DashboardSession } from "@/lib/auth";
 import { apiClient, getApiBaseUrl } from "@/lib/api-client";
 
 type AuthApiResponse = {
-  accessToken: string;
   user: {
     id: string;
     name: string | null;
@@ -21,13 +20,10 @@ type OrganizationProfile = {
 
 async function buildDashboardSession(response: AuthApiResponse) {
   const organization = await apiClient<OrganizationProfile>(`${getApiBaseUrl()}/organizations/me`, {
-    headers: {
-      Authorization: `Bearer ${response.accessToken}`,
-    },
+    method: "GET",
   });
 
   return {
-    accessToken: response.accessToken,
     user: {
       id: response.user.id,
       name: response.user.name?.trim() || response.user.email,
@@ -52,6 +48,18 @@ export async function loginWithPassword(input: {
   });
 
   return buildDashboardSession(response);
+}
+
+export async function getCurrentSession() {
+  const response = await apiClient<AuthApiResponse>(`${getApiBaseUrl()}/auth/session`);
+
+  return buildDashboardSession(response);
+}
+
+export async function logoutSession() {
+  await apiClient<{ ok: true }>(`${getApiBaseUrl()}/auth/logout`, {
+    method: "POST",
+  });
 }
 
 export async function registerAccount(input: {
