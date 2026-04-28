@@ -12,7 +12,6 @@ import {
 import { PDFParse } from "pdf-parse";
 import mammoth from "mammoth";
 import type { Job } from "bullmq";
-
 import { QUEUE_NAMES } from "../constants";
 import type { BackgroundJobData } from "./job-metadata";
 import type { RegisteredJobDefinition } from "../registry";

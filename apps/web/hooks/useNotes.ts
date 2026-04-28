@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
 import { getAccessToken } from "@/lib/auth";
 import { apiClient, getApiBaseUrl } from "@/lib/api-client";
 import { type CreateNoteInput, type ListNotesInput, type NoteDetail } from "@/lib/notes";

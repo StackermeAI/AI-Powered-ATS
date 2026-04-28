@@ -2,10 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-
 import type { CreateJobInput } from "@/lib/jobs";
 import { useJobs } from "@/hooks/useJobs";
-
 import { JobForm } from "./job-form";
 
 export function CreateJobPage() {

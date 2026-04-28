@@ -1,5 +1,4 @@
 import OpenAI, { type ClientOptions } from "openai";
-
 import { assertOpenAIConfigured, getOpenAIConfig, type OpenAIConfig } from "../config/openai.config";
 
 export type AiPromptMessage = {

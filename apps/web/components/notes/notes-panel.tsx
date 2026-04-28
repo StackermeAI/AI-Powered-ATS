@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-
 import { useAuthContext } from "@/components/shared/auth-provider";
 import { useNotes } from "@/hooks/useNotes";
 import {

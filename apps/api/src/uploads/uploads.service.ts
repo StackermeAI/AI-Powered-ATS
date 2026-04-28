@@ -11,7 +11,6 @@ import type { ResumeParseResult } from "@ai-powered-ats/ai";
 import { JobStatus } from "@ai-powered-ats/db";
 import type { Prisma } from "@ai-powered-ats/db";
 import type { StreamableFile } from "@nestjs/common";
-
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { BillingService } from "../billing/billing.service";
 import { PrismaService } from "../prisma/prisma.service";

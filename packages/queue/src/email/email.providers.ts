@@ -1,7 +1,6 @@
 import { Buffer } from "node:buffer";
 import net from "node:net";
 import tls from "node:tls";
-
 import type { EmailDeliveryMessage, EmailDeliveryResult, EmailProvider } from "./email.types";
 
 type SmtpConfig = {

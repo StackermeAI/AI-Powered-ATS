@@ -11,7 +11,6 @@ import {
   reminderDispatchJob,
   resumeParseJob,
 } from "../jobs";
-
 import type { RegisteredJobDefinition } from "./job.types";
 
 type AnyRegisteredJobDefinition = RegisteredJobDefinition<any, unknown>;

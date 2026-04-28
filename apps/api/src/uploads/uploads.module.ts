@@ -1,5 +1,4 @@
 import { Module } from "@nestjs/common";
-
 import { BillingModule } from "../billing/billing.module";
 import { AiModule } from "../modules/ai/ai.module";
 import { UploadsController } from "./uploads.controller";

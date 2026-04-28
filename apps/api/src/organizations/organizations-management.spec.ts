@@ -1,6 +1,5 @@
 import { ForbiddenException } from "@nestjs/common";
 import { describe, expect, it, jest } from "@jest/globals";
-
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { OrganizationsService } from "./organizations.service";
 

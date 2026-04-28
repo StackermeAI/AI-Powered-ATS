@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { IBM_Plex_Sans, Space_Grotesk } from "next/font/google";
-
 import { AuthProvider } from "@/components/shared/auth-provider";
-
 import "./globals.css";
 
 const displayFont = Space_Grotesk({

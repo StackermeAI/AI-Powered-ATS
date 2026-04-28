@@ -1,5 +1,4 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-
 import { PrismaClient } from "@ai-powered-ats/db";
 
 @Injectable()

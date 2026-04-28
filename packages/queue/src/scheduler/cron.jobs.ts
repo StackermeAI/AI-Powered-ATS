@@ -1,5 +1,4 @@
 import type { Queue } from "bullmq";
-
 import { QUEUE_NAMES } from "../constants";
 import { EMAIL_DIGEST_JOB_NAME, type EmailJobData } from "../jobs/email.send.job";
 import { prepareBackgroundJobData } from "../jobs/job-metadata";

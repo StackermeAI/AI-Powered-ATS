@@ -12,7 +12,6 @@ import {
 import { UserRole } from "@ai-powered-ats/db";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { memoryStorage } from "multer";
-
 import { ORGANIZATION_MEMBER_ROLES } from "../auth/role.constants";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { CurrentUser } from "../common/decorators/current-user.decorator";

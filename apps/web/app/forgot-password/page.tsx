@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-
 import { requestPasswordReset } from "@/lib/auth-api";
 
 export default function ForgotPasswordPage() {

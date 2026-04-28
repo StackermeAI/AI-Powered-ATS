@@ -5,7 +5,6 @@ import {
   getObservabilityConfig,
   registerProcessErrorTracking,
 } from "@ai-powered-ats/observability";
-
 import { attachWorkerLifecycleTracking, closeJobEventTrackerResources } from "./job-event-tracker";
 import { createRedisClient, redisUrl } from "../connection";
 import { createEmailQueue, createMaintenanceQueue } from "../queues";

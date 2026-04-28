@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type Dispatch, type DragEvent, type SetStateAction, useMemo, useState } from "react";
-
 import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
 import {
   DASHBOARD_DATE_RANGE_OPTIONS,
@@ -31,7 +30,6 @@ import {
   type ApplicationStatus,
 } from "@/lib/applications";
 import { useApplications } from "@/hooks/useApplications";
-
 import { ApplicationStatusPill } from "./application-status-pill";
 
 const allStatuses = ["ALL", ...APPLICATION_STATUSES] as const;

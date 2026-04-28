@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-
 import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
 import { DataStateCard } from "@/components/shared/data-state-card";
 import { SkeletonBlock } from "@/components/shared/skeleton-block";

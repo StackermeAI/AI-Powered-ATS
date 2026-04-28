@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-
 import { ActivityLogPanel } from "@/components/activity/activity-log-panel";
 import { ApplicationStatusPill } from "@/components/applications/application-status-pill";
 import { NotesPanel } from "@/components/notes/notes-panel";

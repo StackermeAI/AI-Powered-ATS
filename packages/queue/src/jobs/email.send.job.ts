@@ -1,5 +1,4 @@
 import type { Job } from "bullmq";
-
 import { EmailDeliveryService, type EmailJobData } from "../email";
 import { QUEUE_NAMES } from "../constants";
 import type { RegisteredJobDefinition } from "../registry";

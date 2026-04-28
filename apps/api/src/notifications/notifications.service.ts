@@ -2,7 +2,6 @@ import { Injectable, NotFoundException, OnModuleDestroy } from "@nestjs/common";
 import { UserRole } from "@ai-powered-ats/db";
 import { createRedisClient } from "@ai-powered-ats/queue";
 import type { Redis } from "ioredis";
-
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
 

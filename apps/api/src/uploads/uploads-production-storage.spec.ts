@@ -1,7 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it, jest } from "@jest/globals";
 import { Prisma } from "@ai-powered-ats/db";
-
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { UploadsService } from "./uploads.service";
 

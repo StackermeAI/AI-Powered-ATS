@@ -3,7 +3,6 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import { ResumeService as AiResumeService } from "@ai-powered-ats/ai";
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
-
 import { ACCEPTED_RESUME_EXTENSIONS } from "./uploads.constants";
 
 type ResumeFileForParsing = {

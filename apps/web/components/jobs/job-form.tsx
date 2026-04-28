@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useState } from "react";
-
 import {
   EMPLOYMENT_TYPES,
   formatEmploymentType,

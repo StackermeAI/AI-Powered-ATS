@@ -5,7 +5,6 @@ import {
   metrics,
   sendQueueFailureAlert,
 } from "@ai-powered-ats/observability";
-
 import type { QueueName } from "../constants";
 import { createDeadLetterQueue, addDeadLetterJob } from "../queues/dead-letter.queue";
 import {

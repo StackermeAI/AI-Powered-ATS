@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-
 import { useAuthContext } from "@/components/shared/auth-provider";
 import { registerAccount } from "@/lib/auth-api";
 

@@ -1,6 +1,5 @@
 import type { ConnectionOptions, QueueOptions, WorkerOptions } from "bullmq";
 import Redis, { type RedisOptions } from "ioredis";
-
 import { queueConfig, type RedisRetryConfig } from "../config";
 
 function createRetryStrategy(retryConfig: RedisRetryConfig) {
