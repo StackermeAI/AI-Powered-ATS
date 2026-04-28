@@ -6,6 +6,7 @@ export const validationSchema = Joi.object({
     .valid("development", "test", "production")
     .default("development"),
   PORT: Joi.number().empty("").default(3001),
+  WEB_ORIGIN: Joi.string().empty("").uri({ scheme: [/https?/] }).optional(),
   JWT_SECRET: Joi.string().empty("").min(16).default("development-only-jwt-secret"),
   JWT_EXPIRES_IN: Joi.string().empty("").default("7d"),
   REDIS_URL: Joi.string().empty("").uri({ scheme: [/rediss?/] }).default("redis://127.0.0.1:6379"),

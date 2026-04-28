@@ -10,12 +10,10 @@ import {
 } from "react";
 
 import {
-  clearStoredSession,
   type DashboardSession,
   type DashboardUser,
-  readStoredSession,
-  writeStoredSession,
 } from "@/lib/auth";
+import { getCurrentSession, logoutSession } from "@/lib/auth-api";
 
 type AuthContextValue = {
   isAuthenticated: boolean;
@@ -23,7 +21,7 @@ type AuthContextValue = {
   user: DashboardUser | null;
   accessToken: string | null;
   signIn: (session: DashboardSession) => void;
-  signOut: () => void;
+  signOut: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -33,8 +31,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
-    setSession(readStoredSession());
-    setIsReady(true);
+    let isActive = true;
+
+    async function loadSession() {
+      try {
+        const currentSession = await getCurrentSession();
+
+        if (isActive) {
+          setSession(currentSession);
+        }
+      } catch {
+        if (isActive) {
+          setSession(null);
+        }
+      } finally {
+        if (isActive) {
+          setIsReady(true);
+        }
+      }
+    }
+
+    void loadSession();
+
+    return () => {
+      isActive = false;
+    };
   }, []);
 
   const value = useMemo<AuthContextValue>(
@@ -42,14 +63,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: session !== null,
       isReady,
       user: session?.user ?? null,
-      accessToken: session?.accessToken ?? null,
+      accessToken: session ? "cookie-session" : null,
       signIn: (nextSession) => {
         setSession(nextSession);
-        writeStoredSession(nextSession);
       },
-      signOut: () => {
-        setSession(null);
-        clearStoredSession();
+      signOut: async () => {
+        try {
+          await logoutSession();
+        } finally {
+          setSession(null);
+        }
       },
     }),
     [isReady, session],

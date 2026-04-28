@@ -132,8 +132,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
           <button
             className="auth-link-button dashboard-signout"
-            onClick={() => {
-              signOut();
+            onClick={async () => {
+              await signOut();
               router.push("/login");
             }}
             type="button"

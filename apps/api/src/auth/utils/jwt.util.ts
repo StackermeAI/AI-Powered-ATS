@@ -35,6 +35,10 @@ function parseExpiresIn(expiresIn: string) {
   return amount * multipliers[unit];
 }
 
+export function parseJwtExpiresInSeconds(expiresIn: string) {
+  return parseExpiresIn(expiresIn);
+}
+
 function createSignature(input: string, secret: string) {
   return createHmac("sha256", secret).update(input).digest("base64url");
 }

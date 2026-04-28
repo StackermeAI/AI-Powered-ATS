@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import {
   BadRequestException,
   ConflictException,
@@ -13,7 +15,7 @@ import { DEFAULT_JWT_EXPIRES_IN, DEFAULT_JWT_SECRET } from "./auth.constants";
 import { LoginDto } from "./dto/login.dto";
 import { RegisterDto } from "./dto/register.dto";
 import { hashPassword, verifyPassword } from "./utils/password.util";
-import { signJwt } from "./utils/jwt.util";
+import { parseJwtExpiresInSeconds, signJwt } from "./utils/jwt.util";
 
 type ValidatedRegisterInput = {
   email: string;
@@ -26,6 +28,11 @@ type ValidatedRegisterInput = {
 type ValidatedLoginInput = {
   email: string;
   password: string;
+};
+
+type SessionRecord = {
+  id: string;
+  user: User;
 };
 
 @Injectable()
@@ -80,19 +87,133 @@ export class AuthService {
     return this.buildAuthResponse(user);
   }
 
-  private buildAuthResponse(user: User) {
+  async getSession(sessionId: string, userId: string) {
+    const session = await this.findActiveSession(sessionId, userId);
+
+    if (!session) {
+      throw new UnauthorizedException("Session is no longer active");
+    }
+
+    return this.buildSessionResponse(session.user);
+  }
+
+  async refreshSession(sessionId: string, userId: string) {
+    const session = await this.findActiveSession(sessionId, userId);
+
+    if (!session) {
+      throw new UnauthorizedException("Session is no longer active");
+    }
+
+    const expiresIn = process.env.JWT_EXPIRES_IN ?? DEFAULT_JWT_EXPIRES_IN;
+    const expiresAt = new Date(Date.now() + parseJwtExpiresInSeconds(expiresIn) * 1000);
+
+    await this.prisma.$executeRaw`
+      UPDATE "AuthSession"
+      SET "expiresAt" = ${expiresAt}
+      WHERE "id" = ${session.id}
+    `;
+
     return {
-      accessToken: signJwt(
-        {
-          sub: user.id,
-          email: user.email,
-          role: user.role,
-          organizationId: user.organizationId,
-          name: user.name,
-        },
-        process.env.JWT_SECRET ?? DEFAULT_JWT_SECRET,
-        process.env.JWT_EXPIRES_IN ?? DEFAULT_JWT_EXPIRES_IN,
-      ),
+      accessToken: this.signSessionToken(session.user, session.id, expiresIn),
+      user: this.buildSessionResponse(session.user).user,
+    };
+  }
+
+  async revokeSession(sessionId: string | null) {
+    if (!sessionId) {
+      return;
+    }
+
+    await this.prisma.$executeRaw`
+      UPDATE "AuthSession"
+      SET "revokedAt" = ${new Date()}
+      WHERE "id" = ${sessionId} AND "revokedAt" IS NULL
+    `;
+  }
+
+  private async buildAuthResponse(user: User) {
+    const expiresIn = process.env.JWT_EXPIRES_IN ?? DEFAULT_JWT_EXPIRES_IN;
+    const sessionId = randomUUID();
+
+    await this.prisma.$executeRaw`
+      INSERT INTO "AuthSession" ("id", "userId", "expiresAt")
+      VALUES (${sessionId}, ${user.id}, ${new Date(Date.now() + parseJwtExpiresInSeconds(expiresIn) * 1000)})
+    `;
+
+    return {
+      accessToken: this.signSessionToken(user, sessionId, expiresIn),
+      user: this.buildSessionResponse(user).user,
+    };
+  }
+
+  private async findActiveSession(sessionId: string, userId: string): Promise<SessionRecord | null> {
+    const sessions = await this.prisma.$queryRaw<Array<{
+      sessionId: string;
+      userId: string;
+      name: string | null;
+      email: string;
+      passwordHash: string | null;
+      role: UserRole;
+      organizationId: string;
+      createdAt: Date;
+      updatedAt: Date;
+    }>>`
+      SELECT
+        "AuthSession"."id" AS "sessionId",
+        "User"."id" AS "userId",
+        "User"."name",
+        "User"."email",
+        "User"."passwordHash",
+        "User"."role",
+        "User"."organizationId",
+        "User"."createdAt",
+        "User"."updatedAt"
+      FROM "AuthSession"
+      INNER JOIN "User" ON "User"."id" = "AuthSession"."userId"
+      WHERE "AuthSession"."id" = ${sessionId}
+        AND "AuthSession"."userId" = ${userId}
+        AND "AuthSession"."revokedAt" IS NULL
+        AND "AuthSession"."expiresAt" > ${new Date()}
+      LIMIT 1
+    `;
+    const session = sessions[0];
+
+    if (!session) {
+      return null;
+    }
+
+    return {
+      id: session.sessionId,
+      user: {
+        id: session.userId,
+        name: session.name,
+        email: session.email,
+        passwordHash: session.passwordHash,
+        role: session.role,
+        organizationId: session.organizationId,
+        createdAt: session.createdAt,
+        updatedAt: session.updatedAt,
+      },
+    };
+  }
+
+  private signSessionToken(user: User, sessionId: string, expiresIn: string) {
+    return signJwt(
+      {
+        sub: user.id,
+        sessionId,
+        email: user.email,
+        role: user.role,
+        organizationId: user.organizationId,
+        name: user.name,
+      },
+      process.env.JWT_SECRET ?? DEFAULT_JWT_SECRET,
+      expiresIn,
+    );
+  }
+
+  private buildSessionResponse(user: User) {
+    return {
       user: this.usersService.toPublicUser(user),
     };
   }
