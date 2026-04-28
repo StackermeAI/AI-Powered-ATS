@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FormEvent, useMemo, useState } from "react";
-
+import { FormEvent, Suspense, useMemo, useState } from "react";
 import { acceptOrganizationInvitation } from "@/lib/organization-management";
 
-export default function AcceptInvitationPage() {
+function AcceptInvitationPageContent() {
   const searchParams = useSearchParams();
   const token = useMemo(() => searchParams.get("token") ?? "", [searchParams]);
   const [name, setName] = useState("");
@@ -100,5 +99,13 @@ export default function AcceptInvitationPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+export default function AcceptInvitationPage() {
+  return (
+    <Suspense fallback={null}>
+      <AcceptInvitationPageContent />
+    </Suspense>
   );
 }
