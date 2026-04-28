@@ -13,6 +13,7 @@ import type { Prisma } from "@ai-powered-ats/db";
 
 import { ActivityService } from "../activity/activity.service";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { BillingService } from "../billing/billing.service";
 import { EmbeddingContentService } from "../modules/ai/embedding-content.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { BullMqProducerService } from "../queue/bullmq-producer.service";
@@ -98,9 +99,11 @@ export class CandidatesService {
     private readonly activityService: ActivityService,
     private readonly bullMqProducerService: BullMqProducerService,
     private readonly embeddingContentService: EmbeddingContentService,
+    private readonly billingService: BillingService,
   ) {}
 
   async createCandidate(currentUser: AuthenticatedUser, createCandidateDto: CreateCandidateDto) {
+    await this.billingService.assertWithinLimit(currentUser.organizationId, "candidates");
     const input = this.validateCreateCandidateInput(createCandidateDto);
     const existingCandidate = await this.prisma.candidate.findFirst({
       where: {
@@ -539,6 +542,9 @@ export class CandidatesService {
     }
 
     const queryVector = await this.embeddingService.createEmbedding(normalizedQuery);
+    await this.billingService.recordAiAction(organizationId, 1, {
+      feature: "candidate-semantic-search",
+    });
     const candidateVectors = await this.prisma.embeddingVector.findMany({
       where: {
         organizationId,

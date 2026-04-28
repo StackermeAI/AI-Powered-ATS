@@ -25,6 +25,7 @@ Thumbs.db
 
 # turbo
 .turbo/
+.codex/
 
 # vscode
 .vscode/

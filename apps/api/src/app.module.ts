@@ -5,6 +5,7 @@ import { ActivityModule } from "./activity/activity.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
 import { ApplicationsModule } from "./applications/applications.module";
 import { AuthModule } from "./auth/auth.module";
+import { BillingModule } from "./billing/billing.module";
 import { CandidatesModule } from "./candidates/candidates.module";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
@@ -38,6 +39,7 @@ import { UsersModule } from "./users/users.module";
     ApplicationsModule,
     NotesModule,
     AuthModule,
+    BillingModule,
     UploadsModule,
   ],
   controllers: [],

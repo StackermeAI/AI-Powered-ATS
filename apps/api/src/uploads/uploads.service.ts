@@ -13,6 +13,7 @@ import type { Prisma } from "@ai-powered-ats/db";
 import type { StreamableFile } from "@nestjs/common";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { BillingService } from "../billing/billing.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { BullMqProducerService } from "../queue/bullmq-producer.service";
 import { CreateSignedResumeUploadDto } from "./dto/create-signed-resume-upload.dto";
@@ -120,6 +121,7 @@ export class UploadsService {
     private readonly prisma: PrismaService,
     private readonly uploadsStorageService: UploadsStorageService,
     private readonly bullMqProducerService: BullMqProducerService,
+    private readonly billingService: BillingService,
   ) {}
 
   getResumeUploadRules() {
@@ -134,6 +136,11 @@ export class UploadsService {
   ) {
     const candidate = await this.findOrganizationCandidateOrFail(candidateId, currentUser.organizationId);
     const validatedFile = this.validateResumeFile(file);
+    await this.billingService.assertWithinLimit(
+      currentUser.organizationId,
+      "storageBytes",
+      validatedFile.size,
+    );
     const applicationId = await this.validateApplicationLink(
       currentUser.organizationId,
       candidate.id,
@@ -161,6 +168,11 @@ export class UploadsService {
   ) {
     const candidate = await this.findOrganizationCandidateOrFail(candidateId, currentUser.organizationId);
     const metadata = this.validateSignedUploadMetadata(createSignedResumeUploadDto);
+    await this.billingService.assertWithinLimit(
+      currentUser.organizationId,
+      "storageBytes",
+      metadata.size,
+    );
     const applicationId = await this.validateApplicationLink(
       currentUser.organizationId,
       candidate.id,
@@ -185,6 +197,11 @@ export class UploadsService {
       currentUser.organizationId,
     );
     const validatedFile = this.validateResumeFile(file);
+    await this.billingService.assertWithinLimit(
+      currentUser.organizationId,
+      "storageBytes",
+      validatedFile.size,
+    );
 
     return this.persistResumeUpload({
       applicationId: application.id,
@@ -210,6 +227,11 @@ export class UploadsService {
       currentUser.organizationId,
     );
     const metadata = this.validateSignedUploadMetadata(createSignedResumeUploadDto);
+    await this.billingService.assertWithinLimit(
+      currentUser.organizationId,
+      "storageBytes",
+      metadata.size,
+    );
 
     return this.createSignedResumeUploadPlan({
       applicationId: application.id,
@@ -222,6 +244,11 @@ export class UploadsService {
   async uploadPublicApplicationResume(applicationId: string, file: UploadedResumeFile | undefined) {
     const application = await this.findPublishedApplicationOrFail(applicationId);
     const validatedFile = this.validateResumeFile(file);
+    await this.billingService.assertWithinLimit(
+      application.candidate.organizationId,
+      "storageBytes",
+      validatedFile.size,
+    );
 
     return this.persistResumeUpload({
       applicationId: application.id,
@@ -243,6 +270,11 @@ export class UploadsService {
   ) {
     const application = await this.findPublishedApplicationOrFail(applicationId);
     const metadata = this.validateSignedUploadMetadata(createSignedResumeUploadDto);
+    await this.billingService.assertWithinLimit(
+      application.candidate.organizationId,
+      "storageBytes",
+      metadata.size,
+    );
 
     return this.createSignedResumeUploadPlan({
       applicationId: application.id,

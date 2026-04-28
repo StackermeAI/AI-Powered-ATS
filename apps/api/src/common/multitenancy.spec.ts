@@ -27,12 +27,14 @@ function createJobsService(prisma: Record<string, unknown>) {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
 }
 
 function createCandidatesService(prisma: Record<string, unknown>) {
   return new CandidatesService(
     prisma as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,
@@ -57,7 +59,7 @@ function createNotesService(prisma: Record<string, unknown>) {
 }
 
 function createUploadsService(prisma: Record<string, unknown>) {
-  return new UploadsService(prisma as never, {} as never, {} as never);
+  return new UploadsService(prisma as never, {} as never, {} as never, {} as never);
 }
 
 describe("multi-tenancy boundaries", () => {
