@@ -1,5 +1,4 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-
 import type { JwtPayload } from "../types/jwt-payload.type";
 
 function encodeBase64Url(value: string) {

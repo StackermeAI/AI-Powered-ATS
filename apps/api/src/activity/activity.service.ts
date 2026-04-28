@@ -7,7 +7,6 @@ import {
   UserRole,
   Prisma,
 } from "@ai-powered-ats/db";
-
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";

@@ -1,5 +1,4 @@
 import { Module } from "@nestjs/common";
-
 import { EmailModule } from "../email/email.module";
 import { OrganizationsModule } from "../organizations/organizations.module";
 import { UsersModule } from "../users/users.module";

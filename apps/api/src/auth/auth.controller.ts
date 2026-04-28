@@ -1,5 +1,4 @@
 import { Body, Controller, Get, Post, Req, Res, UnauthorizedException } from "@nestjs/common";
-
 import { Public } from "../common/decorators/public.decorator";
 import { AuthService } from "./auth.service";
 import { clearAuthCookie, getAuthCookie, setAuthCookie } from "./auth-cookie.util";

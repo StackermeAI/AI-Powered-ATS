@@ -5,7 +5,6 @@ import {
   InterviewStatus,
   JobStatus,
 } from "@ai-powered-ats/db";
-
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { PrismaService } from "../prisma/prisma.service";
 import { QueueAnalyticsService } from "../queue/queue-analytics.service";

@@ -10,7 +10,6 @@ import type { ResumeParseResult } from "@ai-powered-ats/ai";
 import { EmbeddingEntityType } from "@ai-powered-ats/db";
 import type { Candidate } from "@ai-powered-ats/db";
 import type { Prisma } from "@ai-powered-ats/db";
-
 import { ActivityService } from "../activity/activity.service";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { BillingService } from "../billing/billing.service";

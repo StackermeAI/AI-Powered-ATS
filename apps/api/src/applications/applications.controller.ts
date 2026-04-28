@@ -1,6 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { UserRole } from "@ai-powered-ats/db";
-
 import { ORGANIZATION_MEMBER_ROLES } from "../auth/role.constants";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { Public } from "../common/decorators/public.decorator";
