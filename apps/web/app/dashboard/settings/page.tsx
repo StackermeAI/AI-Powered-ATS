@@ -1,7 +1,6 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-
 import { Button } from "@/components/shared/button";
 import { DataStateCard } from "@/components/shared/data-state-card";
 import { useAuth } from "@/hooks/useAuth";

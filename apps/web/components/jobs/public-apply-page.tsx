@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-
 import { ResumeUploadField, type ResumeUploadRules } from "@/components/shared/resume-upload-field";
 import {
   apiClient,

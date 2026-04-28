@@ -6,7 +6,6 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { JobStatus, type Job, type Prisma } from "@ai-powered-ats/db";
-
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { ActivityService } from "../activity/activity.service";
 import { BillingService } from "../billing/billing.service";

@@ -6,7 +6,6 @@ import {
   type Prisma,
 } from "@ai-powered-ats/db";
 import { EmbeddingService, type ResumeParseResult } from "@ai-powered-ats/ai";
-
 import { PrismaService } from "../../prisma/prisma.service";
 import { AiModuleService } from "./ai.service";
 import { EmbeddingContentService } from "./embedding-content.service";

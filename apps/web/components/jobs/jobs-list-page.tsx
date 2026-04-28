@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useState } from "react";
-
 import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
 import {
   DASHBOARD_DATE_RANGE_OPTIONS,
@@ -12,7 +11,6 @@ import {
 } from "@/lib/dashboard-filters";
 import { formatEmploymentType, formatRelativeUpdate, type JobStatus } from "@/lib/jobs";
 import { useJobs } from "@/hooks/useJobs";
-
 import { JobStatusPill } from "./job-status-pill";
 
 const statusFilterOptions: Array<"ALL" | JobStatus> = ["ALL", "DRAFT", "PUBLISHED", "CLOSED"];

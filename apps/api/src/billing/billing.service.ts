@@ -1,9 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createHmac, timingSafeEqual } from "node:crypto";
-
 import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
 import type { Prisma } from "@ai-powered-ats/db";
-
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { EmailService } from "../email/email.service";
 import { PrismaService } from "../prisma/prisma.service";

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-
 import {
   getDashboardAnalyticsJobs,
   type DashboardAnalyticsJobs,

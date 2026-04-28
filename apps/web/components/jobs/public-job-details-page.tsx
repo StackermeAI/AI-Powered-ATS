@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-
 import {
   formatEmploymentType,
   formatJobDate,

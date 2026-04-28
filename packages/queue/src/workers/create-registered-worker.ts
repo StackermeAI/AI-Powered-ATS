@@ -1,5 +1,4 @@
 import { Worker, type Job, type WorkerOptions } from "bullmq";
-
 import { createWorkerOptions } from "../connection";
 import type { QueueName } from "../constants";
 import { getRegisteredJob, getRegisteredJobs } from "../registry";

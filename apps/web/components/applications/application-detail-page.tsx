@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-
 import {
   canTransitionApplicationStage,
   DEFAULT_APPLICATION_PIPELINE,
@@ -20,7 +19,6 @@ import { ActivityLogPanel } from "@/components/activity/activity-log-panel";
 import { ApplicationStatusHistory } from "@/components/applications/application-status-history";
 import { useApplications } from "@/hooks/useApplications";
 import { NotesPanel } from "@/components/notes/notes-panel";
-
 import { ApplicationStatusPill } from "./application-status-pill";
 
 type ApplicationDetailPageProps = {

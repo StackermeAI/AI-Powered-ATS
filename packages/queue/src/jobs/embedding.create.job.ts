@@ -7,7 +7,6 @@ import {
   type EmbeddingVector,
 } from "@ai-powered-ats/db";
 import type { Job } from "bullmq";
-
 import { QUEUE_NAMES } from "../constants";
 import type { BackgroundJobData } from "./job-metadata";
 import type { RegisteredJobDefinition } from "../registry";

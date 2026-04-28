@@ -1,6 +1,5 @@
 import { ForbiddenException } from "@nestjs/common";
 import { describe, expect, it, jest } from "@jest/globals";
-
 import { BillingService } from "./billing.service";
 
 function mockResolved<T>(value: T) {

@@ -1,5 +1,4 @@
 import { SetMetadata } from "@nestjs/common";
-
 import { ORGANIZATION_ACCESS_KEY } from "../../auth/auth.constants";
 
 export type OrganizationAccessOptions = {

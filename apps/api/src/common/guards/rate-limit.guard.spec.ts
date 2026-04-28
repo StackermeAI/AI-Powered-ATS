@@ -1,6 +1,5 @@
 import { HttpException } from "@nestjs/common";
 import { describe, expect, it } from "@jest/globals";
-
 import { RateLimitGuard } from "./rate-limit.guard";
 
 function createContext(ip: string, path = "/api/auth/login") {

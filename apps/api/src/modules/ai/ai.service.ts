@@ -1,5 +1,4 @@
 import { Injectable } from "@nestjs/common";
-
 import loadEnvConfig from "../../config/env.config";
 
 export type AiConfigurationSnapshot = {

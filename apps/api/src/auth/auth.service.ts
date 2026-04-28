@@ -1,5 +1,4 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-
 import {
   BadRequestException,
   ConflictException,
@@ -7,7 +6,6 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { UserRole, type User } from "@ai-powered-ats/db";
-
 import { OrganizationsService } from "../organizations/organizations.service";
 import { EmailService } from "../email/email.service";
 import { PrismaService } from "../prisma/prisma.service";

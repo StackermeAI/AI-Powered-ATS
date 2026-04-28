@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-
 import { apiClient, getApiBaseUrl } from "@/lib/api-client";
 import type { CandidateProfile } from "@/lib/candidates";
 

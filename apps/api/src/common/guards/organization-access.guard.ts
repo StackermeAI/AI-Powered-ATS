@@ -1,6 +1,5 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-
 import { IS_PUBLIC_KEY, ORGANIZATION_ACCESS_KEY } from "../../auth/auth.constants";
 import type { AuthenticatedUser } from "../../auth/types/authenticated-user.type";
 import type { OrganizationAccessOptions } from "../decorators/organization-access.decorator";

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-
 import { Button } from "@/components/shared";
 import { useAuthContext } from "@/components/shared/auth-provider";
 import { loginWithPassword } from "@/lib/auth-api";

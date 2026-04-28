@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-
 import { useApplications } from "@/hooks/useApplications";
 import { useJobs } from "@/hooks/useJobs";
 import {
@@ -17,7 +16,6 @@ import {
   formatRelativeUpdate,
   type JobStatus,
 } from "@/lib/jobs";
-
 import { ApplicationStatusPill } from "../applications/application-status-pill";
 import { JobStatusPill } from "./job-status-pill";
 

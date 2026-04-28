@@ -1,5 +1,4 @@
 import { Module } from "@nestjs/common";
-
 import { ActivityModule } from "../activity/activity.module";
 import { BillingModule } from "../billing/billing.module";
 import { AiModule } from "../modules/ai/ai.module";

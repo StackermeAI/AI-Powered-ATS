@@ -5,7 +5,6 @@ import {
   prisma,
 } from "@ai-powered-ats/db";
 import type { Job } from "bullmq";
-
 import { addEmailJob, createDeadLetterQueue, createEmailQueue } from "../queues";
 import { createRedisClient } from "../connection/redis";
 import { getOrganizationAnalyticsCacheKey, getOrganizationAnalyticsCacheTtlSeconds } from "../analytics";

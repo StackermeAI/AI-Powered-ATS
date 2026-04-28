@@ -14,7 +14,6 @@ import {
   type Application,
   type Candidate,
 } from "@ai-powered-ats/db";
-
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { SemanticMatchingService } from "../modules/ai/semantic-matching.service";
 import { EmailService } from "../email/email.service";

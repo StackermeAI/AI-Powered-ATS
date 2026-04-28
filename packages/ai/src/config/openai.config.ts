@@ -1,5 +1,4 @@
 import { AiConfigurationError } from "../errors/openai.error";
-
 export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
 export const DEFAULT_OPENAI_EMBEDDING_MODEL = "text-embedding-3-small";
 export const DEFAULT_OPENAI_TIMEOUT_MS = 30_000;

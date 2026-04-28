@@ -1,5 +1,4 @@
 import { createHash, randomBytes } from "node:crypto";
-
 import {
   BadRequestException,
   ConflictException,
@@ -9,7 +8,6 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { UserRole, type Organization, type Prisma, type User } from "@ai-powered-ats/db";
-
 import { ActivityService } from "../activity/activity.service";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { BillingService } from "../billing/billing.service";

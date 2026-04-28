@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-
 import { useAuthContext } from "./auth-provider";
 
 export function ProtectedPage({ children }: { children: React.ReactNode }) {

@@ -1,7 +1,6 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { UserRole } from "@ai-powered-ats/db";
-
 import { IS_PUBLIC_KEY, ROLES_KEY } from "../../auth/auth.constants";
 import type { AuthenticatedUser } from "../../auth/types/authenticated-user.type";
 

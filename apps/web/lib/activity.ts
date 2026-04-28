@@ -4,7 +4,6 @@ import type {
   ActivityLogVisibility,
   ListActivityLogsInput,
 } from "../../../packages/types/src/activity";
-
 import { formatApplicationStatus } from "./applications";
 
 export type { ActivityActor, ActivityLog, ActivityLogVisibility, ListActivityLogsInput };
