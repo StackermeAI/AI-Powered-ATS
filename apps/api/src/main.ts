@@ -1,15 +1,20 @@
 import "./config/load-root-env";
-
 import { NestFactory } from "@nestjs/core";
-
+import { getObservabilityConfig, registerProcessErrorTracking } from "@ai-powered-ats/observability";
 import { validationSchema } from "./config/validation.schema";
+import { ApiExceptionFilter } from "./observability/api-exception.filter";
 import { AppModule } from "./app.module";
+import { NestStructuredLogger } from "./observability/nest-structured-logger";
 
 type SecurityHeadersResponse = {
   setHeader(name: string, value: string): void;
 };
 
 async function bootstrap() {
+  const observability = getObservabilityConfig({ ...process.env, OBSERVABILITY_SERVICE_NAME: "ai-powered-ats-api" });
+  process.env.OBSERVABILITY_SERVICE_NAME = observability.serviceName;
+  registerProcessErrorTracking({ runtime: "api", service: observability.serviceName });
+
   const { error, value } = validationSchema.validate(process.env, {
     abortEarly: false,
     allowUnknown: true,
@@ -20,9 +25,13 @@ async function bootstrap() {
     throw new Error(`Environment validation failed: ${error.message}`);
   }
 
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+  const app = await NestFactory.create(AppModule, {
+    logger: new NestStructuredLogger(),
+    rawBody: true,
+  });
 
   app.setGlobalPrefix("api");
+  app.useGlobalFilters(new ApiExceptionFilter());
   app.use((
     _request: unknown,
     response: SecurityHeadersResponse,

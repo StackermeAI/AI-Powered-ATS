@@ -1,4 +1,10 @@
 import type { Job, Worker } from "bullmq";
+import {
+  captureException,
+  createStructuredLogger,
+  metrics,
+  sendQueueFailureAlert,
+} from "@ai-powered-ats/observability";
 
 import type { QueueName } from "../constants";
 import { createDeadLetterQueue, addDeadLetterJob } from "../queues/dead-letter.queue";
@@ -20,6 +26,7 @@ type ManagedWorker = {
 };
 
 const deadLetterQueue = createDeadLetterQueue();
+const logger = createStructuredLogger({ component: "bullmq", runtime: "worker" });
 
 function normalizeErrorMessage(error: unknown) {
   if (error instanceof Error) {
@@ -89,9 +96,11 @@ async function persistJobLifecycleEvent(
     ...(input.result !== undefined ? { result: input.result } : {}),
   };
   const serializedPayload = stringifyEventPayload(eventPayload);
-  const logger = (input.level ?? "info") === "error" ? console.error : console.info;
-
-  logger(`[bullmq:event] ${serializedPayload}`);
+  if ((input.level ?? "info") === "error") {
+    logger.error("BullMQ lifecycle event", eventPayload, input.error);
+  } else {
+    logger.info("BullMQ lifecycle event", eventPayload);
+  }
 
   await Promise.allSettled([
     job.updateData(nextData),
@@ -99,6 +108,17 @@ async function persistJobLifecycleEvent(
   ]);
 
   if (input.status === "failed") {
+    metrics.counter("queue_job_failures_total", "Total failed queue jobs", {
+      job_name: job.name,
+      queue: queueName,
+    });
+    void captureException(input.error ?? new Error(`Job ${job.name} failed`), {
+      attemptsMade: nextStatus.attemptsMade,
+      jobId: job.id,
+      jobName: job.name,
+      queueName,
+      runtime: "worker",
+    });
     await maybeDeadLetterJob(job, nextData, input.error, timestamp);
   }
 }
@@ -117,6 +137,17 @@ async function maybeDeadLetterJob(
 ) {
   const retryLimit = getRetryLimit(job);
   const attemptsMade = job.attemptsMade + 1;
+  const failureReason = normalizeErrorMessage(error);
+
+  void sendQueueFailureAlert({
+    attemptsMade,
+    error: failureReason,
+    jobId: String(job.id ?? "unknown"),
+    jobName: job.name,
+    queueName: job.queueName,
+    retryLimit,
+    timestamp,
+  });
 
   if (attemptsMade < retryLimit) {
     return;
@@ -124,7 +155,6 @@ async function maybeDeadLetterJob(
 
   const metadata = extractBackgroundJobMetadata(nextData);
   const status = extractBackgroundJobStatusMetadata(nextData);
-  const failureReason = normalizeErrorMessage(error);
 
   await addDeadLetterJob(deadLetterQueue, {
     attemptsMade,
@@ -156,7 +186,7 @@ async function maybeDeadLetterJob(
 
 export function attachWorkerLifecycleTracking(entry: ManagedWorker) {
   entry.worker.on("ready", () => {
-    console.info(`[bullmq] ${entry.name} worker ready`);
+    logger.info("Worker ready", { worker: entry.name });
   });
 
   entry.worker.on("active", (job, previousStatus) => {
@@ -179,6 +209,11 @@ export function attachWorkerLifecycleTracking(entry: ManagedWorker) {
   });
 
   entry.worker.on("completed", (job, result) => {
+    metrics.counter("queue_jobs_completed_total", "Total completed queue jobs", {
+      job_name: job.name,
+      queue: job.queueName,
+      worker: entry.name,
+    });
     void persistJobLifecycleEvent(job, {
       progressPercent: 100,
       result,
@@ -195,7 +230,11 @@ export function attachWorkerLifecycleTracking(entry: ManagedWorker) {
   });
 
   entry.worker.on("error", (error) => {
-    console.error(`[bullmq] ${entry.name} worker error: ${normalizeErrorMessage(error)}`);
+    logger.error("Worker error", { worker: entry.name }, error);
+    void captureException(error, {
+      runtime: "worker",
+      worker: entry.name,
+    });
   });
 }
 

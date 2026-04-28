@@ -270,6 +270,7 @@ export class AuthService {
       userId: string;
       name: string | null;
       email: string;
+      emailVerifiedAt: Date | null;
       passwordHash: string | null;
       role: UserRole;
       organizationId: string;
@@ -281,6 +282,7 @@ export class AuthService {
         "User"."id" AS "userId",
         "User"."name",
         "User"."email",
+        "User"."emailVerifiedAt",
         "User"."passwordHash",
         "User"."role",
         "User"."organizationId",
@@ -306,6 +308,7 @@ export class AuthService {
         id: session.userId,
         name: session.name,
         email: session.email,
+        emailVerifiedAt: session.emailVerifiedAt,
         passwordHash: session.passwordHash,
         role: session.role,
         organizationId: session.organizationId,

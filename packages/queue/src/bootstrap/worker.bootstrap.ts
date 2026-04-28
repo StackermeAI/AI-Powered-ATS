@@ -1,4 +1,10 @@
 import type { Queue, Worker } from "bullmq";
+import {
+  captureException,
+  createStructuredLogger,
+  getObservabilityConfig,
+  registerProcessErrorTracking,
+} from "@ai-powered-ats/observability";
 
 import { attachWorkerLifecycleTracking, closeJobEventTrackerResources } from "./job-event-tracker";
 import { createRedisClient, redisUrl } from "../connection";
@@ -16,6 +22,18 @@ type ManagedWorker = {
   name: string;
   worker: Worker;
 };
+
+const observability = getObservabilityConfig({
+  ...process.env,
+  OBSERVABILITY_SERVICE_NAME: process.env.OBSERVABILITY_SERVICE_NAME || "ai-powered-ats-worker",
+});
+process.env.OBSERVABILITY_SERVICE_NAME = observability.serviceName;
+registerProcessErrorTracking({ runtime: "worker", service: observability.serviceName });
+
+const logger = createStructuredLogger({
+  runtime: "worker",
+  service: observability.serviceName,
+});
 
 export type WorkerBootstrap = {
   close: () => Promise<void>;
@@ -67,9 +85,10 @@ export async function startWorkerBootstrap(): Promise<WorkerBootstrap> {
     attachWorkerLifecycleTracking(entry);
   }
 
-  console.info(
-    `[bullmq] worker bootstrap started with ${managedWorkers.length} workers and scheduled jobs registered`,
-  );
+  logger.info("Worker bootstrap started", {
+    scheduledJobsRegistered: true,
+    workerCount: managedWorkers.length,
+  });
 
   return {
     queues: [emailQueue, maintenanceQueue],
@@ -95,15 +114,18 @@ export async function runWorkerBootstrap() {
     }
 
     shuttingDown = true;
-    console.info(`[bullmq] received ${signal}, closing workers`);
+    logger.info("Received shutdown signal, closing workers", { signal });
 
     try {
       await bootstrap.close();
-      console.info("[bullmq] workers closed");
+      logger.info("Workers closed");
       process.exit(0);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown error";
-      console.error(`[bullmq] failed to close workers cleanly: ${message}`);
+      logger.error("Failed to close workers cleanly", undefined, error);
+      void captureException(error, {
+        runtime: "worker",
+        signal,
+      });
       process.exit(1);
     }
   };
@@ -121,8 +143,8 @@ export async function runWorkerBootstrap() {
 
 if (require.main === module) {
   void runWorkerBootstrap().catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    console.error(`[bullmq] worker bootstrap failed: ${message}`);
+    logger.error("Worker bootstrap failed", undefined, error);
+    void captureException(error, { runtime: "worker" });
     process.exit(1);
   });
 }
