@@ -142,6 +142,21 @@ export class UploadsController {
     );
   }
 
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
+  @Post("resumes/:resumeId/complete")
+  completeSignedResumeUpload(
+    @Param("resumeId") resumeId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    return this.uploadsService.completeSignedResumeUpload(resumeId, currentUser);
+  }
+
+  @Public()
+  @Post("public/resumes/:resumeId/complete")
+  completePublicSignedResumeUpload(@Param("resumeId") resumeId: string) {
+    return this.uploadsService.completePublicSignedResumeUpload(resumeId);
+  }
+
   @Get("resumes/:resumeId/file")
   @Header("Cache-Control", "no-store")
   async downloadResumeFile(

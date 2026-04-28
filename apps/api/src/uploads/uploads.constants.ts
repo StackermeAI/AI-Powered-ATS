@@ -6,6 +6,7 @@ export const DEFAULT_RESUME_MAX_FILE_SIZE_MB = 5;
 export const DEFAULT_FILE_STORAGE_PROVIDER = "local";
 export const DEFAULT_S3_KEY_PREFIX = "ats";
 export const DEFAULT_S3_SIGNED_URL_EXPIRES_IN_SECONDS = 900;
+export const MAX_S3_SIGNED_URL_EXPIRES_IN_SECONDS = 3600;
 const BYTES_IN_MB = 1024 * 1024;
 
 export const ACCEPTED_RESUME_FORMATS = [
@@ -98,6 +99,18 @@ export function getS3KeyPrefix() {
   return prefix && prefix.length > 0 ? prefix : DEFAULT_S3_KEY_PREFIX;
 }
 
+export function getS3ServerSideEncryption(): "AES256" | "aws:kms" | undefined {
+  const value = process.env.S3_SERVER_SIDE_ENCRYPTION?.trim();
+
+  return value === "AES256" || value === "aws:kms" ? value : undefined;
+}
+
+export function getS3KmsKeyId() {
+  const value = process.env.S3_KMS_KEY_ID?.trim();
+
+  return value && value.length > 0 ? value : undefined;
+}
+
 export function getSignedUrlExpiresInSeconds() {
   const rawValue = process.env.S3_SIGNED_URL_EXPIRES_IN_SECONDS;
   const parsedValue =
@@ -109,5 +122,5 @@ export function getSignedUrlExpiresInSeconds() {
     return DEFAULT_S3_SIGNED_URL_EXPIRES_IN_SECONDS;
   }
 
-  return Math.floor(parsedValue);
+  return Math.min(Math.floor(parsedValue), MAX_S3_SIGNED_URL_EXPIRES_IN_SECONDS);
 }
