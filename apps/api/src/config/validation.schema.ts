@@ -29,7 +29,11 @@ export const validationSchema = Joi.object({
   STRIPE_PRO_PRICE_ID: Joi.string().trim().allow("").optional(),
   STRIPE_TEAM_PRICE_ID: Joi.string().trim().allow("").optional(),
   SEED_ADMIN_PASSWORD: Joi.string().min(8).optional(),
-  FILE_STORAGE_PROVIDER: Joi.string().empty("").valid("local", "s3").default("local"),
+  FILE_STORAGE_PROVIDER: Joi.when("NODE_ENV", {
+    is: "production",
+    then: Joi.string().empty("").valid("s3").required(),
+    otherwise: Joi.string().empty("").valid("local", "s3").default("local"),
+  }),
   UPLOAD_MAX_FILE_SIZE_MB: Joi.number().empty("").positive().default(5),
   UPLOAD_STORAGE_DIR: Joi.string().empty("").trim().default("storage/uploads"),
   S3_REGION: Joi.when("FILE_STORAGE_PROVIDER", {
@@ -55,5 +59,11 @@ export const validationSchema = Joi.object({
   S3_ENDPOINT: Joi.string().uri({ scheme: [/https?/] }).allow("").optional(),
   S3_FORCE_PATH_STYLE: Joi.boolean().empty("").default(false),
   S3_KEY_PREFIX: Joi.string().empty("").trim().default("ats"),
-  S3_SIGNED_URL_EXPIRES_IN_SECONDS: Joi.number().empty("").integer().positive().default(900),
+  S3_SERVER_SIDE_ENCRYPTION: Joi.string().empty("").valid("AES256", "aws:kms").optional(),
+  S3_KMS_KEY_ID: Joi.when("S3_SERVER_SIDE_ENCRYPTION", {
+    is: "aws:kms",
+    then: Joi.string().trim().required(),
+    otherwise: Joi.string().trim().allow("").optional(),
+  }),
+  S3_SIGNED_URL_EXPIRES_IN_SECONDS: Joi.number().empty("").integer().min(60).max(3600).default(900),
 });

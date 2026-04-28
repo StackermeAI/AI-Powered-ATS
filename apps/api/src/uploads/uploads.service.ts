@@ -64,6 +64,7 @@ export type SerializedUploadedResume = {
 };
 
 export type SignedResumeUploadPlan = SerializedUploadedResume & {
+  completeUrl: string;
   expiresAt: string;
   uploadHeaders: Record<string, string>;
   uploadMethod: "PUT";
@@ -237,6 +238,7 @@ export class UploadsService {
       applicationId: application.id,
       candidateId: application.candidateId,
       file: metadata,
+      isPublic: true,
       organizationId: application.candidate.organizationId,
     });
   }
@@ -290,6 +292,18 @@ export class UploadsService {
 
   async previewResumeFile(resumeId: string, currentUser: AuthenticatedUser) {
     return this.getResumeFileResponse(resumeId, currentUser, "inline");
+  }
+
+  async completeSignedResumeUpload(resumeId: string, currentUser: AuthenticatedUser) {
+    const resume = await this.findOrganizationPendingResumeOrFail(resumeId, currentUser.organizationId);
+
+    return this.completePendingSignedUpload(resume);
+  }
+
+  async completePublicSignedResumeUpload(resumeId: string) {
+    const resume = await this.findPublishedPendingResumeOrFail(resumeId);
+
+    return this.completePendingSignedUpload(resume);
   }
 
   private async getResumeFileResponse(
@@ -412,6 +426,48 @@ export class UploadsService {
     }
 
     return application;
+  }
+
+  private async findOrganizationPendingResumeOrFail(resumeId: string, organizationId: string) {
+    const resume = await this.prisma.resume.findFirst({
+      where: {
+        id: this.requireString(resumeId, "resumeId"),
+        candidate: {
+          organizationId,
+        },
+      },
+      include: {
+        candidate: true,
+      },
+    });
+
+    if (!resume) {
+      throw new NotFoundException("Resume not found");
+    }
+
+    return resume;
+  }
+
+  private async findPublishedPendingResumeOrFail(resumeId: string) {
+    const resume = await this.prisma.resume.findFirst({
+      where: {
+        id: this.requireString(resumeId, "resumeId"),
+        application: {
+          job: {
+            status: JobStatus.PUBLISHED,
+          },
+        },
+      },
+      include: {
+        candidate: true,
+      },
+    });
+
+    if (!resume) {
+      throw new NotFoundException("Resume not found");
+    }
+
+    return resume;
   }
 
   private validateResumeFile(file: UploadedResumeFile | undefined) {
@@ -537,6 +593,7 @@ export class UploadsService {
       originalName: string;
       size: number;
     };
+    isPublic?: boolean;
     organizationId: string;
   }) {
     const resumeId = randomUUID();
@@ -601,7 +658,44 @@ export class UploadsService {
       throw error;
     }
 
-    return this.serializeSignedUploadPlan(resume, signedUpload);
+    return this.serializeSignedUploadPlan(resume, signedUpload, Boolean(input.isPublic));
+  }
+
+  private async completePendingSignedUpload(resume: ResumeRecord & { candidate: { organizationId: string } }) {
+    const parseState = parseStoredResumeParseState(resume.parsedData);
+
+    if (parseState.status === "COMPLETED" || parseState.status === "PROCESSING" || parseState.status === "QUEUED") {
+      return this.serializeResume(resume);
+    }
+
+    if (parseState.status !== "PENDING_UPLOAD") {
+      throw new BadRequestException("Resume is not waiting for a signed upload");
+    }
+
+    const metadata = await this.uploadsStorageService.getObjectMetadata(resume.storagePath ?? "");
+
+    if (metadata.contentLength !== null && metadata.contentLength !== (resume.fileSizeBytes ?? 0)) {
+      throw new BadRequestException("Uploaded resume size does not match the signed upload plan");
+    }
+
+    if (
+      metadata.contentType &&
+      resume.mimeType &&
+      metadata.contentType.toLowerCase() !== resume.mimeType.toLowerCase()
+    ) {
+      throw new BadRequestException("Uploaded resume content type does not match the signed upload plan");
+    }
+
+    const updatedResume = await this.prisma.resume.update({
+      where: { id: resume.id },
+      data: {
+        parsedData: createStoredResumeParseState("QUEUED") as Prisma.InputJsonValue,
+      },
+    });
+
+    await this.enqueueResumeParseJob(resume.id);
+
+    return this.serializeResume(updatedResume);
   }
 
   private async validateApplicationLink(
@@ -789,9 +883,13 @@ export class UploadsService {
   private serializeSignedUploadPlan(
     resume: ResumeRecord,
     signedUpload: SignedUploadTarget,
+    isPublic: boolean,
   ): SignedResumeUploadPlan {
     return {
       ...this.serializeResume(resume),
+      completeUrl: isPublic
+        ? `/api/uploads/public/resumes/${resume.id}/complete`
+        : `/api/uploads/resumes/${resume.id}/complete`,
       expiresAt: signedUpload.expiresAt,
       uploadHeaders: signedUpload.headers,
       uploadMethod: signedUpload.method,

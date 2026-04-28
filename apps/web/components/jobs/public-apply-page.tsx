@@ -45,6 +45,7 @@ type UploadedResumeResponse = {
 };
 
 type SignedResumeUploadPlan = UploadedResumeResponse & {
+  completeUrl: string;
   uploadUrl: string;
   uploadMethod: "PUT";
   uploadHeaders: Record<string, string>;
@@ -267,7 +268,12 @@ export function PublicApplyPage({ jobId }: PublicApplyPageProps) {
               onProgress: (progressPercent) => setResumeUploadProgress(progressPercent),
             });
 
-            uploadedResume = signedUpload;
+            uploadedResume = await apiClient<UploadedResumeResponse>(
+              `${getApiBaseUrl().replace(/\/api$/, "")}${signedUpload.completeUrl}`,
+              {
+                method: "POST",
+              },
+            );
           } else {
             const formData = new FormData();
             formData.append(resumeUploadRules.fieldName, selectedResumeFile);

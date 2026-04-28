@@ -10,6 +10,7 @@ import {
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -22,6 +23,8 @@ import {
   getS3ForcePathStyle,
   getS3KeyPrefix,
   getS3Region,
+  getS3ServerSideEncryption,
+  getS3KmsKeyId,
   getSignedUrlExpiresInSeconds,
   getUploadsStorageRoot,
   type FileStorageProvider,
@@ -37,6 +40,11 @@ export type SignedUploadTarget = {
 export type SignedDownloadTarget = {
   expiresAt: string;
   url: string;
+};
+
+export type StoredObjectMetadata = {
+  contentLength: number | null;
+  contentType: string | null;
 };
 
 @Injectable()
@@ -84,6 +92,8 @@ export class UploadsStorageService {
           Bucket: this.getS3BucketNameOrThrow(),
           ContentType: input.contentType,
           Key: input.key,
+          ServerSideEncryption: getS3ServerSideEncryption(),
+          SSEKMSKeyId: getS3KmsKeyId(),
         }),
       );
 
@@ -125,6 +135,8 @@ export class UploadsStorageService {
         Bucket: this.getS3BucketNameOrThrow(),
         ContentType: input.contentType,
         Key: input.key,
+        ServerSideEncryption: getS3ServerSideEncryption(),
+        SSEKMSKeyId: getS3KmsKeyId(),
       }),
       { expiresIn },
     );
@@ -136,6 +148,30 @@ export class UploadsStorageService {
       },
       method: "PUT",
       url,
+    };
+  }
+
+  async getObjectMetadata(key: string): Promise<StoredObjectMetadata> {
+    if (this.getProvider() === "s3") {
+      const response = await this.getS3Client().send(
+        new HeadObjectCommand({
+          Bucket: this.getS3BucketNameOrThrow(),
+          Key: key,
+        }),
+      );
+
+      return {
+        contentLength: response.ContentLength ?? null,
+        contentType: response.ContentType ?? null,
+      };
+    }
+
+    const absolutePath = this.resolveLocalAbsolutePath(key);
+    await access(absolutePath);
+
+    return {
+      contentLength: null,
+      contentType: null,
     };
   }
 
@@ -215,7 +251,14 @@ export class UploadsStorageService {
   }
 
   private resolveLocalAbsolutePath(storagePath: string) {
-    return path.join(getUploadsStorageRoot(), ...storagePath.split("/"));
+    const root = getUploadsStorageRoot();
+    const absolutePath = path.resolve(root, ...storagePath.split("/"));
+
+    if (!absolutePath.startsWith(`${root}${path.sep}`) && absolutePath !== root) {
+      throw new BadRequestException("Invalid storage path");
+    }
+
+    return absolutePath;
   }
 
   private sanitizePathSegment(value: string) {
