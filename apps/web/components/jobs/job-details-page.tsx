@@ -69,11 +69,11 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
     [jobApplications],
   );
 
-  function updateStatus(nextStatus: JobStatus) {
+  async function updateStatus(nextStatus: JobStatus) {
     setIsUpdatingStatus(true);
 
     try {
-      setJobStatus(jobId, nextStatus);
+      await setJobStatus(jobId, nextStatus);
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -84,7 +84,7 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
       <div className="dashboard-page">
         <section className="section-card jobs-empty-state">
           <h2>Loading role details</h2>
-          <p>We&apos;re pulling the latest job data from the local recruiter workspace.</p>
+          <p>We&apos;re pulling the latest job data from the recruiter API.</p>
         </section>
       </div>
     );
@@ -95,7 +95,7 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
       <div className="dashboard-page">
         <section className="section-card jobs-empty-state">
           <h2>Job not found</h2>
-          <p>The role you&apos;re looking for is not in the current jobs workspace anymore.</p>
+          <p>The role you&apos;re looking for is not in the current recruiter workspace anymore.</p>
           <Link className="hero-primary" href="/dashboard/jobs">
             Back to jobs
           </Link>

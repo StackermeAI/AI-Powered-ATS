@@ -2,59 +2,137 @@
 
 import { useEffect, useState } from "react";
 
+import { apiClient, getApiBaseUrl } from "@/lib/api-client";
+import { getAccessToken } from "@/lib/auth";
 import {
-  JOBS_STORAGE_KEY,
-  createJobInStorage,
-  readJobsFromStorage,
-  setJobStatusInStorage,
   type CreateJobInput,
+  type Job,
   type JobStatus,
   type UpdateJobInput,
-  updateJobInStorage,
+  normalizeJobPayload,
+  normalizeJobs,
 } from "@/lib/jobs";
 
-export function useJobs() {
-  const [jobs, setJobs] = useState(readJobsFromStorage);
+type UseJobsOptions = {
+  publicOnly?: boolean;
+};
+
+function resolveErrorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "We could not load jobs right now.";
+}
+
+function getAuthenticatedHeaders(action: string) {
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    throw new Error(`Your session has expired. Sign in again to ${action}.`);
+  }
+
+  return {
+    Authorization: `Bearer ${accessToken}`,
+  };
+}
+
+export function useJobs(options: UseJobsOptions = {}) {
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadJobs() {
+    setIsLoading(true);
+
+    try {
+      const requestOptions = options.publicOnly
+        ? undefined
+        : {
+            headers: getAuthenticatedHeaders("load jobs"),
+          };
+      const nextJobs = await apiClient<Job[]>(
+        `${getApiBaseUrl()}/jobs${options.publicOnly ? "/public" : ""}`,
+        requestOptions,
+      );
+
+      const normalizedJobs = normalizeJobs(nextJobs);
+      setJobs(normalizedJobs);
+      setError(null);
+      return normalizedJobs;
+    } catch (loadError) {
+      setJobs([]);
+      setError(resolveErrorMessage(loadError));
+      return [];
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   useEffect(() => {
-    setJobs(readJobsFromStorage());
-    setIsLoading(false);
+    let isActive = true;
 
-    function handleStorage(event: StorageEvent) {
-      if (event.key && event.key !== JOBS_STORAGE_KEY) {
+    async function initializeJobs() {
+      const nextJobs = await loadJobs();
+
+      if (!isActive) {
         return;
       }
 
-      setJobs(readJobsFromStorage());
+      setJobs(nextJobs);
     }
 
-    window.addEventListener("storage", handleStorage);
+    void initializeJobs();
 
     return () => {
-      window.removeEventListener("storage", handleStorage);
+      isActive = false;
     };
-  }, []);
+  }, [options.publicOnly]);
 
   function refreshJobs() {
-    setJobs(readJobsFromStorage());
+    return loadJobs();
   }
 
-  function createJob(input: CreateJobInput) {
-    const job = createJobInStorage(input);
-    refreshJobs();
+  async function createJob(input: CreateJobInput) {
+    const job = await apiClient<Job>(`${getApiBaseUrl()}/jobs`, {
+      method: "POST",
+      headers: {
+        ...getAuthenticatedHeaders("create a job"),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(normalizeJobPayload(input)),
+    });
+    await refreshJobs();
     return job;
   }
 
-  function updateJob(jobId: string, input: UpdateJobInput) {
-    const job = updateJobInStorage(jobId, input);
-    refreshJobs();
+  async function updateJob(jobId: string, input: UpdateJobInput) {
+    const existingJob = jobs.find((entry) => entry.id === jobId);
+    const job = await apiClient<Job>(`${getApiBaseUrl()}/jobs/${jobId}`, {
+      method: "PATCH",
+      headers: {
+        ...getAuthenticatedHeaders("update this job"),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(normalizeJobPayload(input, existingJob)),
+    });
+    await refreshJobs();
     return job;
   }
 
-  function setJobStatus(jobId: string, status: JobStatus) {
-    const job = setJobStatusInStorage(jobId, status);
-    refreshJobs();
+  async function setJobStatus(jobId: string, status: JobStatus) {
+    const endpoint =
+      status === "PUBLISHED"
+        ? "publish"
+        : status === "DRAFT"
+          ? "unpublish"
+          : null;
+
+    if (!endpoint) {
+      throw new Error("Only draft and published job states can be changed from this view.");
+    }
+
+    const job = await apiClient<Job>(`${getApiBaseUrl()}/jobs/${jobId}/${endpoint}`, {
+      method: "POST",
+      headers: getAuthenticatedHeaders("update this job status"),
+    });
+    await refreshJobs();
     return job;
   }
 
@@ -65,6 +143,7 @@ export function useJobs() {
   return {
     jobs,
     isLoading,
+    error,
     refreshJobs,
     createJob,
     updateJob,

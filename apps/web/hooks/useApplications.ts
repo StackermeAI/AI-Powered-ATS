@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { getAccessToken } from "@/lib/auth";
 import {
+  type ApplyToJobInput,
   type ApplicationDetail,
   type ApplicationStage,
   type UpdateApplicationReviewInput,
@@ -113,6 +114,39 @@ export function useApplications() {
 
   async function refreshApplications() {
     return loadApplications();
+  }
+
+  async function createApplication(input: ApplyToJobInput) {
+    const accessToken = getAccessToken();
+
+    if (!accessToken) {
+      const authenticationError = new Error(
+        "Your session has expired. Sign in again before creating an application.",
+      );
+      setError(authenticationError.message);
+      throw authenticationError;
+    }
+
+    try {
+      const createdApplication = await apiClient<ApplicationDetail>(
+        `${getApiBaseUrl()}/applications/apply`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(input),
+        },
+      );
+
+      setApplications((current) => [createdApplication, ...current]);
+      setError(null);
+      return createdApplication;
+    } catch (createError) {
+      setError(resolveErrorMessage(createError));
+      throw createError;
+    }
   }
 
   async function updateApplicationStatus(applicationId: string, status: ApplicationStage) {
@@ -259,6 +293,7 @@ export function useApplications() {
     isLoading,
     error,
     refreshApplications,
+    createApplication,
     updateApplicationReview,
     updateApplicationStatus,
     getApplicationById,

@@ -5,11 +5,7 @@ import type {
   Resume,
 } from "../../../packages/types/src/candidate";
 
-import { LOCAL_ORGANIZATION_ID } from "./jobs";
-
 export type { Candidate, CandidateProfile, CreateCandidateInput, Resume };
-
-export const CANDIDATES_STORAGE_KEY = "ats-dashboard-candidates";
 
 const dateFormatter = new Intl.DateTimeFormat("en", {
   month: "short",
@@ -21,21 +17,6 @@ function sortCandidates(candidates: CandidateProfile[]) {
   return [...candidates].sort(
     (left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
   );
-}
-
-function ensureStorageSeed() {
-  if (typeof window === "undefined") {
-    return [] as CandidateProfile[];
-  }
-
-  const existing = window.localStorage.getItem(CANDIDATES_STORAGE_KEY);
-
-  if (!existing) {
-    window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify([]));
-    return [] as CandidateProfile[];
-  }
-
-  return null;
 }
 
 export function formatCandidateDate(timestamp: string) {
@@ -61,42 +42,6 @@ export function formatCandidateRelativeUpdate(timestamp: string) {
   }
 
   return `Updated ${formatCandidateDate(timestamp)}`;
-}
-
-export function readCandidatesFromStorage() {
-  const seededCandidates = ensureStorageSeed();
-
-  if (seededCandidates) {
-    return seededCandidates;
-  }
-
-  if (typeof window === "undefined") {
-    return [];
-  }
-
-  const rawValue = window.localStorage.getItem(CANDIDATES_STORAGE_KEY);
-
-  if (!rawValue) {
-    return [];
-  }
-
-  try {
-    const parsed = JSON.parse(rawValue) as CandidateProfile[];
-
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-
-    return sortCandidates(parsed.map((candidate) => normalizeCandidateProfile(candidate)));
-  } catch {
-    window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify([]));
-    return [];
-  }
-}
-
-function normalizeOptionalText(value?: string | null) {
-  const trimmedValue = value?.trim();
-  return trimmedValue ? trimmedValue : null;
 }
 
 function normalizeResume(resume: Resume, index: number, resumesLength: number): Resume {
@@ -126,7 +71,7 @@ function normalizeResume(resume: Resume, index: number, resumesLength: number): 
   };
 }
 
-function normalizeCandidateProfile(candidate: CandidateProfile): CandidateProfile {
+export function normalizeCandidateProfile(candidate: CandidateProfile): CandidateProfile {
   const normalizedResumes = [...(candidate.resumes ?? [])]
     .map((resume, index, resumes) => normalizeResume(resume, index, resumes.length))
     .sort((left, right) => {
@@ -149,45 +94,6 @@ function normalizeCandidateProfile(candidate: CandidateProfile): CandidateProfil
   };
 }
 
-function writeCandidatesToStorage(candidates: CandidateProfile[]) {
-  const nextCandidates = sortCandidates(candidates.map((candidate) => normalizeCandidateProfile(candidate)));
-  window.localStorage.setItem(CANDIDATES_STORAGE_KEY, JSON.stringify(nextCandidates));
-  return nextCandidates;
-}
-
-export function createCandidateInStorage(input: CreateCandidateInput) {
-  const candidates = readCandidatesFromStorage();
-  const fullName = input.fullName.trim();
-  const email = input.email.trim().toLowerCase();
-
-  if (!fullName) {
-    throw new Error("A candidate name is required.");
-  }
-
-  if (!email) {
-    throw new Error("A candidate email is required.");
-  }
-
-  const existingEmail = candidates.some((candidate) => candidate.email.toLowerCase() === email);
-
-  if (existingEmail) {
-    throw new Error("A candidate with this email already exists in the local workspace.");
-  }
-
-  const now = new Date().toISOString();
-  const newCandidate: CandidateProfile = {
-    id: typeof crypto !== "undefined" ? crypto.randomUUID() : `candidate-${Date.now()}`,
-    organizationId: LOCAL_ORGANIZATION_ID,
-    fullName,
-    email,
-    phone: normalizeOptionalText(input.phone),
-    headline: normalizeOptionalText(input.headline),
-    createdAt: now,
-    updatedAt: now,
-    resumes: [],
-    currentResume: null,
-  };
-
-  writeCandidatesToStorage([newCandidate, ...candidates]);
-  return newCandidate;
+export function normalizeCandidateProfiles(candidates: CandidateProfile[]) {
+  return sortCandidates(candidates.map((candidate) => normalizeCandidateProfile(candidate)));
 }

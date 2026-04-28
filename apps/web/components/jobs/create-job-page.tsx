@@ -17,7 +17,7 @@ export function CreateJobPage() {
     setIsSubmitting(true);
 
     try {
-      const job = createJob(input);
+      const job = await createJob(input);
       router.push(`/dashboard/jobs/${job.id}`);
     } finally {
       setIsSubmitting(false);

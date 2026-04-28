@@ -50,7 +50,7 @@ export function JobsListPage() {
     setBusyJobId(jobId);
 
     try {
-      setJobStatus(jobId, nextStatus);
+      await setJobStatus(jobId, nextStatus);
     } finally {
       setBusyJobId(null);
     }
@@ -156,7 +156,7 @@ export function JobsListPage() {
         {isLoading ? (
           <div className="jobs-empty-state">
             <h3>Loading jobs</h3>
-            <p>We&apos;re opening the local recruiter jobs workspace now.</p>
+            <p>We&apos;re opening the recruiter jobs workspace now.</p>
           </div>
         ) : filteredJobs.length === 0 ? (
           <div className="jobs-empty-state">

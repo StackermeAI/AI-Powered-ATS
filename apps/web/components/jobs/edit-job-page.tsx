@@ -25,7 +25,7 @@ export function EditJobPage({ jobId }: EditJobPageProps) {
     setIsSubmitting(true);
 
     try {
-      const updatedJob = updateJob(jobId, input);
+      const updatedJob = await updateJob(jobId, input);
       router.push(`/dashboard/jobs/${updatedJob.id}`);
     } finally {
       setIsSubmitting(false);
@@ -40,7 +40,7 @@ export function EditJobPage({ jobId }: EditJobPageProps) {
     setIsUpdatingStatus(true);
 
     try {
-      setJobStatus(job.id, job.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED");
+      await setJobStatus(job.id, job.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED");
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -62,7 +62,7 @@ export function EditJobPage({ jobId }: EditJobPageProps) {
       <div className="dashboard-page">
         <section className="section-card jobs-empty-state">
           <h2>Job not found</h2>
-          <p>This role is no longer available in the local jobs workspace.</p>
+          <p>This role is no longer available in the recruiter jobs workspace.</p>
           <Link className="hero-primary" href="/dashboard/jobs">
             Back to jobs
           </Link>
