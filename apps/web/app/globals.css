@@ -2414,6 +2414,77 @@ button:disabled {
   }
 }
 
+.settings-page {
+  display: grid;
+  gap: 18px;
+}
+
+.settings-card {
+  display: grid;
+  gap: 18px;
+}
+
+.settings-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+.settings-invite-form {
+  grid-template-columns: minmax(220px, 1.2fr) minmax(180px, 1fr) minmax(160px, 0.7fr) auto;
+}
+
+.settings-member-list {
+  display: grid;
+  gap: 12px;
+}
+
+.settings-member-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 220px) auto;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  background: rgba(255, 253, 248, 0.68);
+}
+
+.settings-member-card strong,
+.settings-member-card span {
+  display: block;
+}
+
+.settings-member-card span,
+.settings-empty {
+  color: var(--muted);
+}
+
+.settings-member-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.settings-notice {
+  border-color: rgba(58, 125, 92, 0.22);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+@media (max-width: 900px) {
+  .settings-invite-form,
+  .settings-member-card {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-member-actions {
+    justify-content: flex-start;
+  }
+}
+
 .billing-page {
   display: grid;
   gap: 18px;

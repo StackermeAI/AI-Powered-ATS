@@ -52,6 +52,13 @@ enum ActivityLogType {
   USER_UPDATED
 }
 
+enum OrganizationInvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
 enum ActivityLogVisibility {
   RECRUITER_VISIBLE
   ADMIN_VISIBLE
@@ -81,15 +88,20 @@ model Organization {
   id         String      @id @default(uuid())
   name       String
   slug       String      @unique
+  ownerId    String?
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
+  owner      User?       @relation("OrganizationOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   users      User[]
+  invitations OrganizationInvitation[]
   jobs       Job[]
   candidates Candidate[]
   embeddings EmbeddingVector[]
   activityLogs ActivityLog[]
   subscription OrganizationSubscription?
   usageEvents UsageEvent[]
+
+  @@index([ownerId])
 }
 
 model User {
@@ -102,9 +114,31 @@ model User {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ownedOrganizations Organization[] @relation("OrganizationOwner")
   authSessions   AuthSession[]
   notes          Note[]
   activityLogs   ActivityLog[]
+  sentOrganizationInvitations OrganizationInvitation[]
+}
+
+model OrganizationInvitation {
+  id             String                       @id @default(uuid())
+  organizationId String
+  email          String
+  role           UserRole                     @default(RECRUITER)
+  tokenHash      String                       @unique
+  invitedById    String?
+  status         OrganizationInvitationStatus @default(PENDING)
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  expiresAt      DateTime
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @updatedAt
+  organization   Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy      User?                        @relation(fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status, createdAt])
+  @@index([email])
 }
 
 model AuthSession {

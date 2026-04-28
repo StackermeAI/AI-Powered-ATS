@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import {
   BadRequestException,
@@ -21,7 +21,11 @@ import { QueueAdminService } from "../queue/queue-admin.service";
 import { UsersService, type SerializedUser } from "../users/users.service";
 import { slugify } from "../utils/slugify";
 import { AddOrganizationMemberDto } from "./dto/add-organization-member.dto";
+import { AcceptOrganizationInvitationDto } from "./dto/accept-organization-invitation.dto";
 import { CreateOrganizationDto } from "./dto/create-organization.dto";
+import { TransferOrganizationOwnerDto } from "./dto/transfer-organization-owner.dto";
+import { UpdateOrganizationMemberDto } from "./dto/update-organization-member.dto";
+import { UpdateOrganizationSettingsDto } from "./dto/update-organization-settings.dto";
 
 type PrismaClientLike = Prisma.TransactionClient | PrismaService;
 
@@ -29,12 +33,44 @@ export type SerializedOrganization = {
   id: string;
   name: string;
   slug: string;
+  ownerId: string | null;
   createdAt: string;
   updatedAt: string;
 };
 
 export type SerializedOrganizationDetails = SerializedOrganization & {
   members: SerializedUser[];
+  invitations: SerializedOrganizationInvitation[];
+};
+
+export type SerializedOrganizationInvitation = {
+  id: string;
+  email: string;
+  role: UserRole;
+  status: "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
+  invitedById: string | null;
+  expiresAt: string;
+  createdAt: string;
+  acceptedAt: string | null;
+  revokedAt: string | null;
+};
+
+type OrganizationInvitationRecord = {
+  id: string;
+  organizationId: string;
+  email: string;
+  role: UserRole;
+  tokenHash: string;
+  invitedById: string | null;
+  status: "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
+  acceptedAt: Date | null;
+  revokedAt: Date | null;
+  expiresAt: Date;
+  createdAt: Date;
+};
+
+type OrganizationOwnerRow = {
+  ownerId: string | null;
 };
 
 export type SerializedOrganizationJobFailureList = {
@@ -85,13 +121,21 @@ export class OrganizationsService {
         },
         transaction,
       );
+      await transaction.$executeRaw`
+        UPDATE "Organization"
+        SET "ownerId" = ${owner.id}
+        WHERE "id" = ${organization.id}
+      `;
       await this.billingService.ensureTrialSubscription(organization.id, transaction);
 
       return { organization, owner };
     });
 
     return {
-      organization: this.serializeOrganization(result.organization),
+      organization: this.serializeOrganization({
+        ...result.organization,
+        ownerId: result.owner.id,
+      }),
       owner: this.usersService.toPublicUser(result.owner),
     };
   }
@@ -127,8 +171,9 @@ export class OrganizationsService {
 
   async getOrganizationProfile(organizationId: string): Promise<SerializedOrganizationDetails> {
     const organization = await this.findOrganizationWithMembers(organizationId);
+    const invitations = await this.findOrganizationInvitations(organizationId);
 
-    return this.serializeOrganizationWithMembers(organization);
+    return this.serializeOrganizationWithMembers(organization, invitations);
   }
 
   async getOrganizationProfileById(
@@ -140,8 +185,9 @@ export class OrganizationsService {
     }
 
     const organization = await this.findOrganizationWithMembers(organizationId);
+    const invitations = await this.findOrganizationInvitations(organizationId);
 
-    return this.serializeOrganizationWithMembers(organization);
+    return this.serializeOrganizationWithMembers(organization, invitations);
   }
 
   async addMember(currentUser: AuthenticatedUser, addOrganizationMemberDto: AddOrganizationMemberDto) {
@@ -197,36 +243,289 @@ export class OrganizationsService {
       throw new ConflictException("That user already belongs to another organization");
     }
 
-    const temporaryPassword = input.password ?? this.generateTemporaryPassword();
-    const passwordHash = await hashPassword(temporaryPassword);
-    const member = await this.usersService.create({
-      email: input.email,
-      passwordHash,
-      name: input.name,
-      organizationId,
-      role: input.role,
+    const token = this.generateInvitationToken();
+    const tokenHash = this.hashInvitationToken(token);
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const invitation = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`
+        UPDATE "OrganizationInvitation"
+        SET "status" = 'REVOKED'::"OrganizationInvitationStatus",
+            "revokedAt" = ${new Date()},
+            "updatedAt" = ${new Date()}
+        WHERE "organizationId" = ${organizationId}
+          AND "email" = ${input.email}
+          AND "status" = 'PENDING'::"OrganizationInvitationStatus"
+      `;
+      await tx.$executeRaw`
+        INSERT INTO "OrganizationInvitation" (
+          "id",
+          "organizationId",
+          "email",
+          "role",
+          "tokenHash",
+          "invitedById",
+          "expiresAt",
+          "updatedAt"
+        )
+        VALUES (
+          ${this.generateId()},
+          ${organizationId},
+          ${input.email},
+          ${input.role}::"UserRole",
+          ${tokenHash},
+          ${currentUser.id},
+          ${expiresAt},
+          ${new Date()}
+        )
+      `;
+
+      return this.findInvitationByTokenHash(tokenHash, tx);
     });
     await this.enqueueOrganizationMemberInvite({
+      acceptUrl: this.getInvitationAcceptUrl(token),
       invitedByName: currentUser.name ?? null,
       organizationName: organization.name,
-      recipientEmail: member.email,
-      recipientName: member.name,
-      role: member.role,
-      temporaryPassword: input.password ? null : temporaryPassword,
+      recipientEmail: input.email,
+      recipientName: input.name,
+      role: input.role,
     });
     await this.activityService.logOrganizationMemberInvited({
       organizationId,
       actorId: currentUser.id,
-      memberId: member.id,
-      memberEmail: member.email,
-      memberName: member.name,
-      role: member.role,
+      memberId: invitation?.id ?? "",
+      memberEmail: input.email,
+      memberName: input.name,
+      role: input.role,
     });
 
     return {
-      member: this.usersService.toPublicUser(member),
-      temporaryPassword: input.password ? undefined : temporaryPassword,
+      invitation: invitation ? this.serializeInvitation(invitation) : null,
+      acceptUrl: this.getInvitationAcceptUrl(token),
     };
+  }
+
+  async acceptInvitation(acceptInvitationDto: AcceptOrganizationInvitationDto) {
+    const input = this.validateAcceptInvitationInput(acceptInvitationDto);
+    const tokenHash = this.hashInvitationToken(input.token);
+    const invitation = await this.findInvitationByTokenHash(tokenHash);
+
+    if (!invitation || invitation.status !== "PENDING") {
+      throw new NotFoundException("Invitation not found");
+    }
+
+    if (invitation.expiresAt.getTime() < Date.now()) {
+      await this.markInvitationExpired(invitation.id);
+      throw new BadRequestException("Invitation has expired");
+    }
+
+    const existingUser = await this.usersService.findByEmail(invitation.email);
+
+    if (existingUser) {
+      throw new ConflictException("An account with that email already exists");
+    }
+
+    await this.billingService.assertWithinLimit(invitation.organizationId, "users");
+    const passwordHash = await hashPassword(input.password);
+    const user = await this.prisma.$transaction(async (tx) => {
+      const createdUser = await this.usersService.create(
+        {
+          email: invitation.email,
+          passwordHash,
+          name: input.name,
+          organizationId: invitation.organizationId,
+          role: invitation.role,
+        },
+        tx,
+      );
+
+      await tx.$executeRaw`
+        UPDATE "OrganizationInvitation"
+        SET "status" = 'ACCEPTED'::"OrganizationInvitationStatus",
+            "acceptedAt" = ${new Date()},
+            "updatedAt" = ${new Date()}
+        WHERE "id" = ${invitation.id}
+      `;
+
+      return createdUser;
+    });
+
+    return {
+      member: this.usersService.toPublicUser(user),
+    };
+  }
+
+  async listInvitations(currentUser: AuthenticatedUser) {
+    const invitations = await this.findOrganizationInvitations(currentUser.organizationId);
+
+    return invitations.map((invitation) => this.serializeInvitation(invitation));
+  }
+
+  async updateSettings(
+    currentUser: AuthenticatedUser,
+    updateOrganizationSettingsDto: UpdateOrganizationSettingsDto,
+  ) {
+    const updateData = await this.validateUpdateSettingsInput(
+      updateOrganizationSettingsDto,
+      currentUser.organizationId,
+    );
+
+    if (Object.keys(updateData).length === 0) {
+      throw new BadRequestException("At least one organization setting must be provided");
+    }
+
+    const organization = await this.prisma.organization.update({
+      where: { id: currentUser.organizationId },
+      data: updateData,
+    });
+
+    return this.getOrganizationProfile(organization.id);
+  }
+
+  async updateMember(
+    currentUser: AuthenticatedUser,
+    userId: string,
+    updateMemberDto: UpdateOrganizationMemberDto,
+  ) {
+    const existingUser = await this.usersService.findByIdInOrganization(
+      this.requireString(userId, "userId"),
+      currentUser.organizationId,
+    );
+
+    if (!existingUser) {
+      throw new NotFoundException("User not found");
+    }
+
+    const ownerId = await this.resolveOwnerId(currentUser.organizationId);
+    const updateData = this.validateUpdateMemberInput(updateMemberDto);
+
+    if (Object.keys(updateData).length === 0) {
+      throw new BadRequestException("At least one member field must be provided");
+    }
+
+    if (existingUser.id === ownerId && updateData.role !== undefined && updateData.role !== UserRole.ADMIN) {
+      throw new ForbiddenException("Transfer ownership before changing the owner's admin role");
+    }
+
+    if (existingUser.id === currentUser.id && updateData.role !== undefined && updateData.role !== currentUser.role) {
+      throw new ForbiddenException("Admins cannot change their own role");
+    }
+
+    if (existingUser.role === UserRole.ADMIN && updateData.role !== undefined && updateData.role !== UserRole.ADMIN) {
+      await this.assertAnotherAdminExists(currentUser.organizationId, existingUser.id);
+    }
+
+    const updatedUser = await this.prisma.user.update({
+      where: { id: existingUser.id },
+      data: updateData,
+    });
+    await this.activityService.logUserUpdated({
+      organizationId: currentUser.organizationId,
+      actorId: currentUser.id,
+      targetUserId: updatedUser.id,
+      targetUserEmail: updatedUser.email,
+      targetUserName: updatedUser.name,
+      changedFields: Object.keys(updateData),
+      previousRole: existingUser.role,
+      nextRole: updatedUser.role,
+    });
+
+    return this.usersService.toPublicUser(updatedUser);
+  }
+
+  async removeMember(currentUser: AuthenticatedUser, userId: string) {
+    const normalizedUserId = this.requireString(userId, "userId");
+
+    if (normalizedUserId === currentUser.id) {
+      throw new ForbiddenException("You cannot remove yourself");
+    }
+
+    const existingUser = await this.usersService.findByIdInOrganization(
+      normalizedUserId,
+      currentUser.organizationId,
+    );
+
+    if (!existingUser) {
+      throw new NotFoundException("User not found");
+    }
+
+    const ownerId = await this.resolveOwnerId(currentUser.organizationId);
+
+    if (existingUser.id === ownerId) {
+      throw new ForbiddenException("Transfer ownership before removing the owner");
+    }
+
+    if (existingUser.role === UserRole.ADMIN) {
+      await this.assertAnotherAdminExists(currentUser.organizationId, existingUser.id);
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`
+        UPDATE "AuthSession"
+        SET "revokedAt" = ${new Date()}
+        WHERE "userId" = ${existingUser.id} AND "revokedAt" IS NULL
+      `;
+      await tx.user.delete({
+        where: { id: existingUser.id },
+      });
+    });
+
+    return { ok: true };
+  }
+
+  async transferOwner(
+    currentUser: AuthenticatedUser,
+    transferOwnerDto: TransferOrganizationOwnerDto,
+  ) {
+    const currentOwnerId = await this.resolveOwnerId(currentUser.organizationId);
+
+    if (currentOwnerId && currentOwnerId !== currentUser.id) {
+      throw new ForbiddenException("Only the organization owner can transfer ownership");
+    }
+
+    const nextOwnerId = this.requireString(transferOwnerDto?.userId, "userId");
+    const nextOwner = await this.usersService.findByIdInOrganization(
+      nextOwnerId,
+      currentUser.organizationId,
+    );
+
+    if (!nextOwner) {
+      throw new NotFoundException("User not found");
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: nextOwner.id },
+        data: { role: UserRole.ADMIN },
+      });
+      await tx.$executeRaw`
+        UPDATE "Organization"
+        SET "ownerId" = ${nextOwner.id}
+        WHERE "id" = ${currentUser.organizationId}
+      `;
+    });
+
+    return this.getOrganizationProfile(currentUser.organizationId);
+  }
+
+  async revokeInvitation(currentUser: AuthenticatedUser, invitationId: string) {
+    const invitation = await this.findOrganizationInvitationById(
+      currentUser.organizationId,
+      this.requireString(invitationId, "invitationId"),
+    );
+
+    if (!invitation || invitation.status !== "PENDING") {
+      throw new NotFoundException("Invitation not found");
+    }
+
+    await this.prisma.$executeRaw`
+      UPDATE "OrganizationInvitation"
+      SET "status" = 'REVOKED'::"OrganizationInvitationStatus",
+          "revokedAt" = ${new Date()},
+          "updatedAt" = ${new Date()}
+      WHERE "id" = ${invitation.id}
+    `;
+
+    return { ok: true };
   }
 
   private async findOrganizationById(organizationId: string): Promise<Organization> {
@@ -260,22 +559,25 @@ export class OrganizationsService {
     return organization;
   }
 
-  private serializeOrganization(organization: Organization): SerializedOrganization {
+  private serializeOrganization(organization: Organization & { ownerId?: string | null }): SerializedOrganization {
     return {
       id: organization.id,
       name: organization.name,
       slug: organization.slug,
+      ownerId: organization.ownerId ?? null,
       createdAt: organization.createdAt.toISOString(),
       updatedAt: organization.updatedAt.toISOString(),
     };
   }
 
   private serializeOrganizationWithMembers(
-    organization: Organization & { users: User[] },
+    organization: Organization & { users: User[]; ownerId?: string | null },
+    invitations: OrganizationInvitationRecord[],
   ): SerializedOrganizationDetails {
     return {
       ...this.serializeOrganization(organization),
       members: organization.users.map((user) => this.usersService.toPublicUser(user)),
+      invitations: invitations.map((invitation) => this.serializeInvitation(invitation)),
     };
   }
 
@@ -296,11 +598,55 @@ export class OrganizationsService {
       role: addOrganizationMemberDto?.role
         ? this.normalizeRole(addOrganizationMemberDto.role)
         : UserRole.RECRUITER,
-      password:
-        addOrganizationMemberDto?.password === undefined
-          ? undefined
-          : this.validatePassword(addOrganizationMemberDto.password),
     };
+  }
+
+  private validateAcceptInvitationInput(acceptInvitationDto: AcceptOrganizationInvitationDto) {
+    return {
+      token: this.requireString(acceptInvitationDto?.token, "token", 16),
+      name: this.optionalString(acceptInvitationDto?.name, "name", 2),
+      password: this.validatePassword(acceptInvitationDto?.password),
+    };
+  }
+
+  private async validateUpdateSettingsInput(
+    updateOrganizationSettingsDto: UpdateOrganizationSettingsDto,
+    organizationId: string,
+  ) {
+    const updateData: { name?: string; slug?: string } = {};
+
+    if (updateOrganizationSettingsDto.name !== undefined) {
+      updateData.name = this.requireString(updateOrganizationSettingsDto.name, "name", 2);
+    }
+
+    if (updateOrganizationSettingsDto.slug !== undefined) {
+      const slug = slugify(this.requireString(updateOrganizationSettingsDto.slug, "slug", 2));
+      const existing = await this.prisma.organization.findUnique({
+        where: { slug },
+      });
+
+      if (existing && existing.id !== organizationId) {
+        throw new ConflictException("That organization slug is already taken");
+      }
+
+      updateData.slug = slug;
+    }
+
+    return updateData;
+  }
+
+  private validateUpdateMemberInput(updateMemberDto: UpdateOrganizationMemberDto) {
+    const updateData: { name?: string | null; role?: UserRole } = {};
+
+    if (updateMemberDto.name !== undefined) {
+      updateData.name = this.optionalString(updateMemberDto.name, "name", 2);
+    }
+
+    if (updateMemberDto.role !== undefined) {
+      updateData.role = this.normalizeRole(updateMemberDto.role);
+    }
+
+    return updateData;
   }
 
   private async ensureUniqueSlug(baseSlug: string, client: PrismaClientLike) {
@@ -371,25 +717,158 @@ export class OrganizationsService {
     return this.requireString(value, fieldName, minLength);
   }
 
-  private generateTemporaryPassword() {
-    return `Temp${randomBytes(4).toString("hex")}9`;
+  private generateId() {
+    return randomBytes(16).toString("hex");
+  }
+
+  private generateInvitationToken() {
+    return randomBytes(32).toString("base64url");
+  }
+
+  private hashInvitationToken(token: string) {
+    return createHash("sha256").update(token).digest("hex");
   }
 
   private getAppLoginUrl() {
     return process.env.APP_BASE_URL?.trim() || "http://localhost:3000/login";
   }
 
+  private getInvitationAcceptUrl(token: string) {
+    const appBaseUrl = process.env.APP_BASE_URL?.trim() || "http://localhost:3000";
+
+    return `${appBaseUrl}/accept-invitation?token=${encodeURIComponent(token)}`;
+  }
+
   private async enqueueOrganizationMemberInvite(input: {
+    acceptUrl: string;
     invitedByName: string | null;
     organizationName: string;
     recipientEmail: string;
     recipientName: string | null;
     role: UserRole;
-    temporaryPassword: string | null;
   }) {
     await this.emailService.sendOrganizationMemberInvite({
       ...input,
       loginUrl: this.getAppLoginUrl(),
+      temporaryPassword: null,
     });
+  }
+
+  private async resolveOwnerId(organizationId: string) {
+    const rows = await this.prisma.$queryRaw<OrganizationOwnerRow[]>`
+      SELECT "ownerId"
+      FROM "Organization"
+      WHERE "id" = ${organizationId}
+      LIMIT 1
+    `;
+
+    return rows[0]?.ownerId ?? null;
+  }
+
+  private async assertAnotherAdminExists(organizationId: string, excludedUserId: string) {
+    const adminCount = await this.prisma.user.count({
+      where: {
+        organizationId,
+        role: UserRole.ADMIN,
+        id: {
+          not: excludedUserId,
+        },
+      },
+    });
+
+    if (adminCount === 0) {
+      throw new ForbiddenException("At least one other admin must remain in the organization");
+    }
+  }
+
+  private async findInvitationByTokenHash(
+    tokenHash: string,
+    client: PrismaClientLike = this.prisma,
+  ) {
+    const rows = await client.$queryRaw<OrganizationInvitationRecord[]>`
+      SELECT
+        "id",
+        "organizationId",
+        "email",
+        "role",
+        "tokenHash",
+        "invitedById",
+        "status",
+        "acceptedAt",
+        "revokedAt",
+        "expiresAt",
+        "createdAt"
+      FROM "OrganizationInvitation"
+      WHERE "tokenHash" = ${tokenHash}
+      LIMIT 1
+    `;
+
+    return rows[0] ?? null;
+  }
+
+  private async findOrganizationInvitationById(organizationId: string, invitationId: string) {
+    const rows = await this.prisma.$queryRaw<OrganizationInvitationRecord[]>`
+      SELECT
+        "id",
+        "organizationId",
+        "email",
+        "role",
+        "tokenHash",
+        "invitedById",
+        "status",
+        "acceptedAt",
+        "revokedAt",
+        "expiresAt",
+        "createdAt"
+      FROM "OrganizationInvitation"
+      WHERE "organizationId" = ${organizationId}
+        AND "id" = ${invitationId}
+      LIMIT 1
+    `;
+
+    return rows[0] ?? null;
+  }
+
+  private async findOrganizationInvitations(organizationId: string) {
+    return this.prisma.$queryRaw<OrganizationInvitationRecord[]>`
+      SELECT
+        "id",
+        "organizationId",
+        "email",
+        "role",
+        "tokenHash",
+        "invitedById",
+        "status",
+        "acceptedAt",
+        "revokedAt",
+        "expiresAt",
+        "createdAt"
+      FROM "OrganizationInvitation"
+      WHERE "organizationId" = ${organizationId}
+      ORDER BY "createdAt" DESC
+    `;
+  }
+
+  private async markInvitationExpired(invitationId: string) {
+    await this.prisma.$executeRaw`
+      UPDATE "OrganizationInvitation"
+      SET "status" = 'EXPIRED'::"OrganizationInvitationStatus",
+          "updatedAt" = ${new Date()}
+      WHERE "id" = ${invitationId}
+    `;
+  }
+
+  private serializeInvitation(invitation: OrganizationInvitationRecord): SerializedOrganizationInvitation {
+    return {
+      id: invitation.id,
+      email: invitation.email,
+      role: invitation.role,
+      status: invitation.status,
+      invitedById: invitation.invitedById,
+      expiresAt: invitation.expiresAt.toISOString(),
+      createdAt: invitation.createdAt.toISOString(),
+      acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
+      revokedAt: invitation.revokedAt?.toISOString() ?? null,
+    };
   }
 }

@@ -15,6 +15,7 @@ const recruiterNav = [
   { href: "/dashboard/interviews", icon: "I", title: "Interviews", description: "Scheduling and loops" },
   { href: "/dashboard/analytics", icon: "R", title: "Reports", description: "Signals and trends" },
   { href: "/dashboard/billing", icon: "B", title: "Billing", description: "Plan, usage, and portal" },
+  { href: "/dashboard/settings", icon: "S", title: "Settings", description: "Org and team controls" },
 ];
 
 const pageTitles: Record<string, { title: string; description: string }> = {
@@ -45,6 +46,10 @@ const pageTitles: Record<string, { title: string; description: string }> = {
   "/dashboard/billing": {
     title: "Billing",
     description: "Review plan status, usage limits, checkout, and billing portal access.",
+  },
+  "/dashboard/settings": {
+    title: "Organization Settings",
+    description: "Invite teammates, manage roles, transfer ownership, and update workspace settings.",
   },
 };
 
