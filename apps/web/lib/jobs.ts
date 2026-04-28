@@ -18,9 +18,6 @@ export {
   type UpdateJobInput,
 };
 
-export const JOBS_STORAGE_KEY = "ats-dashboard-jobs";
-export const LOCAL_ORGANIZATION_ID = "local-workspace";
-
 const dateFormatter = new Intl.DateTimeFormat("en", {
   month: "short",
   day: "numeric",
@@ -45,21 +42,6 @@ function normalizeJob(job: Job): Job {
     requiredSkills: job.requiredSkills ?? [],
     preferredSkills: job.preferredSkills ?? [],
   };
-}
-
-function ensureStorageSeed() {
-  if (typeof window === "undefined") {
-    return [] as Job[];
-  }
-
-  const existing = window.localStorage.getItem(JOBS_STORAGE_KEY);
-
-  if (!existing) {
-    window.localStorage.setItem(JOBS_STORAGE_KEY, JSON.stringify([]));
-    return [] as Job[];
-  }
-
-  return null;
 }
 
 export function formatEmploymentType(employmentType: EmploymentType | null) {
@@ -103,73 +85,11 @@ export function isPublishedJob(job: Job) {
   return job.status === "PUBLISHED";
 }
 
-export function readJobsFromStorage() {
-  const seededJobs = ensureStorageSeed();
-
-  if (seededJobs) {
-    return seededJobs;
-  }
-
-  if (typeof window === "undefined") {
-    return [];
-  }
-
-  const rawValue = window.localStorage.getItem(JOBS_STORAGE_KEY);
-
-  if (!rawValue) {
-    return [];
-  }
-
-  try {
-    const parsed = JSON.parse(rawValue) as Job[];
-
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-
-    return sortJobs(parsed.map((job) => normalizeJob(job)));
-  } catch {
-    window.localStorage.setItem(JOBS_STORAGE_KEY, JSON.stringify([]));
-    return [];
-  }
+export function normalizeJobs(jobs: Job[]) {
+  return sortJobs(jobs.map((job) => normalizeJob(job)));
 }
 
-export function readPublishedJobsFromStorage() {
-  return readJobsFromStorage().filter(isPublishedJob);
-}
-
-export function getPublishedJobById(jobId: string) {
-  return readPublishedJobsFromStorage().find((job) => job.id === jobId) ?? null;
-}
-
-function writeJobsToStorage(jobs: Job[]) {
-  const nextJobs = sortJobs(jobs);
-  window.localStorage.setItem(JOBS_STORAGE_KEY, JSON.stringify(nextJobs));
-  return nextJobs;
-}
-
-function slugify(value: string) {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-function getUniqueSlug(title: string, jobs: Job[], currentJobId?: string) {
-  const baseSlug = slugify(title) || "job-opening";
-  let nextSlug = baseSlug;
-  let index = 2;
-
-  while (jobs.some((job) => job.slug === nextSlug && job.id !== currentJobId)) {
-    nextSlug = `${baseSlug}-${index}`;
-    index += 1;
-  }
-
-  return nextSlug;
-}
-
-function normalizeJobPayload(input: CreateJobInput | UpdateJobInput, existingJob?: Job) {
+export function normalizeJobPayload(input: CreateJobInput | UpdateJobInput, existingJob?: Job) {
   const title = input.title?.trim() ?? existingJob?.title ?? "";
   const description = input.description?.trim() ?? existingJob?.description ?? "";
 
@@ -190,64 +110,4 @@ function normalizeJobPayload(input: CreateJobInput | UpdateJobInput, existingJob
       | null,
     description,
   };
-}
-
-export function createJobInStorage(input: CreateJobInput) {
-  const jobs = readJobsFromStorage();
-  const normalized = normalizeJobPayload(input);
-  const now = new Date().toISOString();
-  const newJob: Job = {
-    id: typeof crypto !== "undefined" ? crypto.randomUUID() : `job-${Date.now()}`,
-    organizationId: LOCAL_ORGANIZATION_ID,
-    slug: getUniqueSlug(input.slug?.trim() || normalized.title, jobs),
-    status: "DRAFT",
-    createdAt: now,
-    updatedAt: now,
-    experienceLevel: null,
-    requiredSkills: [],
-    preferredSkills: [],
-    ...normalized,
-  };
-
-  const normalizedJob = normalizeJob(newJob);
-  writeJobsToStorage([normalizedJob, ...jobs]);
-  return normalizedJob;
-}
-
-export function updateJobInStorage(jobId: string, input: UpdateJobInput) {
-  const jobs = readJobsFromStorage();
-  const job = jobs.find((entry) => entry.id === jobId);
-
-  if (!job) {
-    throw new Error("The selected job could not be found.");
-  }
-
-  const normalized = normalizeJobPayload(input, job);
-  const updatedJob: Job = {
-    ...job,
-    ...normalized,
-    slug: input.slug?.trim() ? getUniqueSlug(input.slug, jobs, job.id) : job.slug,
-    updatedAt: new Date().toISOString(),
-  };
-
-  writeJobsToStorage(jobs.map((entry) => (entry.id === jobId ? updatedJob : entry)));
-  return updatedJob;
-}
-
-export function setJobStatusInStorage(jobId: string, status: JobStatus) {
-  const jobs = readJobsFromStorage();
-  const job = jobs.find((entry) => entry.id === jobId);
-
-  if (!job) {
-    throw new Error("The selected job could not be found.");
-  }
-
-  const updatedJob: Job = {
-    ...job,
-    status,
-    updatedAt: new Date().toISOString(),
-  };
-
-  writeJobsToStorage(jobs.map((entry) => (entry.id === jobId ? updatedJob : entry)));
-  return updatedJob;
 }

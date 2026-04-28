@@ -19,7 +19,7 @@ function getLocationCount(jobs: Job[]) {
 }
 
 export function PublicJobsListPage() {
-  const { jobs, isLoading } = useJobs();
+  const { jobs, isLoading } = useJobs({ publicOnly: true });
   const [searchValue, setSearchValue] = useState("");
   const normalizedSearch = searchValue.trim().toLowerCase();
 

@@ -10,14 +10,9 @@ import {
   type ApplicationStage,
   type ApplicationStageTransitionMap,
   type ApplicationStatus,
+  type ApplyToJobInput,
   type UpdateApplicationReviewInput,
 } from "../../../packages/types/src/application";
-
-import {
-  CANDIDATES_STORAGE_KEY,
-  readCandidatesFromStorage,
-} from "./candidates";
-import { JOBS_STORAGE_KEY, readJobsFromStorage } from "./jobs";
 
 export {
   APPLICATION_STAGE_TRANSITIONS,
@@ -31,10 +26,10 @@ export {
   type ApplicationStage,
   type ApplicationStageTransitionMap,
   type ApplicationStatus,
+  type ApplyToJobInput,
   type UpdateApplicationReviewInput,
 };
 
-export const APPLICATIONS_STORAGE_KEY = "ats-dashboard-applications";
 export const APPLICATION_RANKING_OPTIONS = ["updated", "score", "semantic", "hybrid"] as const;
 
 export type ApplicationRankingOption = (typeof APPLICATION_RANKING_OPTIONS)[number];
@@ -49,21 +44,6 @@ function sortApplications<T extends Application>(applications: T[]) {
   return [...applications].sort(
     (left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
   );
-}
-
-function ensureStorageSeed() {
-  if (typeof window === "undefined") {
-    return [] as Application[];
-  }
-
-  const existing = window.localStorage.getItem(APPLICATIONS_STORAGE_KEY);
-
-  if (!existing) {
-    window.localStorage.setItem(APPLICATIONS_STORAGE_KEY, JSON.stringify([]));
-    return [] as Application[];
-  }
-
-  return null;
 }
 
 export function formatApplicationStatus(status: ApplicationStatus) {
@@ -155,119 +135,4 @@ export function sortApplicationsByRanking<T extends Application>(
 
     return new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime();
   });
-}
-
-export function readApplicationsFromStorage() {
-  const seededApplications = ensureStorageSeed();
-
-  if (seededApplications) {
-    return seededApplications;
-  }
-
-  if (typeof window === "undefined") {
-    return [];
-  }
-
-  const rawValue = window.localStorage.getItem(APPLICATIONS_STORAGE_KEY);
-
-  if (!rawValue) {
-    return [];
-  }
-
-  try {
-    const parsed = JSON.parse(rawValue) as Application[];
-
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-
-    return sortApplications(parsed.map((application) => normalizeApplication(application)));
-  } catch {
-    window.localStorage.setItem(APPLICATIONS_STORAGE_KEY, JSON.stringify([]));
-    return [];
-  }
-}
-
-function writeApplicationsToStorage(applications: Application[]) {
-  const nextApplications = sortApplications(applications);
-  window.localStorage.setItem(APPLICATIONS_STORAGE_KEY, JSON.stringify(nextApplications));
-  return nextApplications;
-}
-
-function normalizeApplication(application: Application): Application {
-  return {
-    ...application,
-    recruiterRating: application.recruiterRating ?? null,
-    recruiterEvaluationNotes: application.recruiterEvaluationNotes ?? null,
-    score: application.score ?? null,
-    semanticScore: application.semanticScore ?? null,
-    hybridScore: application.hybridScore ?? null,
-    scoreRecommendation: application.scoreRecommendation ?? null,
-    matchedSkills: application.matchedSkills ?? [],
-    missingSkills: application.missingSkills ?? [],
-    strengths: application.strengths ?? [],
-    gaps: application.gaps ?? [],
-    recommendationSummary: application.recommendationSummary ?? null,
-    recruiterSummary: application.recruiterSummary ?? null,
-    interviewKit: application.interviewKit ?? null,
-  };
-}
-
-export function readApplicationDetailsFromStorage() {
-  const applications = readApplicationsFromStorage();
-  const jobs = readJobsFromStorage();
-  const candidates = readCandidatesFromStorage();
-
-  return applications
-    .map((application) => {
-      const job = jobs.find((entry) => entry.id === application.jobId);
-      const candidate = candidates.find((entry) => entry.id === application.candidateId);
-
-      if (!job || !candidate) {
-        return null;
-      }
-
-      return {
-        ...application,
-        job,
-        candidate,
-      } satisfies ApplicationDetail;
-    })
-    .filter((application): application is ApplicationDetail => application !== null);
-}
-
-export function updateApplicationStatusInStorage(
-  applicationId: string,
-  status: ApplicationStage,
-) {
-  const applications = readApplicationsFromStorage();
-  const application = applications.find((entry) => entry.id === applicationId);
-
-  if (!application) {
-    throw new Error("The selected application could not be found.");
-  }
-
-  if (isTerminalApplicationStatus(application.status)) {
-    throw new Error("This application is already in a terminal state and can no longer be moved.");
-  }
-
-  if (!APPLICATION_STATUSES.includes(status)) {
-    throw new Error("The requested application stage is not valid.");
-  }
-
-  const updatedApplication: Application = {
-    ...application,
-    status,
-    updatedAt: new Date().toISOString(),
-  };
-
-  writeApplicationsToStorage(
-    applications.map((entry) => (entry.id === applicationId ? updatedApplication : entry)),
-  );
-
-  return updatedApplication;
-}
-
-export function getApplicationStorageKeys() {
-  return [APPLICATIONS_STORAGE_KEY, JOBS_STORAGE_KEY, CANDIDATES_STORAGE_KEY];
 }

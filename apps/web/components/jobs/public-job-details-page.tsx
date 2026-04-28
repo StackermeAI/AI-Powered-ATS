@@ -15,7 +15,7 @@ type PublicJobDetailsPageProps = {
 };
 
 export function PublicJobDetailsPage({ jobId }: PublicJobDetailsPageProps) {
-  const { jobs, isLoading } = useJobs();
+  const { jobs, isLoading } = useJobs({ publicOnly: true });
   const job = useMemo(
     () => jobs.find((entry) => entry.id === jobId && isPublishedJob(entry)) ?? null,
     [jobId, jobs],
