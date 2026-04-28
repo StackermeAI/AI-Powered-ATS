@@ -484,6 +484,7 @@ export class UploadsService {
       fileSizeBytes: file.size,
       mimeType: file.mimetype,
     });
+    this.validateResumeFileSignature(file.buffer, metadata.originalName);
 
     return {
       buffer: file.buffer,
@@ -846,6 +847,26 @@ export class UploadsService {
       originalName,
       size: input.fileSizeBytes,
     };
+  }
+
+  private validateResumeFileSignature(buffer: Buffer, fileName: string) {
+    const extension = path.extname(fileName).toLowerCase();
+
+    if (extension === ".pdf" && buffer.subarray(0, 4).toString("ascii") !== "%PDF") {
+      throw new BadRequestException("PDF resume content does not match the .pdf file extension");
+    }
+
+    if (extension === ".docx" && buffer.subarray(0, 2).toString("ascii") !== "PK") {
+      throw new BadRequestException("DOCX resume content does not match the .docx file extension");
+    }
+
+    if (extension === ".doc") {
+      const oleSignature = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+
+      if (!buffer.subarray(0, oleSignature.length).equals(oleSignature)) {
+        throw new BadRequestException("DOC resume content does not match the .doc file extension");
+      }
+    }
   }
 
   private canPreviewResumeMimeType(mimeType: string) {

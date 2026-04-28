@@ -4,7 +4,10 @@ import { Public } from "../common/decorators/public.decorator";
 import { AuthService } from "./auth.service";
 import { clearAuthCookie, getAuthCookie, setAuthCookie } from "./auth-cookie.util";
 import { LoginDto } from "./dto/login.dto";
+import { ConfirmPasswordResetDto } from "./dto/confirm-password-reset.dto";
 import { RegisterDto } from "./dto/register.dto";
+import { RequestPasswordResetDto } from "./dto/request-password-reset.dto";
+import { VerifyEmailDto } from "./dto/verify-email.dto";
 import { DEFAULT_JWT_SECRET } from "./auth.constants";
 import { verifyJwt } from "./utils/jwt.util";
 
@@ -62,6 +65,31 @@ export class AuthController {
     return {
       user: authResponse.user,
     };
+  }
+
+  @Public()
+  @Post("password-reset/request")
+  requestPasswordReset(@Body() requestPasswordResetDto: RequestPasswordResetDto) {
+    return this.authService.requestPasswordReset(requestPasswordResetDto);
+  }
+
+  @Public()
+  @Post("password-reset/confirm")
+  confirmPasswordReset(@Body() confirmPasswordResetDto: ConfirmPasswordResetDto) {
+    return this.authService.confirmPasswordReset(confirmPasswordResetDto);
+  }
+
+  @Public()
+  @Post("email/verify")
+  verifyEmail(@Body() verifyEmailDto: VerifyEmailDto) {
+    return this.authService.verifyEmail(verifyEmailDto);
+  }
+
+  @Post("email/resend-verification")
+  resendEmailVerification(@Req() request: AuthRequest) {
+    const payload = this.getCookiePayload(request);
+
+    return this.authService.resendEmailVerification(payload.sub);
   }
 
   @Public()

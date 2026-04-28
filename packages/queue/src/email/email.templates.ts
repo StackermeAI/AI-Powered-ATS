@@ -34,6 +34,16 @@ type InterviewReminderEmailPayload = {
   scheduledAt: string;
 };
 
+type PasswordResetEmailPayload = {
+  resetUrl: string;
+  recipientName: string | null;
+};
+
+type EmailVerificationPayload = {
+  verificationUrl: string;
+  recipientName: string | null;
+};
+
 type EmailJobBase = BackgroundJobData & {
   subject?: string;
   to: string;
@@ -59,6 +69,14 @@ export type EmailJobData =
   | {
       payload: InterviewReminderEmailPayload;
       template: "interview-reminder";
+    } & EmailJobBase
+  | {
+      payload: PasswordResetEmailPayload;
+      template: "password-reset";
+    } & EmailJobBase
+  | {
+      payload: EmailVerificationPayload;
+      template: "email-verification";
     } & EmailJobBase;
 
 export type RenderedEmailTemplate = {
@@ -215,6 +233,49 @@ function renderInterviewReminderEmail(
   return { html, subject, text };
 }
 
+function renderPasswordResetEmail(
+  data: Extract<EmailJobData, { template: "password-reset" }>,
+): RenderedEmailTemplate {
+  const recipientName = data.payload.recipientName ?? "there";
+  const subject = data.subject ?? "Reset your AI Powered ATS password";
+  const text = [
+    `Hi ${recipientName},`,
+    "",
+    "Use the link below to reset your password. This link expires soon and can only be used once.",
+    data.payload.resetUrl,
+    "",
+    "If you did not request this, you can ignore this email.",
+  ].join("\n");
+  const html = [
+    `<p>Hi ${escapeHtml(recipientName)},</p>`,
+    "<p>Use the link below to reset your password. This link expires soon and can only be used once.</p>",
+    `<p><a href="${escapeHtml(data.payload.resetUrl)}">Reset password</a></p>`,
+    "<p>If you did not request this, you can ignore this email.</p>",
+  ].join("");
+
+  return { html, subject, text };
+}
+
+function renderEmailVerificationEmail(
+  data: Extract<EmailJobData, { template: "email-verification" }>,
+): RenderedEmailTemplate {
+  const recipientName = data.payload.recipientName ?? "there";
+  const subject = data.subject ?? "Verify your AI Powered ATS email";
+  const text = [
+    `Hi ${recipientName},`,
+    "",
+    "Verify your email address to finish securing your account.",
+    data.payload.verificationUrl,
+  ].join("\n");
+  const html = [
+    `<p>Hi ${escapeHtml(recipientName)},</p>`,
+    "<p>Verify your email address to finish securing your account.</p>",
+    `<p><a href="${escapeHtml(data.payload.verificationUrl)}">Verify email</a></p>`,
+  ].join("");
+
+  return { html, subject, text };
+}
+
 export function renderEmailTemplate(data: EmailJobData): RenderedEmailTemplate {
   switch (data.template) {
     case "daily-digest":
@@ -227,6 +288,10 @@ export function renderEmailTemplate(data: EmailJobData): RenderedEmailTemplate {
       return renderApplicationStageUpdatedEmail(data);
     case "interview-reminder":
       return renderInterviewReminderEmail(data);
+    case "password-reset":
+      return renderPasswordResetEmail(data);
+    case "email-verification":
+      return renderEmailVerificationEmail(data);
     default:
       throw new Error(`Unsupported email template: ${(data as { template: string }).template}`);
   }

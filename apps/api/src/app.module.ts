@@ -7,6 +7,7 @@ import { ApplicationsModule } from "./applications/applications.module";
 import { AuthModule } from "./auth/auth.module";
 import { BillingModule } from "./billing/billing.module";
 import { CandidatesModule } from "./candidates/candidates.module";
+import { RateLimitGuard } from "./common/guards/rate-limit.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { OrganizationAccessGuard } from "./common/guards/organization-access.guard";
@@ -44,6 +45,10 @@ import { UsersModule } from "./users/users.module";
   ],
   controllers: [],
   providers: [
+    {
+      provide: APP_GUARD,
+      useClass: RateLimitGuard,
+    },
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,

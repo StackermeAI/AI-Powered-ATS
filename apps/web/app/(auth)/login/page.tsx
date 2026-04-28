@@ -143,6 +143,12 @@ function LoginPageContent() {
               Create one →
             </Link>
           </div>
+          <div className="auth-link-row login-link-row">
+            <span>Need a new password?</span>
+            <Link className="auth-link" href="/forgot-password">
+              Reset password
+            </Link>
+          </div>
         </div>
       </section>
     </main>
