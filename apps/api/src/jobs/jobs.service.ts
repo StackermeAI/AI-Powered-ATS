@@ -9,6 +9,7 @@ import { JobStatus, type Job, type Prisma } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
 import { ActivityService } from "../activity/activity.service";
+import { BillingService } from "../billing/billing.service";
 import { BullMqProducerService } from "../queue/bullmq-producer.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { slugify } from "../utils/slugify";
@@ -55,9 +56,11 @@ export class JobsService {
     private readonly activityService: ActivityService,
     private readonly jobParserService: JobParserService,
     private readonly bullMqProducerService: BullMqProducerService,
+    private readonly billingService: BillingService,
   ) {}
 
   async createJob(currentUser: AuthenticatedUser, createJobDto: CreateJobDto) {
+    await this.billingService.assertWithinLimit(currentUser.organizationId, "jobs");
     const input = await this.validateCreateJobInput(createJobDto, currentUser.organizationId);
     const parsedJob = await this.jobParserService.parseJobDescription(input.description);
     const job = await this.prisma.job.create({

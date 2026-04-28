@@ -2414,6 +2414,134 @@ button:disabled {
   }
 }
 
+.billing-page {
+  display: grid;
+  gap: 18px;
+}
+
+.billing-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.billing-hero-copy {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.billing-hero-copy h2,
+.billing-plan-card h3,
+.billing-loading-card h2 {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  letter-spacing: -0.03em;
+}
+
+.billing-hero-copy h2 {
+  font-size: clamp(2rem, 4vw, 2.8rem);
+}
+
+.billing-hero-copy p,
+.billing-plan-card p,
+.billing-loading-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.billing-hero-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.billing-usage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 18px;
+}
+
+.billing-usage-card {
+  min-height: 180px;
+}
+
+.billing-meter {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(20, 38, 29, 0.08);
+}
+
+.billing-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--success));
+}
+
+.billing-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.billing-plan-card {
+  display: grid;
+  align-content: space-between;
+  gap: 18px;
+  min-height: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  background: rgba(255, 253, 248, 0.68);
+}
+
+.billing-plan-card.is-current {
+  border-color: rgba(214, 107, 45, 0.36);
+  background: rgba(214, 107, 45, 0.08);
+}
+
+.billing-plan-card ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.billing-plan-card li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.billing-plan-card li strong {
+  color: var(--text);
+}
+
+.billing-plan-card li span {
+  color: var(--muted);
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+  .billing-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .billing-hero-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
 /* Redesign system layer */
 :focus-visible {
   outline: 0;

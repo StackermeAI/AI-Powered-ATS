@@ -16,7 +16,7 @@ async function bootstrap() {
     throw new Error(`Environment validation failed: ${error.message}`);
   }
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
 
   app.setGlobalPrefix("api");
   app.enableCors({

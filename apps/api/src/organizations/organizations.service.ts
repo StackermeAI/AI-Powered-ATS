@@ -12,6 +12,7 @@ import { UserRole, type Organization, type Prisma, type User } from "@ai-powered
 
 import { ActivityService } from "../activity/activity.service";
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { BillingService } from "../billing/billing.service";
 import { hashPassword } from "../auth/utils/password.util";
 import { EmailService } from "../email/email.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -53,6 +54,7 @@ export class OrganizationsService {
     private readonly emailService: EmailService,
     private readonly queueAdminService: QueueAdminService,
     private readonly queueAnalyticsService: QueueAnalyticsService,
+    private readonly billingService: BillingService,
   ) {}
 
   async createOrganizationWithOwner(createOrganizationDto: CreateOrganizationDto) {
@@ -83,6 +85,7 @@ export class OrganizationsService {
         },
         transaction,
       );
+      await this.billingService.ensureTrialSubscription(organization.id, transaction);
 
       return { organization, owner };
     });
@@ -182,6 +185,7 @@ export class OrganizationsService {
     }
 
     const organization = await this.findOrganizationById(organizationId);
+    await this.billingService.assertWithinLimit(organizationId, "users");
     const input = this.validateAddMemberInput(addOrganizationMemberDto);
     const existingUser = await this.usersService.findByEmail(input.email);
 

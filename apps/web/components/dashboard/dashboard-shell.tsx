@@ -14,6 +14,7 @@ const recruiterNav = [
   { href: "/dashboard/applications", icon: "A", title: "Applications", description: "Pipeline and stages" },
   { href: "/dashboard/interviews", icon: "I", title: "Interviews", description: "Scheduling and loops" },
   { href: "/dashboard/analytics", icon: "R", title: "Reports", description: "Signals and trends" },
+  { href: "/dashboard/billing", icon: "B", title: "Billing", description: "Plan, usage, and portal" },
 ];
 
 const pageTitles: Record<string, { title: string; description: string }> = {
@@ -40,6 +41,10 @@ const pageTitles: Record<string, { title: string; description: string }> = {
   "/dashboard/analytics": {
     title: "Hiring Analytics",
     description: "Read funnel health and recruiter performance without leaving the protected shell.",
+  },
+  "/dashboard/billing": {
+    title: "Billing",
+    description: "Review plan status, usage limits, checkout, and billing portal access.",
   },
 };
 
