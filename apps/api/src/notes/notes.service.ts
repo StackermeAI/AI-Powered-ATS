@@ -76,9 +76,7 @@ export class NotesService {
 
     const notes = await this.prisma.note.findMany({
       where: {
-        author: {
-          organizationId: currentUser.organizationId,
-        },
+        ...this.buildOrganizationNoteWhere(currentUser.organizationId),
         parentId: null,
         ...(filters.candidateId ? { candidateId: filters.candidateId } : {}),
         ...(filters.applicationId ? { applicationId: filters.applicationId } : {}),
@@ -277,9 +275,7 @@ export class NotesService {
     const note = await this.prisma.note.findFirst({
       where: {
         id,
-        author: {
-          organizationId,
-        },
+        ...this.buildOrganizationNoteWhere(organizationId),
       },
       ...noteDetailArgs,
     });
@@ -289,6 +285,31 @@ export class NotesService {
     }
 
     return note;
+  }
+
+  private buildOrganizationNoteWhere(organizationId: string): Prisma.NoteWhereInput {
+    return {
+      author: {
+        organizationId,
+      },
+      OR: [
+        {
+          candidate: {
+            organizationId,
+          },
+        },
+        {
+          application: {
+            candidate: {
+              organizationId,
+            },
+            job: {
+              organizationId,
+            },
+          },
+        },
+      ],
+    };
   }
 
   private serializeNote(note: NoteThreadRecord): SerializedNote {
