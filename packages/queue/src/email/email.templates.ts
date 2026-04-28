@@ -5,6 +5,7 @@ type DailyDigestEmailPayload = {
 };
 
 type OrganizationMemberInviteEmailPayload = {
+  acceptUrl?: string;
   invitedByName: string | null;
   loginUrl: string;
   organizationName: string;
@@ -114,10 +115,14 @@ function renderOrganizationMemberInviteEmail(
     `Hi ${recipientName},`,
     "",
     `${inviter} added you to ${data.payload.organizationName} as a ${data.payload.role}.`,
-    `Sign in here: ${data.payload.loginUrl}`,
+    data.payload.acceptUrl
+      ? `Accept invitation: ${data.payload.acceptUrl}`
+      : `Sign in here: ${data.payload.loginUrl}`,
     data.payload.temporaryPassword
       ? `Temporary password: ${data.payload.temporaryPassword}`
-      : "Use your existing password to sign in.",
+      : data.payload.acceptUrl
+        ? "Create your password when accepting the invitation."
+        : "Use your existing password to sign in.",
     "",
     "You can change your password after you sign in.",
   ].join("\n");
@@ -125,10 +130,14 @@ function renderOrganizationMemberInviteEmail(
   const html = [
     `<p>Hi ${escapeHtml(recipientName)},</p>`,
     `<p>${escapeHtml(inviter)} added you to <strong>${escapeHtml(data.payload.organizationName)}</strong> as a <strong>${escapeHtml(data.payload.role)}</strong>.</p>`,
-    `<p><a href="${escapeHtml(data.payload.loginUrl)}">Sign in to your account</a></p>`,
+    data.payload.acceptUrl
+      ? `<p><a href="${escapeHtml(data.payload.acceptUrl)}">Accept invitation</a></p>`
+      : `<p><a href="${escapeHtml(data.payload.loginUrl)}">Sign in to your account</a></p>`,
     data.payload.temporaryPassword
       ? `<p><strong>Temporary password:</strong> <code>${escapeHtml(data.payload.temporaryPassword)}</code></p>`
-      : "<p>Use your existing password to sign in.</p>",
+      : data.payload.acceptUrl
+        ? "<p>Create your password when accepting the invitation.</p>"
+        : "<p>Use your existing password to sign in.</p>",
     "<p>You can change your password after you sign in.</p>",
   ].join("");
 

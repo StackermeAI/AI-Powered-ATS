@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { UserRole } from "@ai-powered-ats/db";
 
 import { ORGANIZATION_MEMBER_ROLES } from "../auth/role.constants";
@@ -8,7 +8,11 @@ import { OrganizationAccess } from "../common/decorators/organization-access.dec
 import { Public } from "../common/decorators/public.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
 import { AddOrganizationMemberDto } from "./dto/add-organization-member.dto";
+import { AcceptOrganizationInvitationDto } from "./dto/accept-organization-invitation.dto";
 import { CreateOrganizationDto } from "./dto/create-organization.dto";
+import { TransferOrganizationOwnerDto } from "./dto/transfer-organization-owner.dto";
+import { UpdateOrganizationMemberDto } from "./dto/update-organization-member.dto";
+import { UpdateOrganizationSettingsDto } from "./dto/update-organization-settings.dto";
 import { OrganizationsService } from "./organizations.service";
 
 @Roles(...ORGANIZATION_MEMBER_ROLES)
@@ -21,6 +25,12 @@ export class OrganizationsController {
   @Post()
   createOrganization(@Body() createOrganizationDto: CreateOrganizationDto) {
     return this.organizationsService.createOrganizationWithOwner(createOrganizationDto);
+  }
+
+  @Public()
+  @Post("invitations/accept")
+  acceptInvitation(@Body() acceptInvitationDto: AcceptOrganizationInvitationDto) {
+    return this.organizationsService.acceptInvitation(acceptInvitationDto);
   }
 
   @Roles(UserRole.ADMIN, UserRole.RECRUITER, UserRole.HIRING_MANAGER)
@@ -83,6 +93,55 @@ export class OrganizationsController {
     @Body() addOrganizationMemberDto: AddOrganizationMemberDto,
   ) {
     return this.organizationsService.addMember(currentUser, addOrganizationMemberDto);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Get("me/invitations")
+  listInvitations(@CurrentUser() currentUser: AuthenticatedUser) {
+    return this.organizationsService.listInvitations(currentUser);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Patch("me/settings")
+  updateMyOrganizationSettings(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Body() updateOrganizationSettingsDto: UpdateOrganizationSettingsDto,
+  ) {
+    return this.organizationsService.updateSettings(currentUser, updateOrganizationSettingsDto);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Patch("me/members/:userId")
+  updateMember(
+    @Param("userId") userId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Body() updateMemberDto: UpdateOrganizationMemberDto,
+  ) {
+    return this.organizationsService.updateMember(currentUser, userId, updateMemberDto);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Delete("me/members/:userId")
+  removeMember(@Param("userId") userId: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    return this.organizationsService.removeMember(currentUser, userId);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Post("me/owner/transfer")
+  transferOwner(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Body() transferOwnerDto: TransferOrganizationOwnerDto,
+  ) {
+    return this.organizationsService.transferOwner(currentUser, transferOwnerDto);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Post("me/invitations/:invitationId/revoke")
+  revokeInvitation(
+    @Param("invitationId") invitationId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    return this.organizationsService.revokeInvitation(currentUser, invitationId);
   }
 
   @Roles(UserRole.ADMIN)

@@ -11,6 +11,7 @@ export class EmailService {
   constructor(private readonly bullMqProducerService: BullMqProducerService) {}
 
   async sendOrganizationMemberInvite(input: {
+    acceptUrl?: string;
     invitedByName: string | null;
     organizationName: string;
     recipientEmail: string;
@@ -26,7 +27,7 @@ export class EmailService {
         template: "organization-member-invite",
         payload: {
           invitedByName: input.invitedByName,
-          loginUrl: input.loginUrl,
+          loginUrl: input.acceptUrl ?? input.loginUrl,
           organizationName: input.organizationName,
           recipientName: input.recipientName,
           role: input.role,
