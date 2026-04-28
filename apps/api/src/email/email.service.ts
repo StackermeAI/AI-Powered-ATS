@@ -1,7 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import type { UserRole } from "@ai-powered-ats/db";
 import type { EmailJobData } from "@ai-powered-ats/queue";
-
 import { BullMqProducerService } from "../queue/bullmq-producer.service";
 
 @Injectable()

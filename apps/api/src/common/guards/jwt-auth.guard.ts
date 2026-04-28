@@ -1,6 +1,5 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-
 import { DEFAULT_JWT_SECRET, IS_PUBLIC_KEY } from "../../auth/auth.constants";
 import { getAuthCookie } from "../../auth/auth-cookie.util";
 import type { AuthenticatedUser } from "../../auth/types/authenticated-user.type";
@@ -20,7 +19,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly prisma: PrismaService,
-  ) {}
+  ) { }
 
   async canActivate(context: ExecutionContext) {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
