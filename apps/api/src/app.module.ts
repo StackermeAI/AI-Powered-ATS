@@ -1,6 +1,5 @@
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
-
 import { ActivityModule } from "./activity/activity.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
 import { ApplicationsModule } from "./applications/applications.module";
@@ -17,6 +16,7 @@ import { JobsModule } from "./jobs/jobs.module";
 import { AiModule } from "./modules/ai/ai.module";
 import { NotesModule } from "./notes/notes.module";
 import { NotificationsModule } from "./notifications/notifications.module";
+import { ObservabilityModule } from "./observability/observability.module";
 import { OrganizationsModule } from "./organizations/organizations.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { BullMqModule } from "./queue/bullmq.module";
@@ -27,6 +27,7 @@ import { UsersModule } from "./users/users.module";
   imports: [
     PrismaModule,
     BullMqModule,
+    ObservabilityModule,
     AiModule,
     EmailModule,
     HealthModule,

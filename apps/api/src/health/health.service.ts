@@ -1,8 +1,8 @@
 import { Injectable, OnModuleDestroy } from "@nestjs/common";
 import { bullConnection, createRedisClient, QUEUE_NAMES, type QueueName } from "@ai-powered-ats/queue";
 import { Prisma } from "@ai-powered-ats/db";
+import { getObservabilityConfig, metrics } from "@ai-powered-ats/observability";
 import { Queue } from "bullmq";
-
 import { PrismaService } from "../prisma/prisma.service";
 
 type HealthStatus = "ok" | "degraded" | "error";
@@ -44,6 +44,12 @@ type HealthResponse = {
   service: "api";
   timestamp: string;
   uptimeSeconds: number;
+  uptimeChecks: {
+    live: string;
+    metrics: string;
+    ready: string;
+    externalTargets: string[];
+  };
   checks: {
     api: BasicCheck;
     database: BasicCheck;
@@ -68,7 +74,7 @@ export class HealthService implements OnModuleDestroy {
   private redis?: ReturnType<typeof createRedisClient>;
   private queues?: Map<QueueName, Queue>;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async getHealth(): Promise<HealthResponse> {
     const [database, redis, workers] = await Promise.all([
@@ -82,6 +88,12 @@ export class HealthService implements OnModuleDestroy {
       service: "api",
       timestamp: new Date().toISOString(),
       uptimeSeconds: Math.round(process.uptime()),
+      uptimeChecks: {
+        live: "/api/health/live",
+        metrics: "/api/health/metrics",
+        ready: "/api/health/ready",
+        externalTargets: getObservabilityConfig().uptimeCheckUrls,
+      },
       checks: {
         api: {
           status: "ok",
@@ -169,6 +181,13 @@ export class HealthService implements OnModuleDestroy {
           } satisfies QueueHealth;
         }),
       );
+
+      for (const queue of queues) {
+        metrics.gauge("queue_jobs_waiting", "Queue jobs waiting", { queue: queue.name }, queue.counts.waiting);
+        metrics.gauge("queue_jobs_active", "Queue jobs active", { queue: queue.name }, queue.counts.active);
+        metrics.gauge("queue_jobs_failed", "Queue jobs failed", { queue: queue.name }, queue.counts.failed);
+        metrics.gauge("queue_jobs_delayed", "Queue jobs delayed", { queue: queue.name }, queue.counts.delayed);
+      }
 
       const summary = queues.reduce(
         (accumulator, queue) => {

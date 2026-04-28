@@ -7,6 +7,13 @@ export const validationSchema = Joi.object({
     .default("development"),
   PORT: Joi.number().empty("").default(3001),
   WEB_ORIGIN: Joi.string().empty("").uri({ scheme: [/https?/] }).optional(),
+  APP_RELEASE: Joi.string().trim().allow("").optional(),
+  OBSERVABILITY_ENVIRONMENT: Joi.string().trim().allow("").optional(),
+  OBSERVABILITY_SERVICE_NAME: Joi.string().trim().allow("").optional(),
+  SENTRY_DSN: Joi.string().trim().allow("").optional(),
+  SENTRY_SAMPLE_RATE: Joi.number().empty("").min(0).max(1).default(1),
+  QUEUE_FAILURE_ALERT_WEBHOOK_URL: Joi.string().uri({ scheme: [/https?/] }).allow("").optional(),
+  UPTIME_CHECK_URLS: Joi.string().trim().allow("").optional(),
   JWT_SECRET: Joi.when("NODE_ENV", {
     is: "production",
     then: Joi.string().min(32).required().invalid("development-only-jwt-secret"),
