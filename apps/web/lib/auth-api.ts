@@ -78,3 +78,33 @@ export async function registerAccount(input: {
 
   return buildDashboardSession(response);
 }
+
+export function requestPasswordReset(input: { email: string }) {
+  return apiClient<{ ok: true }>(`${getApiBaseUrl()}/auth/password-reset/request`, {
+    body: JSON.stringify(input),
+    headers: {
+      "Content-Type": "application/json",
+    },
+    method: "POST",
+  });
+}
+
+export function confirmPasswordReset(input: { token: string; password: string }) {
+  return apiClient<{ ok: true }>(`${getApiBaseUrl()}/auth/password-reset/confirm`, {
+    body: JSON.stringify(input),
+    headers: {
+      "Content-Type": "application/json",
+    },
+    method: "POST",
+  });
+}
+
+export function verifyEmail(input: { token: string }) {
+  return apiClient<{ ok: true }>(`${getApiBaseUrl()}/auth/email/verify`, {
+    body: JSON.stringify(input),
+    headers: {
+      "Content-Type": "application/json",
+    },
+    method: "POST",
+  });
+}

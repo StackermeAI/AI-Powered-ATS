@@ -83,6 +83,44 @@ export class EmailService {
     );
   }
 
+  async sendPasswordReset(input: {
+    recipientEmail: string;
+    recipientName: string | null;
+    resetUrl: string;
+  }) {
+    return this.enqueueTemplateEmail(
+      {
+        to: input.recipientEmail,
+        subject: "Reset your AI Powered ATS password",
+        template: "password-reset",
+        payload: {
+          recipientName: input.recipientName,
+          resetUrl: input.resetUrl,
+        },
+      } as never,
+      `password reset email for ${input.recipientEmail}`,
+    );
+  }
+
+  async sendEmailVerification(input: {
+    recipientEmail: string;
+    recipientName: string | null;
+    verificationUrl: string;
+  }) {
+    return this.enqueueTemplateEmail(
+      {
+        to: input.recipientEmail,
+        subject: "Verify your AI Powered ATS email",
+        template: "email-verification",
+        payload: {
+          recipientName: input.recipientName,
+          verificationUrl: input.verificationUrl,
+        },
+      } as never,
+      `email verification email for ${input.recipientEmail}`,
+    );
+  }
+
   async sendEmailJob(data: EmailJobData, contextDescription = `email ${data.template}`) {
     return this.enqueueTemplateEmail(data, contextDescription);
   }

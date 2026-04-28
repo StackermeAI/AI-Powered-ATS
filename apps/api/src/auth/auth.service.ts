@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import {
   BadRequestException,
@@ -9,11 +9,15 @@ import {
 import { UserRole, type User } from "@ai-powered-ats/db";
 
 import { OrganizationsService } from "../organizations/organizations.service";
+import { EmailService } from "../email/email.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { UsersService } from "../users/users.service";
 import { DEFAULT_JWT_EXPIRES_IN, DEFAULT_JWT_SECRET } from "./auth.constants";
 import { LoginDto } from "./dto/login.dto";
+import { ConfirmPasswordResetDto } from "./dto/confirm-password-reset.dto";
 import { RegisterDto } from "./dto/register.dto";
+import { RequestPasswordResetDto } from "./dto/request-password-reset.dto";
+import { VerifyEmailDto } from "./dto/verify-email.dto";
 import { hashPassword, verifyPassword } from "./utils/password.util";
 import { parseJwtExpiresInSeconds, signJwt } from "./utils/jwt.util";
 
@@ -35,12 +39,24 @@ type SessionRecord = {
   user: User;
 };
 
+type SecurityTokenType = "EMAIL_VERIFICATION" | "PASSWORD_RESET";
+
+type SecurityTokenRecord = {
+  id: string;
+  userId: string;
+  email: string;
+  name: string | null;
+  expiresAt: Date;
+  consumedAt: Date | null;
+};
+
 @Injectable()
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
     private readonly organizationsService: OrganizationsService,
+    private readonly emailService: EmailService,
   ) {}
 
   async register(registerDto: RegisterDto) {
@@ -61,7 +77,7 @@ export class AuthService {
         transaction,
       );
 
-      return this.usersService.create(
+      const createdUser = await this.usersService.create(
         {
           email: input.email,
           passwordHash,
@@ -71,7 +87,16 @@ export class AuthService {
         },
         transaction,
       );
+
+      await transaction.$executeRaw`
+        UPDATE "Organization"
+        SET "ownerId" = ${createdUser.id}
+        WHERE "id" = ${organization.id}
+      `;
+
+      return createdUser;
     });
+    await this.sendEmailVerification(user);
 
     return this.buildAuthResponse(user);
   }
@@ -84,7 +109,100 @@ export class AuthService {
       throw new UnauthorizedException("Invalid email or password");
     }
 
+    if (this.isEmailVerificationRequired() && !(await this.isUserEmailVerified(user.id))) {
+      throw new UnauthorizedException("Please verify your email before signing in");
+    }
+
     return this.buildAuthResponse(user);
+  }
+
+  async requestPasswordReset(requestPasswordResetDto: RequestPasswordResetDto) {
+    const email = this.normalizeEmail(requestPasswordResetDto?.email);
+    const user = await this.usersService.findByEmail(email);
+
+    if (!user) {
+      return { ok: true };
+    }
+
+    const token = await this.createSecurityToken(user.id, "PASSWORD_RESET", 60);
+    await this.emailService.sendPasswordReset({
+      recipientEmail: user.email,
+      recipientName: user.name,
+      resetUrl: this.buildAppUrl(`/reset-password?token=${encodeURIComponent(token)}`),
+    });
+
+    return { ok: true };
+  }
+
+  async confirmPasswordReset(confirmPasswordResetDto: ConfirmPasswordResetDto) {
+    const token = this.requireString(confirmPasswordResetDto?.token, "token", 16);
+    const password = this.validatePassword(confirmPasswordResetDto?.password);
+    const tokenRecord = await this.findValidSecurityToken(token, "PASSWORD_RESET");
+
+    if (!tokenRecord) {
+      throw new BadRequestException("Password reset token is invalid or expired");
+    }
+
+    const passwordHash = await hashPassword(password);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: tokenRecord.userId },
+        data: { passwordHash },
+      });
+      await tx.$executeRaw`
+        UPDATE "SecurityToken"
+        SET "consumedAt" = ${new Date()}
+        WHERE "id" = ${tokenRecord.id}
+      `;
+      await tx.$executeRaw`
+        UPDATE "AuthSession"
+        SET "revokedAt" = ${new Date()}
+        WHERE "userId" = ${tokenRecord.userId} AND "revokedAt" IS NULL
+      `;
+    });
+
+    return { ok: true };
+  }
+
+  async verifyEmail(verifyEmailDto: VerifyEmailDto) {
+    const token = this.requireString(verifyEmailDto?.token, "token", 16);
+    const tokenRecord = await this.findValidSecurityToken(token, "EMAIL_VERIFICATION");
+
+    if (!tokenRecord) {
+      throw new BadRequestException("Email verification token is invalid or expired");
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`
+        UPDATE "User"
+        SET "emailVerifiedAt" = ${new Date()}
+        WHERE "id" = ${tokenRecord.userId}
+      `;
+      await tx.$executeRaw`
+        UPDATE "SecurityToken"
+        SET "consumedAt" = ${new Date()}
+        WHERE "id" = ${tokenRecord.id}
+      `;
+    });
+
+    return { ok: true };
+  }
+
+  async resendEmailVerification(userId: string) {
+    const user = await this.usersService.findById(userId);
+
+    if (!user) {
+      throw new UnauthorizedException("User not found");
+    }
+
+    if (await this.isUserEmailVerified(user.id)) {
+      return { ok: true };
+    }
+
+    await this.sendEmailVerification(user);
+
+    return { ok: true };
   }
 
   async getSession(sessionId: string, userId: string) {
@@ -195,6 +313,82 @@ export class AuthService {
         updatedAt: session.updatedAt,
       },
     };
+  }
+
+  private async sendEmailVerification(user: User) {
+    const token = await this.createSecurityToken(user.id, "EMAIL_VERIFICATION", 24 * 60);
+
+    await this.emailService.sendEmailVerification({
+      recipientEmail: user.email,
+      recipientName: user.name,
+      verificationUrl: this.buildAppUrl(`/verify-email?token=${encodeURIComponent(token)}`),
+    });
+  }
+
+  private async createSecurityToken(userId: string, type: SecurityTokenType, ttlMinutes: number) {
+    const token = randomBytes(32).toString("base64url");
+    const tokenHash = this.hashToken(token);
+    const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);
+
+    await this.prisma.$executeRaw`
+      UPDATE "SecurityToken"
+      SET "consumedAt" = ${new Date()}
+      WHERE "userId" = ${userId}
+        AND "type" = ${type}::"SecurityTokenType"
+        AND "consumedAt" IS NULL
+    `;
+    await this.prisma.$executeRaw`
+      INSERT INTO "SecurityToken" ("id", "userId", "tokenHash", "type", "expiresAt")
+      VALUES (${randomUUID()}, ${userId}, ${tokenHash}, ${type}::"SecurityTokenType", ${expiresAt})
+    `;
+
+    return token;
+  }
+
+  private async findValidSecurityToken(token: string, type: SecurityTokenType) {
+    const rows = await this.prisma.$queryRaw<SecurityTokenRecord[]>`
+      SELECT
+        "SecurityToken"."id",
+        "SecurityToken"."userId",
+        "SecurityToken"."expiresAt",
+        "SecurityToken"."consumedAt",
+        "User"."email",
+        "User"."name"
+      FROM "SecurityToken"
+      INNER JOIN "User" ON "User"."id" = "SecurityToken"."userId"
+      WHERE "SecurityToken"."tokenHash" = ${this.hashToken(token)}
+        AND "SecurityToken"."type" = ${type}::"SecurityTokenType"
+        AND "SecurityToken"."consumedAt" IS NULL
+        AND "SecurityToken"."expiresAt" > ${new Date()}
+      LIMIT 1
+    `;
+
+    return rows[0] ?? null;
+  }
+
+  private async isUserEmailVerified(userId: string) {
+    const rows = await this.prisma.$queryRaw<Array<{ emailVerifiedAt: Date | null }>>`
+      SELECT "emailVerifiedAt"
+      FROM "User"
+      WHERE "id" = ${userId}
+      LIMIT 1
+    `;
+
+    return Boolean(rows[0]?.emailVerifiedAt);
+  }
+
+  private hashToken(token: string) {
+    return createHash("sha256").update(token).digest("hex");
+  }
+
+  private buildAppUrl(path: string) {
+    const baseUrl = process.env.APP_BASE_URL?.trim() || process.env.WEB_ORIGIN?.trim() || "http://localhost:3000";
+
+    return `${baseUrl}${path}`;
+  }
+
+  private isEmailVerificationRequired() {
+    return process.env.REQUIRE_EMAIL_VERIFICATION === "true";
   }
 
   private signSessionToken(user: User, sessionId: string, expiresIn: string) {
