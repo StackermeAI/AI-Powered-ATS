@@ -8,7 +8,7 @@ function mockResolved<T>(value: T) {
 }
 
 function createBillingService(prisma: Record<string, unknown>) {
-  return new BillingService(prisma as never, {} as never);
+  return new BillingService(prisma as never, {} as never, {} as never);
 }
 
 function createUsagePrisma(input?: {
