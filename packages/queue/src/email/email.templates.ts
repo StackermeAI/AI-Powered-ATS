@@ -2,6 +2,14 @@ import type { BackgroundJobData } from "../jobs/job-metadata";
 
 type DailyDigestEmailPayload = {
   generatedFor: string;
+  organizationName?: string;
+  dashboardUrl?: string;
+  metrics?: {
+    activeApplications: number;
+    candidates: number;
+    openJobs: number;
+    pendingReviews: number;
+  };
 };
 
 type OrganizationMemberInviteEmailPayload = {
@@ -18,6 +26,15 @@ type PublicApplicationConfirmationEmailPayload = {
   applicationId: string;
   candidateName: string;
   jobTitle: string;
+};
+
+type RecruiterApplicationNotificationPayload = {
+  applicationId: string;
+  applicationUrl: string;
+  candidateEmail: string;
+  candidateName: string;
+  jobTitle: string;
+  source: string | null;
 };
 
 type ApplicationStageUpdatedEmailPayload = {
@@ -44,6 +61,14 @@ type EmailVerificationPayload = {
   recipientName: string | null;
 };
 
+type BillingNoticePayload = {
+  billingUrl: string;
+  organizationName: string;
+  plan: string;
+  status: string;
+  currentPeriodEnd: string | null;
+};
+
 type EmailJobBase = BackgroundJobData & {
   subject?: string;
   to: string;
@@ -63,6 +88,10 @@ export type EmailJobData =
       template: "public-application-confirmation";
     } & EmailJobBase
   | {
+      payload: RecruiterApplicationNotificationPayload;
+      template: "recruiter-application-notification";
+    } & EmailJobBase
+  | {
       payload: ApplicationStageUpdatedEmailPayload;
       template: "application-stage-updated";
     } & EmailJobBase
@@ -77,6 +106,10 @@ export type EmailJobData =
   | {
       payload: EmailVerificationPayload;
       template: "email-verification";
+    } & EmailJobBase
+  | {
+      payload: BillingNoticePayload;
+      template: "billing-notice";
     } & EmailJobBase;
 
 export type RenderedEmailTemplate = {
@@ -109,15 +142,66 @@ function renderDailyDigestEmail(data: Extract<EmailJobData, { template: "daily-d
     "",
     `Generated for: ${data.payload.generatedFor}`,
     `Generated at: ${new Date().toISOString()}`,
+    data.payload.organizationName ? `Organization: ${data.payload.organizationName}` : null,
+    data.payload.metrics
+      ? [
+          "",
+          `Open jobs: ${data.payload.metrics.openJobs}`,
+          `Active applications: ${data.payload.metrics.activeApplications}`,
+          `Candidates: ${data.payload.metrics.candidates}`,
+          `Pending reviews: ${data.payload.metrics.pendingReviews}`,
+        ].join("\n")
+      : null,
+    data.payload.dashboardUrl ? `Dashboard: ${data.payload.dashboardUrl}` : null,
     "",
     "Queue-based digest delivery is active.",
-  ].join("\n");
+  ].filter((line): line is string => line !== null).join("\n");
 
   const html = [
     "<h1>Daily recruiter digest</h1>",
     `<p><strong>Generated for:</strong> ${escapeHtml(data.payload.generatedFor)}</p>`,
     `<p><strong>Generated at:</strong> ${escapeHtml(new Date().toISOString())}</p>`,
+    data.payload.organizationName
+      ? `<p><strong>Organization:</strong> ${escapeHtml(data.payload.organizationName)}</p>`
+      : "",
+    data.payload.metrics
+      ? [
+          "<ul>",
+          `<li><strong>Open jobs:</strong> ${data.payload.metrics.openJobs}</li>`,
+          `<li><strong>Active applications:</strong> ${data.payload.metrics.activeApplications}</li>`,
+          `<li><strong>Candidates:</strong> ${data.payload.metrics.candidates}</li>`,
+          `<li><strong>Pending reviews:</strong> ${data.payload.metrics.pendingReviews}</li>`,
+          "</ul>",
+        ].join("")
+      : "",
+    data.payload.dashboardUrl
+      ? `<p><a href="${escapeHtml(data.payload.dashboardUrl)}">Open dashboard</a></p>`
+      : "",
     "<p>Queue-based digest delivery is active.</p>",
+  ].join("");
+
+  return { html, subject, text };
+}
+
+function renderRecruiterApplicationNotificationEmail(
+  data: Extract<EmailJobData, { template: "recruiter-application-notification" }>,
+): RenderedEmailTemplate {
+  const subject = data.subject ?? `New application for ${data.payload.jobTitle}`;
+  const source = data.payload.source ?? "Career site";
+  const text = [
+    `New application for ${data.payload.jobTitle}`,
+    "",
+    `Candidate: ${data.payload.candidateName}`,
+    `Email: ${data.payload.candidateEmail}`,
+    `Source: ${source}`,
+    `Application: ${data.payload.applicationUrl}`,
+  ].join("\n");
+  const html = [
+    `<h1>New application for ${escapeHtml(data.payload.jobTitle)}</h1>`,
+    `<p><strong>Candidate:</strong> ${escapeHtml(data.payload.candidateName)}</p>`,
+    `<p><strong>Email:</strong> ${escapeHtml(data.payload.candidateEmail)}</p>`,
+    `<p><strong>Source:</strong> ${escapeHtml(source)}</p>`,
+    `<p><a href="${escapeHtml(data.payload.applicationUrl)}">Review application</a></p>`,
   ].join("");
 
   return { html, subject, text };
@@ -276,6 +360,30 @@ function renderEmailVerificationEmail(
   return { html, subject, text };
 }
 
+function renderBillingNoticeEmail(
+  data: Extract<EmailJobData, { template: "billing-notice" }>,
+): RenderedEmailTemplate {
+  const subject = data.subject ?? `Billing status changed: ${formatStatusLabel(data.payload.status)}`;
+  const periodEnd = data.payload.currentPeriodEnd ?? "Not set";
+  const text = [
+    `Billing update for ${data.payload.organizationName}`,
+    "",
+    `Plan: ${data.payload.plan}`,
+    `Status: ${data.payload.status}`,
+    `Current period ends: ${periodEnd}`,
+    `Billing: ${data.payload.billingUrl}`,
+  ].join("\n");
+  const html = [
+    `<h1>Billing update for ${escapeHtml(data.payload.organizationName)}</h1>`,
+    `<p><strong>Plan:</strong> ${escapeHtml(data.payload.plan)}</p>`,
+    `<p><strong>Status:</strong> ${escapeHtml(data.payload.status)}</p>`,
+    `<p><strong>Current period ends:</strong> ${escapeHtml(periodEnd)}</p>`,
+    `<p><a href="${escapeHtml(data.payload.billingUrl)}">Open billing</a></p>`,
+  ].join("");
+
+  return { html, subject, text };
+}
+
 export function renderEmailTemplate(data: EmailJobData): RenderedEmailTemplate {
   switch (data.template) {
     case "daily-digest":
@@ -284,6 +392,8 @@ export function renderEmailTemplate(data: EmailJobData): RenderedEmailTemplate {
       return renderOrganizationMemberInviteEmail(data);
     case "public-application-confirmation":
       return renderPublicApplicationConfirmationEmail(data);
+    case "recruiter-application-notification":
+      return renderRecruiterApplicationNotificationEmail(data);
     case "application-stage-updated":
       return renderApplicationStageUpdatedEmail(data);
     case "interview-reminder":
@@ -292,6 +402,8 @@ export function renderEmailTemplate(data: EmailJobData): RenderedEmailTemplate {
       return renderPasswordResetEmail(data);
     case "email-verification":
       return renderEmailVerificationEmail(data);
+    case "billing-notice":
+      return renderBillingNoticeEmail(data);
     default:
       throw new Error(`Unsupported email template: ${(data as { template: string }).template}`);
   }

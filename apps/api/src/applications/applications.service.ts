@@ -238,6 +238,7 @@ export class ApplicationsService {
       return nextApplication;
     });
     await this.enqueuePublicApplicationConfirmation(application);
+    await this.enqueueRecruiterApplicationNotification(application);
 
     return this.serializeApplicationDetail(application);
   }
@@ -1053,6 +1054,35 @@ export class ApplicationsService {
     });
   }
 
+  private async enqueueRecruiterApplicationNotification(application: ApplicationDetailRecord) {
+    const recipients = await this.prisma.user.findMany({
+      where: {
+        organizationId: application.job.organizationId,
+        role: {
+          in: ["ADMIN", "RECRUITER"],
+        },
+      },
+      select: {
+        email: true,
+      },
+    });
+    const applicationUrl = `${this.getAppBaseUrl()}/dashboard/applications/${application.id}`;
+
+    await Promise.all(
+      recipients.map((recipient) =>
+        this.emailService.sendRecruiterApplicationNotification({
+          applicationId: application.id,
+          applicationUrl,
+          candidateEmail: application.candidate.email,
+          candidateName: application.candidate.fullName,
+          jobTitle: application.job.title,
+          recipientEmail: recipient.email,
+          source: application.source,
+        }),
+      ),
+    );
+  }
+
   private async enqueueApplicationStageUpdatedEmail(
     previousApplication: ApplicationDetailRecord,
     nextApplication: ApplicationDetailRecord,
@@ -1065,5 +1095,9 @@ export class ApplicationsService {
       jobTitle: nextApplication.job.title,
       previousStatus: previousApplication.status,
     });
+  }
+
+  private getAppBaseUrl() {
+    return process.env.APP_BASE_URL?.trim() || process.env.WEB_ORIGIN?.trim() || "http://localhost:3000";
   }
 }

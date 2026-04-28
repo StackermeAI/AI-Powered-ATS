@@ -5,6 +5,7 @@ import { BadRequestException, ForbiddenException, Injectable, UnauthorizedExcept
 import type { Prisma } from "@ai-powered-ats/db";
 
 import type { AuthenticatedUser } from "../auth/types/authenticated-user.type";
+import { EmailService } from "../email/email.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   ACTIVE_BILLING_STATUSES,
@@ -60,6 +61,7 @@ export class BillingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly stripeBillingClient: StripeBillingClient,
+    private readonly emailService: EmailService,
   ) {}
 
   listPlans() {
@@ -273,6 +275,12 @@ export class BillingService {
         "stripeSubscriptionId" = ${subscriptionId},
         "updatedAt" = ${new Date()}
     `;
+    await this.sendBillingNotice({
+      currentPeriodEnd: null,
+      organizationId,
+      plan,
+      status: "ACTIVE",
+    });
   }
 
   private async applyStripeSubscription(subscription: StripeSubscription | undefined) {
@@ -304,6 +312,18 @@ export class BillingService {
         OR (${subscriptionId} IS NOT NULL AND "stripeSubscriptionId" = ${subscriptionId})
         OR (${customerId} IS NOT NULL AND "stripeCustomerId" = ${customerId})
     `;
+
+    const resolvedOrganizationId =
+      organizationId ?? (await this.findSubscriptionOrganizationId(subscriptionId, customerId));
+
+    if (resolvedOrganizationId) {
+      await this.sendBillingNotice({
+        currentPeriodEnd,
+        organizationId: resolvedOrganizationId,
+        plan,
+        status,
+      });
+    }
   }
 
   private async getUsageSnapshot(organizationId: string): Promise<UsageSnapshot> {
@@ -376,6 +396,62 @@ export class BillingService {
     `;
 
     return rows[0] ?? null;
+  }
+
+  private async findSubscriptionOrganizationId(
+    subscriptionId: string | null,
+    customerId: string | null,
+  ) {
+    const rows = await this.prisma.$queryRaw<Array<{ organizationId: string }>>`
+      SELECT "organizationId"
+      FROM "OrganizationSubscription"
+      WHERE (${subscriptionId} IS NOT NULL AND "stripeSubscriptionId" = ${subscriptionId})
+         OR (${customerId} IS NOT NULL AND "stripeCustomerId" = ${customerId})
+      LIMIT 1
+    `;
+
+    return rows[0]?.organizationId ?? null;
+  }
+
+  private async sendBillingNotice(input: {
+    currentPeriodEnd: Date | null;
+    organizationId: string;
+    plan: BillingPlan;
+    status: SubscriptionStatus;
+  }) {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: input.organizationId },
+      select: {
+        name: true,
+        users: {
+          where: {
+            role: "ADMIN",
+          },
+          select: {
+            email: true,
+          },
+        },
+      },
+    });
+
+    if (!organization) {
+      return;
+    }
+
+    const billingUrl = `${this.getAppBaseUrl()}/dashboard/billing`;
+
+    await Promise.all(
+      organization.users.map((user) =>
+        this.emailService.sendBillingNotice({
+          billingUrl,
+          currentPeriodEnd: input.currentPeriodEnd?.toISOString() ?? null,
+          organizationName: organization.name,
+          plan: input.plan,
+          recipientEmail: user.email,
+          status: input.status,
+        }),
+      ),
+    );
   }
 
   private getStripePriceId(plan: BillingPlan) {

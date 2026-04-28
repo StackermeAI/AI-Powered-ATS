@@ -59,6 +59,33 @@ export class EmailService {
     );
   }
 
+  async sendRecruiterApplicationNotification(input: {
+    applicationId: string;
+    applicationUrl: string;
+    candidateEmail: string;
+    candidateName: string;
+    jobTitle: string;
+    recipientEmail: string;
+    source: string | null;
+  }) {
+    return this.enqueueTemplateEmail(
+      {
+        to: input.recipientEmail,
+        subject: `New application for ${input.jobTitle}`,
+        template: "recruiter-application-notification",
+        payload: {
+          applicationId: input.applicationId,
+          applicationUrl: input.applicationUrl,
+          candidateEmail: input.candidateEmail,
+          candidateName: input.candidateName,
+          jobTitle: input.jobTitle,
+          source: input.source,
+        },
+      } as never,
+      `recruiter application notification for ${input.applicationId}`,
+    );
+  }
+
   async sendApplicationStageUpdated(input: {
     candidateEmail: string;
     candidateName: string;
@@ -118,6 +145,59 @@ export class EmailService {
         },
       } as never,
       `email verification email for ${input.recipientEmail}`,
+    );
+  }
+
+  async sendBillingNotice(input: {
+    billingUrl: string;
+    currentPeriodEnd: string | null;
+    organizationName: string;
+    plan: string;
+    recipientEmail: string;
+    status: string;
+  }) {
+    return this.enqueueTemplateEmail(
+      {
+        to: input.recipientEmail,
+        subject: `Billing status changed: ${input.status}`,
+        template: "billing-notice",
+        payload: {
+          billingUrl: input.billingUrl,
+          currentPeriodEnd: input.currentPeriodEnd,
+          organizationName: input.organizationName,
+          plan: input.plan,
+          status: input.status,
+        },
+      } as never,
+      `billing notice email for ${input.recipientEmail}`,
+    );
+  }
+
+  async sendDailyDigest(input: {
+    dashboardUrl: string;
+    generatedFor: string;
+    metrics: {
+      activeApplications: number;
+      candidates: number;
+      openJobs: number;
+      pendingReviews: number;
+    };
+    organizationName: string;
+    recipientEmail: string;
+  }) {
+    return this.enqueueTemplateEmail(
+      {
+        to: input.recipientEmail,
+        subject: `Daily recruiter digest for ${input.organizationName}`,
+        template: "daily-digest",
+        payload: {
+          dashboardUrl: input.dashboardUrl,
+          generatedFor: input.generatedFor,
+          metrics: input.metrics,
+          organizationName: input.organizationName,
+        },
+      } as never,
+      `daily digest email for ${input.recipientEmail}`,
     );
   }
 
