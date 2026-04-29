@@ -40,6 +40,20 @@ export class JobsController {
     return this.jobsService.listJobs(currentUser, listJobsDto);
   }
 
+  @Get("slug-availability")
+  checkSlugAvailability(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Query("slug") slug: string,
+    @Query("excludeJobId") excludeJobId?: string,
+  ) {
+    return this.jobsService.checkSlugAvailability(currentUser, slug, excludeJobId);
+  }
+
+  @Get(":id/readiness")
+  getJobReadiness(@Param("id") id: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    return this.jobsService.getJobReadiness(id, currentUser);
+  }
+
   @Get(":id")
   getJobById(@Param("id") id: string, @CurrentUser() currentUser: AuthenticatedUser) {
     return this.jobsService.getJobById(id, currentUser);

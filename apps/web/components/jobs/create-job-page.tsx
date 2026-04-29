@@ -8,7 +8,7 @@ import { JobForm } from "./job-form";
 
 export function CreateJobPage() {
   const router = useRouter();
-  const { createJob } = useJobs();
+  const { checkJobSlugAvailability, createJob } = useJobs();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleCreateJob(input: CreateJobInput) {
@@ -29,6 +29,7 @@ export function CreateJobPage() {
         helperText="Add the core role information first. You can fine-tune wording and publish timing once the draft is saved."
         isSubmitting={isSubmitting}
         mode="create"
+        onCheckSlugAvailability={checkJobSlugAvailability}
         onSubmit={handleCreateJob}
         submitLabel="Create draft job"
       />

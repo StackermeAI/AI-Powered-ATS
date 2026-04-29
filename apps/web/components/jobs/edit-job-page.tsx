@@ -14,7 +14,7 @@ type EditJobPageProps = {
 
 export function EditJobPage({ jobId }: EditJobPageProps) {
   const router = useRouter();
-  const { getJobById, isLoading, setJobStatus, updateJob } = useJobs();
+  const { checkJobSlugAvailability, getJobById, isLoading, setJobStatus, updateJob } = useJobs();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const job = getJobById(jobId);
@@ -77,6 +77,7 @@ export function EditJobPage({ jobId }: EditJobPageProps) {
         initialJob={job}
         isSubmitting={isSubmitting}
         mode="edit"
+        onCheckSlugAvailability={checkJobSlugAvailability}
         onSubmit={handleUpdateJob}
         submitLabel="Save changes"
       />

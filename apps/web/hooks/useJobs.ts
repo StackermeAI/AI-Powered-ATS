@@ -101,6 +101,23 @@ export function useJobs(options: UseJobsOptions = {}) {
     return job;
   }
 
+  function checkJobSlugAvailability(slug: string, excludeJobId?: string) {
+    const searchParams = new URLSearchParams({ slug });
+
+    if (excludeJobId) {
+      searchParams.set("excludeJobId", excludeJobId);
+    }
+
+    return apiClient<{
+      available: boolean;
+      reserved: boolean;
+      slug: string;
+      suggestion: string;
+    }>(`${getApiBaseUrl()}/jobs/slug-availability?${searchParams.toString()}`, {
+      headers: getAuthenticatedHeaders("check a job URL"),
+    });
+  }
+
   async function updateJob(jobId: string, input: UpdateJobInput) {
     const existingJob = jobs.find((entry) => entry.id === jobId);
     const job = await apiClient<Job>(`${getApiBaseUrl()}/jobs/${jobId}`, {
@@ -145,6 +162,7 @@ export function useJobs(options: UseJobsOptions = {}) {
     error,
     refreshJobs,
     createJob,
+    checkJobSlugAvailability,
     updateJob,
     setJobStatus,
     getJobById,
