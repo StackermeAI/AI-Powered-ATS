@@ -85,6 +85,53 @@ export function isPublishedJob(job: Job) {
   return job.status === "PUBLISHED";
 }
 
+export type JobPublishReadinessItem = {
+  id: string;
+  label: string;
+  completed: boolean;
+};
+
+export function getJobPublishReadiness(job: Job) {
+  const items: JobPublishReadinessItem[] = [
+    {
+      id: "title",
+      label: "Add a clear job title",
+      completed: job.title.trim().length >= 2,
+    },
+    {
+      id: "department",
+      label: "Set the department or team",
+      completed: Boolean(job.department?.trim()),
+    },
+    {
+      id: "location",
+      label: "Set the location or remote policy",
+      completed: Boolean(job.location?.trim()),
+    },
+    {
+      id: "employment-type",
+      label: "Choose an employment type",
+      completed: Boolean(job.employmentType),
+    },
+    {
+      id: "description",
+      label: "Write at least 120 characters of role detail",
+      completed: job.description.trim().length >= 120,
+    },
+    {
+      id: "skills",
+      label: "Include required skills for matching",
+      completed: job.requiredSkills.length > 0,
+    },
+  ];
+
+  return {
+    isReady: items.every((item) => item.completed),
+    items,
+    missingItems: items.filter((item) => !item.completed),
+  };
+}
+
 export function normalizeJobs(jobs: Job[]) {
   return sortJobs(jobs.map((job) => normalizeJob(job)));
 }

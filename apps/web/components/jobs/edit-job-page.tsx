@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { CreateJobInput } from "@/lib/jobs";
+import { getJobPublishReadiness, type CreateJobInput } from "@/lib/jobs";
 import { useJobs } from "@/hooks/useJobs";
 import { JobForm } from "./job-form";
 import { JobStatusPill } from "./job-status-pill";
@@ -17,6 +17,7 @@ export function EditJobPage({ jobId }: EditJobPageProps) {
   const { checkJobSlugAvailability, getJobById, isLoading, setJobStatus, updateJob } = useJobs();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const job = getJobById(jobId);
 
   async function handleUpdateJob(input: CreateJobInput) {
@@ -35,10 +36,15 @@ export function EditJobPage({ jobId }: EditJobPageProps) {
       return;
     }
 
+    setStatusError(null);
     setIsUpdatingStatus(true);
 
     try {
       await setJobStatus(job.id, job.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED");
+    } catch (error) {
+      setStatusError(
+        error instanceof Error ? error.message : "We could not update this job status right now.",
+      );
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -69,6 +75,9 @@ export function EditJobPage({ jobId }: EditJobPageProps) {
     );
   }
 
+  const publishReadiness = getJobPublishReadiness(job);
+  const isPublishBlocked = job.status === "DRAFT" && !publishReadiness.isReady;
+
   return (
     <div className="dashboard-page">
       <JobForm
@@ -93,7 +102,7 @@ export function EditJobPage({ jobId }: EditJobPageProps) {
           </div>
           <button
             className="hero-secondary"
-            disabled={isUpdatingStatus || job.status === "CLOSED"}
+            disabled={isUpdatingStatus || job.status === "CLOSED" || isPublishBlocked}
             onClick={handleStatusUpdate}
             type="button"
           >
@@ -105,6 +114,13 @@ export function EditJobPage({ jobId }: EditJobPageProps) {
                   ? "Move back to draft"
                   : "Publish after review"}
           </button>
+          {statusError ? <div className="job-form-error">{statusError}</div> : null}
+          {isPublishBlocked ? (
+            <div className="candidate-empty-note">
+              Finish before publishing:{" "}
+              {publishReadiness.missingItems.map((item) => item.label).join(", ")}.
+            </div>
+          ) : null}
         </article>
 
         <article className="timeline-card">

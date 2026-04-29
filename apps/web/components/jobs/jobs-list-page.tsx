@@ -9,7 +9,12 @@ import {
   matchesDashboardDateRange,
   type DashboardDateRange,
 } from "@/lib/dashboard-filters";
-import { formatEmploymentType, formatRelativeUpdate, type JobStatus } from "@/lib/jobs";
+import {
+  formatEmploymentType,
+  formatRelativeUpdate,
+  getJobPublishReadiness,
+  type JobStatus,
+} from "@/lib/jobs";
 import { useJobs } from "@/hooks/useJobs";
 import { JobStatusPill } from "./job-status-pill";
 
@@ -21,6 +26,7 @@ export function JobsListPage() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | JobStatus>("ALL");
   const [dateRange, setDateRange] = useState<DashboardDateRange>("ALL");
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
+  const [statusErrorByJobId, setStatusErrorByJobId] = useState<Record<string, string>>({});
 
   const normalizedSearch = searchValue.trim().toLowerCase();
 
@@ -45,10 +51,23 @@ export function JobsListPage() {
   }).length;
 
   async function handleStatusToggle(jobId: string, nextStatus: JobStatus) {
+    setStatusErrorByJobId((current) => {
+      const nextErrors = { ...current };
+      delete nextErrors[jobId];
+      return nextErrors;
+    });
     setBusyJobId(jobId);
 
     try {
       await setJobStatus(jobId, nextStatus);
+    } catch (error) {
+      setStatusErrorByJobId((current) => ({
+        ...current,
+        [jobId]:
+          error instanceof Error
+            ? error.message
+            : "We could not update this job status right now.",
+      }));
     } finally {
       setBusyJobId(null);
     }
@@ -169,6 +188,8 @@ export function JobsListPage() {
             {filteredJobs.map((job) => {
               const nextStatus = job.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
               const nextActionLabel = job.status === "PUBLISHED" ? "Unpublish" : "Publish";
+              const publishReadiness = getJobPublishReadiness(job);
+              const isPublishBlocked = nextStatus === "PUBLISHED" && !publishReadiness.isReady;
 
               return (
                 <article className="job-card" key={job.id}>
@@ -185,6 +206,14 @@ export function JobsListPage() {
                   </div>
 
                   <p className="job-card-description">{job.description}</p>
+                  {statusErrorByJobId[job.id] ? (
+                    <div className="job-form-error">{statusErrorByJobId[job.id]}</div>
+                  ) : isPublishBlocked ? (
+                    <div className="candidate-empty-note">
+                      Missing before publish:{" "}
+                      {publishReadiness.missingItems.map((item) => item.label).join(", ")}.
+                    </div>
+                  ) : null}
 
                   <div className="job-card-footer">
                     <span className="line-item-meta">{formatRelativeUpdate(job.updatedAt)}</span>
@@ -192,7 +221,7 @@ export function JobsListPage() {
                       {job.status !== "CLOSED" ? (
                         <button
                           className="hero-secondary"
-                          disabled={busyJobId === job.id}
+                          disabled={busyJobId === job.id || isPublishBlocked}
                           onClick={() => handleStatusToggle(job.id, nextStatus)}
                           type="button"
                         >

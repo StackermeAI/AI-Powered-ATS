@@ -14,6 +14,7 @@ import {
   formatEmploymentType,
   formatJobDate,
   formatRelativeUpdate,
+  getJobPublishReadiness,
   type JobStatus,
 } from "@/lib/jobs";
 import { ApplicationStatusPill } from "../applications/application-status-pill";
@@ -31,6 +32,7 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
     isLoading: areApplicationsLoading,
   } = useApplications();
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const job = getJobById(jobId);
 
   const jobApplications = useMemo(
@@ -68,10 +70,15 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
   );
 
   async function updateStatus(nextStatus: JobStatus) {
+    setStatusError(null);
     setIsUpdatingStatus(true);
 
     try {
       await setJobStatus(jobId, nextStatus);
+    } catch (error) {
+      setStatusError(
+        error instanceof Error ? error.message : "We could not update this job status right now.",
+      );
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -114,6 +121,8 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
           nextStatus: "PUBLISHED" as const,
           description: "Make the role recruiter-ready and visible as a live opening.",
         };
+  const publishReadiness = getJobPublishReadiness(job);
+  const isPublishBlocked = publishAction.nextStatus === "PUBLISHED" && !publishReadiness.isReady;
 
   return (
     <div className="dashboard-page">
@@ -238,7 +247,7 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
           <p>{publishAction.description}</p>
           <button
             className="hero-primary"
-            disabled={isUpdatingStatus || job.status === "CLOSED"}
+            disabled={isUpdatingStatus || job.status === "CLOSED" || isPublishBlocked}
             onClick={() => updateStatus(publishAction.nextStatus)}
             type="button"
           >
@@ -248,6 +257,13 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
                 ? "Updating..."
                 : publishAction.label}
           </button>
+          {statusError ? <div className="job-form-error">{statusError}</div> : null}
+          {isPublishBlocked ? (
+            <div className="candidate-empty-note">
+              Finish before publishing:{" "}
+              {publishReadiness.missingItems.map((item) => item.label).join(", ")}.
+            </div>
+          ) : null}
           <ul className="timeline-list">
             <li>
               <div>Status</div>

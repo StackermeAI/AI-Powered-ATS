@@ -12,7 +12,17 @@ import {
 
 type JobFormProps = {
   mode: "create" | "edit";
-  initialJob?: Pick<Job, "id" | "title" | "slug" | "department" | "location" | "employmentType" | "description">;
+  initialJob?: Pick<
+    Job,
+    | "id"
+    | "title"
+    | "slug"
+    | "department"
+    | "location"
+    | "employmentType"
+    | "description"
+    | "requiredSkills"
+  >;
   submitLabel: string;
   cancelHref: string;
   helperText: string;
@@ -153,7 +163,13 @@ export function JobForm({
       {
         id: "skills",
         label: "Skills included for AI matching",
-        completed: /skill|java|react|node|spring|sql|aws|python|typescript|testing/i.test(values.description),
+        completed:
+          (mode === "edit" && initialJob?.description === values.description
+            ? initialJob.requiredSkills.length > 0
+            : false) ||
+          /skill|java|react|node|spring|sql|aws|python|typescript|testing/i.test(
+            values.description,
+          ),
       },
     ],
     [values],
