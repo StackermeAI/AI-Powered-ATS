@@ -72,16 +72,16 @@ export type SignedResumeUploadPlan = SerializedUploadedResume & {
 
 export type ResumeDownload =
   | {
-      kind: "stream";
-      file: StreamableFile;
-      fileName: string;
-      inline: boolean;
-      mimeType: string;
-    }
+    kind: "stream";
+    file: StreamableFile;
+    fileName: string;
+    inline: boolean;
+    mimeType: string;
+  }
   | {
-      kind: "redirect";
-      url: string;
-    };
+    kind: "redirect";
+    url: string;
+  };
 
 type ResumeRecord = {
   id: string;
@@ -122,7 +122,7 @@ export class UploadsService {
     private readonly uploadsStorageService: UploadsStorageService,
     private readonly bullMqProducerService: BullMqProducerService,
     private readonly billingService: BillingService,
-  ) {}
+  ) { }
 
   getResumeUploadRules() {
     return getResumeUploadRules();
@@ -498,10 +498,12 @@ export class UploadsService {
       throw new BadRequestException("Signed uploads require FILE_STORAGE_PROVIDER to be set to s3");
     }
 
+    const uploadMetadata = this.normalizeSignedUploadInput(createSignedResumeUploadDto);
+
     return this.validateResumeMetadata({
-      fileName: createSignedResumeUploadDto?.fileName,
-      fileSizeBytes: createSignedResumeUploadDto?.fileSizeBytes,
-      mimeType: createSignedResumeUploadDto?.mimeType,
+      fileName: uploadMetadata.fileName,
+      fileSizeBytes: this.normalizeFileSizeBytes(uploadMetadata.fileSizeBytes),
+      mimeType: this.normalizeSignedUploadMimeType(uploadMetadata.mimeType, uploadMetadata.fileName),
     });
   }
 
@@ -846,6 +848,41 @@ export class UploadsService {
       originalName,
       size: input.fileSizeBytes,
     };
+  }
+
+  private normalizeFileSizeBytes(value: unknown) {
+    if (typeof value === "number") {
+      return value;
+    }
+
+    if (typeof value === "string" && value.trim().length > 0) {
+      const parsedValue = Number(value);
+
+      return Number.isFinite(parsedValue) ? parsedValue : value;
+    }
+
+    return value;
+  }
+
+  private normalizeSignedUploadInput(value: unknown) {
+    const input = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+    const fileName = input.fileName ?? input.name ?? input.filename;
+    const mimeType = input.mimeType ?? input.type ?? input.contentType;
+    const fileSizeBytes = input.fileSizeBytes ?? input.size ?? input.fileSize;
+
+    return {
+      fileName: this.requireString(fileName, "fileName"),
+      fileSizeBytes,
+      mimeType,
+    };
+  }
+
+  private normalizeSignedUploadMimeType(value: unknown, fileName: string) {
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value;
+    }
+
+    return this.resolveMimeType(path.extname(fileName).toLowerCase());
   }
 
   private validateResumeFileSignature(buffer: Buffer, fileName: string) {
