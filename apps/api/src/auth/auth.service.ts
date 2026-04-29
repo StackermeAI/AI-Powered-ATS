@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from "@nestjs/common";
 import { UserRole, type User } from "@ai-powered-ats/db";
@@ -48,8 +49,30 @@ type SecurityTokenRecord = {
   consumedAt: Date | null;
 };
 
+type LoginAttemptBucket = {
+  count: number;
+  lockedUntil: number | null;
+  resetAt: number;
+};
+
+const loginAttemptBuckets = new Map<string, LoginAttemptBucket>();
+const COMMON_PASSWORDS = new Set([
+  "password",
+  "password1",
+  "password12",
+  "password123",
+  "1234567890",
+  "qwerty12345",
+  "letmein123",
+  "admin12345",
+  "welcome123",
+  "stackerme1",
+]);
+
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
@@ -95,21 +118,32 @@ export class AuthService {
       return createdUser;
     });
     await this.sendEmailVerification(user);
+    this.logger.log(`Registered new organization owner account for ${user.email}`);
 
-    return this.buildAuthResponse(user);
+    return {
+      requiresEmailVerification: this.isEmailVerificationRequired(),
+      user: this.buildSessionResponse(user).user,
+    };
   }
 
   async login(loginDto: LoginDto) {
     const input = this.validateLoginInput(loginDto);
+    this.assertLoginNotLocked(input.email);
     const user = await this.usersService.findByEmail(input.email);
 
     if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
+      this.recordFailedLogin(input.email);
+      this.logger.warn(`Failed login attempt for ${input.email}`);
       throw new UnauthorizedException("Invalid email or password");
     }
 
     if (this.isEmailVerificationRequired() && !(await this.isUserEmailVerified(user.id))) {
+      this.logger.warn(`Blocked login for unverified email ${input.email}`);
       throw new UnauthorizedException("Please verify your email before signing in");
     }
+
+    this.clearFailedLogin(input.email);
+    this.logger.log(`Successful login for ${user.email}`);
 
     return this.buildAuthResponse(user);
   }
@@ -159,6 +193,7 @@ export class AuthService {
         WHERE "userId" = ${tokenRecord.userId} AND "revokedAt" IS NULL
       `;
     });
+    this.logger.log(`Password reset completed for ${tokenRecord.email}`);
 
     return { ok: true };
   }
@@ -183,6 +218,7 @@ export class AuthService {
         WHERE "id" = ${tokenRecord.id}
       `;
     });
+    this.logger.log(`Email verified for ${tokenRecord.email}`);
 
     return { ok: true };
   }
@@ -245,6 +281,43 @@ export class AuthService {
       SET "revokedAt" = ${new Date()}
       WHERE "id" = ${sessionId} AND "revokedAt" IS NULL
     `;
+    this.logger.log(`Revoked auth session ${sessionId}`);
+  }
+
+  async listActiveSessions(userId: string) {
+    const sessions = await this.prisma.$queryRaw<Array<{
+      id: string;
+      createdAt: Date;
+      expiresAt: Date;
+    }>>`
+      SELECT "id", "createdAt", "expiresAt"
+      FROM "AuthSession"
+      WHERE "userId" = ${userId}
+        AND "revokedAt" IS NULL
+        AND "expiresAt" > ${new Date()}
+      ORDER BY "createdAt" DESC
+    `;
+
+    return {
+      sessions: sessions.map((session) => ({
+        id: session.id,
+        createdAt: session.createdAt.toISOString(),
+        expiresAt: session.expiresAt.toISOString(),
+      })),
+    };
+  }
+
+  async revokeOtherSessions(userId: string, currentSessionId: string) {
+    await this.prisma.$executeRaw`
+      UPDATE "AuthSession"
+      SET "revokedAt" = ${new Date()}
+      WHERE "userId" = ${userId}
+        AND "id" <> ${currentSessionId}
+        AND "revokedAt" IS NULL
+    `;
+    this.logger.log(`Revoked other sessions for user ${userId}`);
+
+    return { ok: true };
   }
 
   private async buildAuthResponse(user: User) {
@@ -447,13 +520,59 @@ export class AuthService {
   }
 
   private validatePassword(value: unknown) {
-    const password = this.requireString(value, "password", 8);
+    const password = this.requireString(value, "password", 10);
+    const normalizedPassword = password.toLowerCase();
 
     if (!/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
       throw new BadRequestException("password must include at least one letter and one number");
     }
 
+    if (COMMON_PASSWORDS.has(normalizedPassword)) {
+      throw new BadRequestException("password is too common");
+    }
+
     return password;
+  }
+
+  private assertLoginNotLocked(email: string) {
+    const bucket = loginAttemptBuckets.get(email);
+
+    if (!bucket?.lockedUntil) {
+      return;
+    }
+
+    if (bucket.lockedUntil > Date.now()) {
+      throw new UnauthorizedException("Invalid email or password");
+    }
+
+    loginAttemptBuckets.delete(email);
+  }
+
+  private recordFailedLogin(email: string) {
+    const now = Date.now();
+    const resetAt = now + 10 * 60 * 1000;
+    const existing = loginAttemptBuckets.get(email);
+    const bucket =
+      existing && existing.resetAt > now
+        ? existing
+        : {
+            count: 0,
+            lockedUntil: null,
+            resetAt,
+          };
+
+    bucket.count += 1;
+    bucket.resetAt = resetAt;
+
+    if (bucket.count >= 5) {
+      bucket.lockedUntil = now + 10 * 60 * 1000;
+    }
+
+    loginAttemptBuckets.set(email, bucket);
+  }
+
+  private clearFailedLogin(email: string) {
+    loginAttemptBuckets.delete(email);
   }
 
   private requireString(value: unknown, fieldName: string, minLength = 1) {

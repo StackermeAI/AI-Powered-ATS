@@ -13,6 +13,7 @@ function LoginPageContent() {
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const nextPath = searchParams.get("next") ?? "/dashboard";
@@ -107,6 +108,7 @@ function LoginPageContent() {
                   className="auth-input login-input"
                   id="login-email"
                   onChange={(event) => setEmail(event.target.value)}
+                  placeholder="recruiter@company.com"
                   type="email"
                   value={email}
                 />
@@ -123,9 +125,17 @@ function LoginPageContent() {
                   className="auth-input login-input"
                   id="login-password"
                   onChange={(event) => setPassword(event.target.value)}
-                  type="password"
+                  placeholder="Enter your password"
+                  type={showPassword ? "text" : "password"}
                   value={password}
                 />
+                <button
+                  className="password-toggle"
+                  onClick={() => setShowPassword((current) => !current)}
+                  type="button"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
               </div>
             </div>
 

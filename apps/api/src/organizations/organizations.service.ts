@@ -71,6 +71,19 @@ type OrganizationOwnerRow = {
   ownerId: string | null;
 };
 
+const COMMON_PASSWORDS = new Set([
+  "password",
+  "password1",
+  "password12",
+  "password123",
+  "1234567890",
+  "qwerty12345",
+  "letmein123",
+  "admin12345",
+  "welcome123",
+  "stackerme1",
+]);
+
 export type SerializedOrganizationJobFailureList = {
   jobs: Awaited<ReturnType<QueueAdminService["listFailedJobs"]>>["jobs"];
   total: number;
@@ -670,10 +683,15 @@ export class OrganizationsService {
   }
 
   private validatePassword(value: unknown) {
-    const password = this.requireString(value, "password", 8);
+    const password = this.requireString(value, "password", 10);
+    const normalizedPassword = password.toLowerCase();
 
     if (!/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
       throw new BadRequestException("password must include at least one letter and one number");
+    }
+
+    if (COMMON_PASSWORDS.has(normalizedPassword)) {
+      throw new BadRequestException("password is too common");
     }
 
     return password;

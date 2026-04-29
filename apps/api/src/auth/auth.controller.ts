@@ -46,13 +46,8 @@ export class AuthController {
 
   @Public()
   @Post("register")
-  async register(@Body() registerDto: RegisterDto, @Res({ passthrough: true }) response: AuthResponse) {
-    const authResponse = await this.authService.register(registerDto);
-    setAuthCookie(response, authResponse.accessToken);
-
-    return {
-      user: authResponse.user,
-    };
+  async register(@Body() registerDto: RegisterDto) {
+    return this.authService.register(registerDto);
   }
 
   @Public()
@@ -130,6 +125,20 @@ export class AuthController {
     return {
       ok: true,
     };
+  }
+
+  @Get("sessions")
+  listSessions(@Req() request: AuthRequest) {
+    const payload = this.getCookiePayload(request);
+
+    return this.authService.listActiveSessions(payload.sub);
+  }
+
+  @Post("sessions/revoke-others")
+  revokeOtherSessions(@Req() request: AuthRequest) {
+    const payload = this.getCookiePayload(request);
+
+    return this.authService.revokeOtherSessions(payload.sub, payload.sessionId);
   }
 
   private getCookiePayload(request: AuthRequest) {

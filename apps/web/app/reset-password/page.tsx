@@ -9,6 +9,8 @@ function ResetPasswordPageContent() {
   const searchParams = useSearchParams();
   const token = useMemo(() => searchParams.get("token") ?? "", [searchParams]);
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isComplete, setIsComplete] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -16,6 +18,12 @@ function ResetPasswordPageContent() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -51,13 +59,31 @@ function ResetPasswordPageContent() {
                 <span>Password</span>
                 <input
                   className="auth-input login-input"
-                  minLength={8}
+                  minLength={10}
                   onChange={(event) => setPassword(event.target.value)}
                   required
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   value={password}
                 />
               </label>
+              <label className="auth-field login-field">
+                <span>Confirm password</span>
+                <input
+                  className="auth-input login-input"
+                  minLength={10}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  required
+                  type={showPassword ? "text" : "password"}
+                  value={confirmPassword}
+                />
+              </label>
+              <button
+                className="password-toggle standalone-password-toggle"
+                onClick={() => setShowPassword((current) => !current)}
+                type="button"
+              >
+                {showPassword ? "Hide passwords" : "Show passwords"}
+              </button>
               {error ? <div className="login-error">{error}</div> : null}
               <button className="auth-submit login-submit" disabled={!token || isSubmitting} type="submit">
                 {isSubmitting ? "Saving..." : "Reset password"}

@@ -6,6 +6,9 @@ type RateLimitBucket = {
 };
 
 type RateLimitRequest = {
+  body?: {
+    email?: unknown;
+  };
   ip?: string;
   method?: string;
   path?: string;
@@ -24,9 +27,10 @@ export class RateLimitGuard implements CanActivate {
   canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest<RateLimitRequest>();
     const now = Date.now();
-    const windowMs = this.getWindowMs();
-    const maxRequests = this.getMaxRequests();
-    const key = this.buildKey(request);
+    const rule = this.resolveRule(request);
+    const windowMs = rule.windowMs;
+    const maxRequests = rule.maxRequests;
+    const key = rule.key;
     const bucket = buckets.get(key);
 
     if (!bucket || bucket.resetAt <= now) {
@@ -55,6 +59,59 @@ export class RateLimitGuard implements CanActivate {
     const route = request.route?.path ?? request.path ?? "unknown";
 
     return `${ip}:${request.method ?? "GET"}:${route}`;
+  }
+
+  private resolveRule(request: RateLimitRequest) {
+    const ip = request.ip ?? request.socket?.remoteAddress ?? "unknown";
+    const route = request.route?.path ?? request.path ?? "unknown";
+    const email = this.normalizeEmail(request.body?.email);
+
+    if (this.matchesRoute(route, "/auth/login", "/api/auth/login") && request.method === "POST") {
+      return {
+        key: `${ip}:auth-login:${email ?? "unknown"}`,
+        maxRequests: this.getPositiveInteger(process.env.AUTH_LOGIN_RATE_LIMIT_MAX, 5),
+        windowMs: this.getPositiveInteger(process.env.AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS, 600) * 1000,
+      };
+    }
+
+    if (
+      this.matchesRoute(route, "/auth/password-reset/request", "/api/auth/password-reset/request") &&
+      request.method === "POST"
+    ) {
+      return {
+        key: `${ip}:auth-reset:${email ?? "unknown"}`,
+        maxRequests: this.getPositiveInteger(process.env.AUTH_RESET_RATE_LIMIT_MAX, 3),
+        windowMs: this.getPositiveInteger(process.env.AUTH_RESET_RATE_LIMIT_WINDOW_SECONDS, 3600) * 1000,
+      };
+    }
+
+    if (this.matchesRoute(route, "/auth/register", "/api/auth/register") && request.method === "POST") {
+      return {
+        key: `${ip}:auth-register`,
+        maxRequests: this.getPositiveInteger(process.env.AUTH_REGISTER_RATE_LIMIT_MAX, 10),
+        windowMs: this.getPositiveInteger(process.env.AUTH_REGISTER_RATE_LIMIT_WINDOW_SECONDS, 3600) * 1000,
+      };
+    }
+
+    return {
+      key: this.buildKey(request),
+      maxRequests: this.getMaxRequests(),
+      windowMs: this.getWindowMs(),
+    };
+  }
+
+  private normalizeEmail(value: unknown) {
+    return typeof value === "string" ? value.trim().toLowerCase() : null;
+  }
+
+  private matchesRoute(route: string, ...candidates: string[]) {
+    return candidates.includes(route);
+  }
+
+  private getPositiveInteger(value: string | undefined, fallback: number) {
+    const parsed = Number(value);
+
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
   }
 
   private getWindowMs() {
