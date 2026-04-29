@@ -77,7 +77,84 @@ function createUploadsService(input: {
   return { prisma, producer, service, storage };
 }
 
+function createSignedPlanService() {
+  const application = {
+    id: "application-a",
+    candidateId: "candidate-a",
+    candidate: {
+      organizationId: currentUser.organizationId,
+    },
+  };
+  const createdResume = createPendingResume();
+  const transaction = jest.fn(async (callback: (tx: unknown) => Promise<unknown>) =>
+    callback({
+      candidate: {
+        update: mockResolved(application.candidate),
+      },
+      resume: {
+        create: mockResolved(createdResume),
+        findFirst: mockResolved(null),
+        updateMany: mockResolved({ count: 0 }),
+      },
+    }),
+  );
+  const prisma = {
+    $transaction: transaction,
+    application: {
+      findFirst: mockResolved(application),
+    },
+    resume: {
+      deleteMany: mockResolved({ count: 0 }),
+    },
+  };
+  const storage = {
+    createSignedUploadTarget: mockResolved({
+      expiresAt: "2026-04-28T00:15:00.000Z",
+      headers: {
+        "Content-Type": "application/pdf",
+      },
+      method: "PUT",
+      url: "https://example.com/resume.pdf",
+    }),
+    getProvider: jest.fn(() => "s3"),
+    buildResumeObjectKey: jest.fn(() => createdResume.storagePath),
+  };
+  const billing = {
+    assertWithinLimit: mockResolved(undefined),
+  };
+  const producer = {
+    enqueueResumeParse: mockResolved(undefined),
+  };
+  const service = new UploadsService(prisma as never, storage as never, producer as never, billing as never);
+
+  return { service };
+}
+
 describe("production signed resume uploads", () => {
+  it("returns the public completion endpoint for public signed uploads", async () => {
+    const { service } = createSignedPlanService();
+
+    const result = await service.createPublicApplicationSignedUpload("application-a", {
+      fileName: "resume.pdf",
+      fileSizeBytes: 128,
+      mimeType: "application/pdf",
+    });
+
+    expect(result.completeUrl).toBe("/api/uploads/public/resumes/resume-a/complete");
+  });
+
+  it("returns the authenticated completion endpoint for recruiter signed uploads", async () => {
+    const { service } = createSignedPlanService();
+
+    const result = await service.createApplicationSignedUpload(currentUser, "application-a", {
+      fileName: "resume.pdf",
+      fileSizeBytes: 128,
+      mimeType: "application/pdf",
+    });
+
+    expect(result.completeUrl).toBe("/api/uploads/resumes/resume-a/complete");
+  });
+
   it("verifies the stored object before queueing resume parsing", async () => {
     const { prisma, producer, service, storage } = createUploadsService({
       metadata: {

@@ -237,7 +237,6 @@ export class UploadsService {
       applicationId: application.id,
       candidateId: application.candidateId,
       file: metadata,
-      isPublic: true,
       organizationId: application.candidate.organizationId,
     });
   }
@@ -281,6 +280,7 @@ export class UploadsService {
       applicationId: application.id,
       candidateId: application.candidateId,
       file: metadata,
+      isPublic: true,
       organizationId: application.candidate.organizationId,
     });
   }

@@ -111,6 +111,7 @@ export function uploadBinaryWithProgress(
   url: string,
   body: Blob,
   options?: {
+    withCredentials?: boolean;
     headers?: Record<string, string>;
     method?: string;
     onProgress?: (progressPercent: number) => void;
@@ -120,7 +121,7 @@ export function uploadBinaryWithProgress(
     const request = new XMLHttpRequest();
 
     request.open(options?.method ?? "PUT", url);
-    request.withCredentials = true;
+    request.withCredentials = options?.withCredentials ?? false;
 
     Object.entries(options?.headers ?? {}).forEach(([key, value]) => {
       request.setRequestHeader(key, value);
