@@ -19,7 +19,22 @@ type OrganizationProfile = {
 };
 
 type RegisterApiResponse = AuthApiResponse & {
+  onboarding: Array<{
+    completed: boolean;
+    id: string;
+    label: string;
+  }>;
+  organization: {
+    id: string;
+    name: string;
+    slug: string;
+  };
   requiresEmailVerification: boolean;
+  subscription: {
+    plan: string;
+    status: string;
+    trialEndsAt: string | null;
+  };
 };
 
 async function buildDashboardSession(response: AuthApiResponse) {
@@ -87,6 +102,7 @@ export async function registerAccount(input: {
   password: string;
   name: string;
   organizationName: string;
+  organizationSlug?: string;
 }) {
   return apiClient<RegisterApiResponse>(`${getApiBaseUrl()}/auth/register`, {
     method: "POST",
@@ -95,6 +111,17 @@ export async function registerAccount(input: {
     },
     body: JSON.stringify(input),
   });
+}
+
+export function checkOrganizationSlugAvailability(slug: string) {
+  const searchParams = new URLSearchParams({ slug });
+
+  return apiClient<{
+    available: boolean;
+    reserved: boolean;
+    slug: string;
+    suggestion: string;
+  }>(`${getApiBaseUrl()}/organizations/slug-availability?${searchParams.toString()}`);
 }
 
 export function requestPasswordReset(input: { email: string }) {
