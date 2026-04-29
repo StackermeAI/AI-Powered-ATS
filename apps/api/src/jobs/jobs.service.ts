@@ -46,6 +46,16 @@ const EMPLOYMENT_TYPES: EmploymentType[] = [
   "TEMPORARY",
 ];
 
+const RESERVED_JOB_SLUGS = new Set([
+  "apply",
+  "create",
+  "edit",
+  "new",
+  "preview",
+  "public",
+  "settings",
+]);
+
 @Injectable()
 export class JobsService {
   private readonly logger = new Logger(JobsService.name);
@@ -72,8 +82,8 @@ export class JobsService {
         employmentType: input.employmentType ?? this.coerceEmploymentType(parsedJob.employmentType),
         experienceLevel: parsedJob.experienceLevel,
         description: input.description,
-        requiredSkills: parsedJob.requiredSkills,
-        preferredSkills: parsedJob.preferredSkills,
+        requiredSkills: this.normalizeSkills(parsedJob.requiredSkills),
+        preferredSkills: this.normalizeSkills(parsedJob.preferredSkills),
         status: JobStatus.DRAFT,
       },
     });
@@ -125,6 +135,39 @@ export class JobsService {
     return this.serializeJob(job);
   }
 
+  async checkSlugAvailability(
+    currentUser: AuthenticatedUser,
+    value: unknown,
+    excludeJobId?: string,
+  ) {
+    const slug = this.normalizeSlug(value);
+    const isReserved = RESERVED_JOB_SLUGS.has(slug);
+    const existingJob = isReserved
+      ? null
+      : await this.prisma.job.findFirst({
+          where: {
+            organizationId: currentUser.organizationId,
+            slug,
+            ...(excludeJobId ? { id: { not: excludeJobId } } : {}),
+          },
+        });
+
+    return {
+      available: !isReserved && !existingJob,
+      reserved: isReserved,
+      slug,
+      suggestion: isReserved || existingJob
+        ? await this.suggestAvailableSlug(currentUser.organizationId, slug, excludeJobId)
+        : slug,
+    };
+  }
+
+  async getJobReadiness(id: string, currentUser: AuthenticatedUser) {
+    const job = await this.findOrganizationJobOrFail(id, currentUser.organizationId);
+
+    return this.buildReadiness(job);
+  }
+
   async getPublishedJobById(id: string) {
     const job = await this.prisma.job.findFirst({
       where: {
@@ -155,8 +198,8 @@ export class JobsService {
     if (updateData.description !== undefined) {
       const parsedJob = await this.jobParserService.parseJobDescription(updateData.description);
 
-      updateData.requiredSkills = parsedJob.requiredSkills;
-      updateData.preferredSkills = parsedJob.preferredSkills;
+      updateData.requiredSkills = this.normalizeSkills(parsedJob.requiredSkills);
+      updateData.preferredSkills = this.normalizeSkills(parsedJob.preferredSkills);
       updateData.experienceLevel = parsedJob.experienceLevel;
 
       if (updateData.department === undefined && !existingJob.department) {
@@ -193,6 +236,17 @@ export class JobsService {
 
     if (job.status === JobStatus.PUBLISHED) {
       return this.serializeJob(job);
+    }
+
+    const readiness = this.buildReadiness(job);
+
+    if (!readiness.isReady) {
+      throw new BadRequestException(
+        `Job is not ready to publish: ${readiness.items
+          .filter((item) => !item.completed)
+          .map((item) => item.label)
+          .join(", ")}`,
+      );
     }
 
     const updatedJob = await this.prisma.job.update({
@@ -320,6 +374,11 @@ export class JobsService {
 
   private async buildUniqueSlug(organizationId: string, value: string, excludeJobId?: string) {
     const baseSlug = slugify(value);
+
+    if (!baseSlug || RESERVED_JOB_SLUGS.has(baseSlug)) {
+      throw new BadRequestException("That job URL is reserved. Try a more specific slug.");
+    }
+
     let candidate = baseSlug;
     let suffix = 2;
 
@@ -452,6 +511,126 @@ export class JobsService {
       createdAt: job.createdAt.toISOString(),
       updatedAt: job.updatedAt.toISOString(),
     };
+  }
+
+  private buildReadiness(job: Job) {
+    const items = [
+      {
+        id: "title",
+        label: "Add a clear job title",
+        completed: job.title.trim().length >= 2,
+      },
+      {
+        id: "department",
+        label: "Set the department or team",
+        completed: Boolean(job.department?.trim()),
+      },
+      {
+        id: "location",
+        label: "Set the location or remote policy",
+        completed: Boolean(job.location?.trim()),
+      },
+      {
+        id: "employment-type",
+        label: "Choose an employment type",
+        completed: Boolean(job.employmentType),
+      },
+      {
+        id: "description",
+        label: "Write at least 120 characters of role detail",
+        completed: job.description.trim().length >= 120,
+      },
+      {
+        id: "skills",
+        label: "Include required skills for matching",
+        completed: job.requiredSkills.length > 0,
+      },
+    ];
+
+    return {
+      isReady: items.every((item) => item.completed),
+      items,
+    };
+  }
+
+  private normalizeSkills(skills: string[]) {
+    const seen = new Set<string>();
+
+    return skills
+      .map((skill) =>
+        skill
+          .trim()
+          .replace(/[_-]+/g, " ")
+          .replace(/\s+/g, " "),
+      )
+      .filter(Boolean)
+      .map((skill) =>
+        skill
+          .split(" ")
+          .map((part) => {
+            const lower = part.toLowerCase();
+            const aliases: Record<string, string> = {
+              aws: "AWS",
+              css: "CSS",
+              html: "HTML",
+              javascript: "JavaScript",
+              nodejs: "Node.js",
+              reactjs: "React",
+              springboot: "Spring Boot",
+              sql: "SQL",
+              typescript: "TypeScript",
+            };
+
+            return aliases[lower] ?? part.charAt(0).toUpperCase() + part.slice(1);
+          })
+          .join(" "),
+      )
+      .filter((skill) => {
+        const key = skill.toLowerCase();
+
+        if (seen.has(key)) {
+          return false;
+        }
+
+        seen.add(key);
+        return true;
+      });
+  }
+
+  private normalizeSlug(value: unknown) {
+    const slug = slugify(this.requireString(value, "slug", 2));
+
+    if (slug.length < 2) {
+      throw new BadRequestException("slug must be at least 2 characters long");
+    }
+
+    return slug;
+  }
+
+  private async suggestAvailableSlug(organizationId: string, baseSlug: string, excludeJobId?: string) {
+    let suffix = 2;
+
+    while (suffix < 100) {
+      const candidate = `${baseSlug}-${suffix}`;
+
+      if (!RESERVED_JOB_SLUGS.has(candidate)) {
+        const existingJob = await this.prisma.job.findFirst({
+          where: {
+            organizationId,
+            slug: candidate,
+            ...(excludeJobId ? { id: { not: excludeJobId } } : {}),
+          },
+        });
+
+        if (!existingJob) {
+          return candidate;
+        }
+      }
+
+      suffix += 1;
+    }
+
+    return `${baseSlug}-${Date.now().toString(36)}`;
   }
 
   private async enqueueJobEmbeddingRefresh(job: Job) {

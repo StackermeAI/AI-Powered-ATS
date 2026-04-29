@@ -92,6 +92,7 @@ export function normalizeJobs(jobs: Job[]) {
 export function normalizeJobPayload(input: CreateJobInput | UpdateJobInput, existingJob?: Job) {
   const title = input.title?.trim() ?? existingJob?.title ?? "";
   const description = input.description?.trim() ?? existingJob?.description ?? "";
+  const slug = input.slug?.trim() ?? undefined;
 
   if (!title) {
     throw new Error("A job title is required.");
@@ -103,6 +104,7 @@ export function normalizeJobPayload(input: CreateJobInput | UpdateJobInput, exis
 
   return {
     title,
+    ...(slug ? { slug } : {}),
     department: normalizeOptionalText(input.department ?? existingJob?.department ?? null),
     location: normalizeOptionalText(input.location ?? existingJob?.location ?? null),
     employmentType: (input.employmentType ?? existingJob?.employmentType ?? null) as
