@@ -2,15 +2,37 @@ export function getApiBaseUrl() {
   return process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "http://localhost:3001/api";
 }
 
+function getCookieValue(name: string) {
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  const cookie = document.cookie
+    .split(";")
+    .map((entry) => entry.trim())
+    .find((entry) => entry.startsWith(`${name}=`));
+
+  return cookie ? decodeURIComponent(cookie.slice(name.length + 1)) : null;
+}
+
 function normalizeRequestInit(init?: RequestInit): RequestInit {
   const nextInit: RequestInit = {
     ...init,
     credentials: init?.credentials ?? "include",
   };
   const headers = new Headers(init?.headers);
+  const method = nextInit.method?.toUpperCase() ?? "GET";
 
   if (headers.get("Authorization") === "Bearer cookie-session") {
     headers.delete("Authorization");
+  }
+
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && !headers.has("X-CSRF-Token")) {
+    const csrfToken = getCookieValue("ats_csrf");
+
+    if (csrfToken) {
+      headers.set("X-CSRF-Token", csrfToken);
+    }
   }
 
   nextInit.headers = headers;

@@ -5,6 +5,7 @@ import { Button } from "@/components/shared/button";
 import { DataStateCard } from "@/components/shared/data-state-card";
 import { useAuth } from "@/hooks/useAuth";
 import type { AuthRole } from "@/lib/auth";
+import { listActiveSessions, revokeOtherSessions } from "@/lib/auth-api";
 import {
   getOrganizationDetails,
   inviteOrganizationMember,
@@ -37,6 +38,7 @@ function formatDate(value: string) {
 export default function DashboardSettingsPage() {
   const { accessToken, user } = useAuth();
   const [organization, setOrganization] = useState<OrganizationDetails | null>(null);
+  const [sessions, setSessions] = useState<Array<{ id: string; createdAt: string; expiresAt: string }>>([]);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -71,6 +73,23 @@ export default function DashboardSettingsPage() {
   useEffect(() => {
     void loadOrganization();
   }, [loadOrganization]);
+
+  useEffect(() => {
+    async function loadSessions() {
+      if (!accessToken) {
+        return;
+      }
+
+      try {
+        const result = await listActiveSessions();
+        setSessions(result.sessions);
+      } catch {
+        setSessions([]);
+      }
+    }
+
+    void loadSessions();
+  }, [accessToken]);
 
   async function submitSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -197,6 +216,23 @@ export default function DashboardSettingsPage() {
     }
   }
 
+  async function revokeOtherBrowserSessions() {
+    setPendingAction("sessions");
+    setError(null);
+    setNotice(null);
+
+    try {
+      await revokeOtherSessions();
+      const result = await listActiveSessions();
+      setSessions(result.sessions);
+      setNotice("Other active sessions were revoked.");
+    } catch (sessionError) {
+      setError(sessionError instanceof Error ? sessionError.message : "Sessions could not be revoked");
+    } finally {
+      setPendingAction(null);
+    }
+  }
+
   if (isLoading && !organization) {
     return (
       <section className="section-card settings-card">
@@ -237,6 +273,38 @@ export default function DashboardSettingsPage() {
           <strong>{notice}</strong>
         </section>
       ) : null}
+
+      <section className="section-card settings-card">
+        <div className="section-heading">
+          <div>
+            <span className="section-badge">Security</span>
+            <h2>Active sessions</h2>
+            <p>Review current browser sessions and revoke older sessions when needed.</p>
+          </div>
+        </div>
+        <div className="settings-member-list">
+          {sessions.length === 0 ? <div className="settings-empty">No active sessions loaded.</div> : null}
+          {sessions.map((session, index) => (
+            <article className="settings-member-card" key={session.id}>
+              <div>
+                <strong>{index === 0 ? "Most recent session" : "Active session"}</strong>
+                <span>
+                  Created {formatDate(session.createdAt)} · expires {formatDate(session.expiresAt)}
+                </span>
+              </div>
+            </article>
+          ))}
+        </div>
+        <Button
+          isLoading={pendingAction === "sessions"}
+          onClick={() => {
+            void revokeOtherBrowserSessions();
+          }}
+          variant="secondary"
+        >
+          Revoke other sessions
+        </Button>
+      </section>
 
       <section className="section-card settings-card">
         <div className="section-heading">

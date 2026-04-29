@@ -18,6 +18,10 @@ type OrganizationProfile = {
   name: string;
 };
 
+type RegisterApiResponse = AuthApiResponse & {
+  requiresEmailVerification: boolean;
+};
+
 async function buildDashboardSession(response: AuthApiResponse) {
   const organization = await apiClient<OrganizationProfile>(`${getApiBaseUrl()}/organizations/me`, {
     method: "GET",
@@ -62,21 +66,35 @@ export async function logoutSession() {
   });
 }
 
+export function listActiveSessions() {
+  return apiClient<{
+    sessions: Array<{
+      id: string;
+      createdAt: string;
+      expiresAt: string;
+    }>;
+  }>(`${getApiBaseUrl()}/auth/sessions`);
+}
+
+export function revokeOtherSessions() {
+  return apiClient<{ ok: true }>(`${getApiBaseUrl()}/auth/sessions/revoke-others`, {
+    method: "POST",
+  });
+}
+
 export async function registerAccount(input: {
   email: string;
   password: string;
   name: string;
   organizationName: string;
 }) {
-  const response = await apiClient<AuthApiResponse>(`${getApiBaseUrl()}/auth/register`, {
+  return apiClient<RegisterApiResponse>(`${getApiBaseUrl()}/auth/register`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(input),
   });
-
-  return buildDashboardSession(response);
 }
 
 export function requestPasswordReset(input: { email: string }) {

@@ -51,6 +51,7 @@ export default function ForgotPasswordPage() {
                 <input
                   className="auth-input login-input"
                   onChange={(event) => setEmail(event.target.value)}
+                  placeholder="recruiter@company.com"
                   required
                   type="email"
                   value={email}
@@ -60,6 +61,9 @@ export default function ForgotPasswordPage() {
               <button className="auth-submit login-submit" disabled={isSubmitting} type="submit">
                 {isSubmitting ? "Sending..." : "Send reset link"}
               </button>
+              <Link className="hero-secondary login-submit" href="/login">
+                Back to login
+              </Link>
             </form>
           )}
         </div>
