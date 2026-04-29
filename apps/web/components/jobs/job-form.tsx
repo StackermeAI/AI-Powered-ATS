@@ -64,6 +64,11 @@ export function JobForm({
       return;
     }
 
+    if (values.description.trim().length < 20) {
+      setErrorMessage("Job description must be at least 20 characters long.");
+      return;
+    }
+
     try {
       await onSubmit({
         title: values.title,
