@@ -90,7 +90,7 @@ export class AuthService {
 
     const passwordHash = await hashPassword(input.password);
     const user = await this.prisma.$transaction(async (transaction) => {
-      const organization = await this.organizationsService.createForRegistration(
+      const { organization, subscription } = await this.organizationsService.createForRegistration(
         {
           name: input.organizationName,
           slug: input.organizationSlug,
@@ -115,14 +115,30 @@ export class AuthService {
         WHERE "id" = ${organization.id}
       `;
 
-      return createdUser;
+      return { organization, subscription, user: createdUser };
     });
-    await this.sendEmailVerification(user);
-    this.logger.log(`Registered new organization owner account for ${user.email}`);
+    await this.sendEmailVerification(user.user);
+    this.logger.log(`Registered new organization owner account for ${user.user.email}`);
 
     return {
+      onboarding: [
+        { id: "verify-email", label: "Verify your work email", completed: false },
+        { id: "create-job", label: "Create your first job", completed: false },
+        { id: "invite-team", label: "Invite a teammate", completed: false },
+        { id: "upload-candidate", label: "Add your first candidate", completed: false },
+      ],
+      organization: {
+        id: user.organization.id,
+        name: user.organization.name,
+        slug: user.organization.slug,
+      },
       requiresEmailVerification: this.isEmailVerificationRequired(),
-      user: this.buildSessionResponse(user).user,
+      subscription: {
+        plan: user.subscription.plan,
+        status: user.subscription.status,
+        trialEndsAt: user.subscription.trialEndsAt?.toISOString() ?? null,
+      },
+      user: this.buildSessionResponse(user.user).user,
     };
   }
 

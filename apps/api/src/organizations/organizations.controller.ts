@@ -27,6 +27,12 @@ export class OrganizationsController {
   }
 
   @Public()
+  @Get("slug-availability")
+  checkSlugAvailability(@Query("slug") slug: string) {
+    return this.organizationsService.checkSlugAvailability(slug);
+  }
+
+  @Public()
   @Post("invitations/accept")
   acceptInvitation(@Body() acceptInvitationDto: AcceptOrganizationInvitationDto) {
     return this.organizationsService.acceptInvitation(acceptInvitationDto);

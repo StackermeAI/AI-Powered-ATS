@@ -93,6 +93,14 @@ export class RateLimitGuard implements CanActivate {
       };
     }
 
+    if (this.matchesRoute(route, "/organizations", "/api/organizations") && request.method === "POST") {
+      return {
+        key: `${ip}:organization-create`,
+        maxRequests: this.getPositiveInteger(process.env.ORGANIZATION_CREATE_RATE_LIMIT_MAX, 5),
+        windowMs: this.getPositiveInteger(process.env.ORGANIZATION_CREATE_RATE_LIMIT_WINDOW_SECONDS, 3600) * 1000,
+      };
+    }
+
     return {
       key: this.buildKey(request),
       maxRequests: this.getMaxRequests(),

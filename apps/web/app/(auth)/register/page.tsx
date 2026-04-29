@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { registerAccount } from "@/lib/auth-api";
+import { useEffect, useMemo, useState } from "react";
+import { checkOrganizationSlugAvailability, registerAccount } from "@/lib/auth-api";
 
 function getPasswordScore(password: string) {
   return [
@@ -13,17 +13,91 @@ function getPasswordScore(password: string) {
   ].filter(Boolean).length;
 }
 
+function slugify(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function getEmailDomain(email: string) {
+  const domain = email.split("@")[1]?.trim().toLowerCase();
+
+  return domain && domain.includes(".") ? domain : null;
+}
+
+const personalEmailDomains = new Set(["gmail.com", "yahoo.com", "outlook.com", "hotmail.com"]);
+
 export default function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [organizationName, setOrganizationName] = useState("");
+  const [organizationSlug, setOrganizationSlug] = useState("");
+  const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false);
+  const [slugStatus, setSlugStatus] = useState<{
+    available: boolean;
+    reserved: boolean;
+    slug: string;
+    suggestion: string;
+  } | null>(null);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
+  const [registrationResult, setRegistrationResult] =
+    useState<Awaited<ReturnType<typeof registerAccount>> | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const passwordScore = getPasswordScore(password);
+  const emailDomain = getEmailDomain(email);
+  const suggestedOrganizationName = useMemo(() => {
+    if (!emailDomain || personalEmailDomains.has(emailDomain)) {
+      return null;
+    }
+
+    const [domainName] = emailDomain.split(".");
+
+    return domainName
+      .split("-")
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ");
+  }, [emailDomain]);
+
+  useEffect(() => {
+    if (isSlugManuallyEdited) {
+      return;
+    }
+
+    setOrganizationSlug(slugify(organizationName));
+  }, [isSlugManuallyEdited, organizationName]);
+
+  useEffect(() => {
+    if (organizationSlug.length < 2) {
+      setSlugStatus(null);
+      return;
+    }
+
+    let isActive = true;
+    const timeout = window.setTimeout(() => {
+      void checkOrganizationSlugAvailability(organizationSlug)
+        .then((result) => {
+          if (isActive) {
+            setSlugStatus(result);
+          }
+        })
+        .catch(() => {
+          if (isActive) {
+            setSlugStatus(null);
+          }
+        });
+    }, 350);
+
+    return () => {
+      isActive = false;
+      window.clearTimeout(timeout);
+    };
+  }, [organizationSlug]);
 
   if (registeredEmail) {
     return (
@@ -42,6 +116,19 @@ export default function RegisterPage() {
           <div className="auth-card">
             <h2>Verification sent</h2>
             <p>Open the verification link, then return to login with your new credentials.</p>
+            {registrationResult ? (
+              <div className="auth-helper">
+                Workspace URL: {registrationResult.organization.slug}. Trial status:{" "}
+                {registrationResult.subscription.status.toLowerCase()}.
+              </div>
+            ) : null}
+            {registrationResult ? (
+              <div className="auth-checklist">
+                {registrationResult.onboarding.map((item) => (
+                  <span key={item.id}>{item.label}</span>
+                ))}
+              </div>
+            ) : null}
             <Link className="auth-submit" href="/login">
               Back to login
             </Link>
@@ -111,7 +198,9 @@ export default function RegisterPage() {
                   password,
                   name,
                   organizationName,
+                  organizationSlug,
                 });
+                setRegistrationResult(result);
                 setRegisteredEmail(result.user.email);
               } catch (error) {
                 setErrorMessage(
@@ -192,6 +281,39 @@ export default function RegisterPage() {
                 placeholder="Acme Talent Team"
                 value={organizationName}
               />
+              {suggestedOrganizationName && !organizationName ? (
+                <button
+                  className="auth-inline-action"
+                  onClick={() => setOrganizationName(suggestedOrganizationName)}
+                  type="button"
+                >
+                  Use {suggestedOrganizationName}
+                </button>
+              ) : null}
+              {emailDomain && personalEmailDomains.has(emailDomain) ? (
+                <div className="auth-helper">Use a work email when possible so teammates can recognize the workspace.</div>
+              ) : null}
+            </div>
+
+            <div className="auth-field">
+              <label htmlFor="register-organization-slug">Workspace URL</label>
+              <input
+                className="auth-input"
+                id="register-organization-slug"
+                onChange={(event) => {
+                  setIsSlugManuallyEdited(true);
+                  setOrganizationSlug(slugify(event.target.value));
+                }}
+                placeholder="acme-talent-team"
+                value={organizationSlug}
+              />
+              {slugStatus ? (
+                <div className={slugStatus.available ? "auth-helper" : "login-error"}>
+                  {slugStatus.available
+                    ? `Workspace URL available: ${slugStatus.slug}`
+                    : `That URL is unavailable. Try ${slugStatus.suggestion}.`}
+                </div>
+              ) : null}
             </div>
 
             {errorMessage ? <div className="job-form-error">{errorMessage}</div> : null}

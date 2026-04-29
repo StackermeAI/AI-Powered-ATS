@@ -84,6 +84,23 @@ const COMMON_PASSWORDS = new Set([
   "stackerme1",
 ]);
 
+const RESERVED_ORGANIZATION_SLUGS = new Set([
+  "admin",
+  "api",
+  "app",
+  "auth",
+  "billing",
+  "dashboard",
+  "help",
+  "jobs",
+  "login",
+  "logout",
+  "register",
+  "settings",
+  "support",
+  "system",
+]);
+
 export type SerializedOrganizationJobFailureList = {
   jobs: Awaited<ReturnType<QueueAdminService["listFailedJobs"]>>["jobs"];
   total: number;
@@ -94,6 +111,8 @@ export type SerializedOrganizationAnalyticsSnapshot =
 
 @Injectable()
 export class OrganizationsService {
+  private readonly logger = new Logger(OrganizationsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly activityService: ActivityService,
@@ -137,17 +156,20 @@ export class OrganizationsService {
         SET "ownerId" = ${owner.id}
         WHERE "id" = ${organization.id}
       `;
-      await this.billingService.ensureTrialSubscription(organization.id, transaction);
+      const subscription = await this.billingService.ensureTrialSubscription(organization.id, transaction);
 
-      return { organization, owner };
+      return { organization, owner, subscription };
     });
+    this.logger.log(`Organization ${result.organization.slug} created with owner ${result.owner.email}`);
 
     return {
+      onboarding: this.buildOnboardingChecklist(),
       organization: this.serializeOrganization({
         ...result.organization,
         ownerId: result.owner.id,
       }),
       owner: this.usersService.toPublicUser(result.owner),
+      subscription: this.serializeSubscriptionSummary(result.subscription),
     };
   }
 
@@ -176,8 +198,28 @@ export class OrganizationsService {
       slug?: string;
     },
     client: PrismaClientLike = this.prisma,
-  ): Promise<Organization> {
-    return this.createOrganization(input, client);
+  ) {
+    const organization = await this.createOrganization(input, client);
+    const subscription = await this.billingService.ensureTrialSubscription(organization.id, client);
+
+    return { organization, subscription };
+  }
+
+  async checkSlugAvailability(value: unknown) {
+    const normalizedSlug = this.normalizeSlug(value);
+    const isReserved = RESERVED_ORGANIZATION_SLUGS.has(normalizedSlug);
+    const existing = isReserved
+      ? null
+      : await this.prisma.organization.findUnique({
+          where: { slug: normalizedSlug },
+        });
+
+    return {
+      available: !isReserved && !existing,
+      reserved: isReserved,
+      slug: normalizedSlug,
+      suggestion: isReserved || existing ? await this.suggestAvailableSlug(normalizedSlug) : normalizedSlug,
+    };
   }
 
   async getOrganizationProfile(organizationId: string): Promise<SerializedOrganizationDetails> {
@@ -632,6 +674,10 @@ export class OrganizationsService {
 
     if (updateOrganizationSettingsDto.slug !== undefined) {
       const slug = slugify(this.requireString(updateOrganizationSettingsDto.slug, "slug", 2));
+      if (RESERVED_ORGANIZATION_SLUGS.has(slug)) {
+        throw new BadRequestException("That workspace URL is reserved. Try a more specific organization slug.");
+      }
+
       const existing = await this.prisma.organization.findUnique({
         where: { slug },
       });
@@ -661,6 +707,10 @@ export class OrganizationsService {
   }
 
   private async ensureUniqueSlug(baseSlug: string, client: PrismaClientLike) {
+    if (!baseSlug || RESERVED_ORGANIZATION_SLUGS.has(baseSlug)) {
+      throw new BadRequestException("That workspace URL is reserved. Try a more specific organization slug.");
+    }
+
     let candidate = baseSlug;
     let suffix = 2;
 
@@ -885,6 +935,73 @@ export class OrganizationsService {
       createdAt: invitation.createdAt.toISOString(),
       acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
       revokedAt: invitation.revokedAt?.toISOString() ?? null,
+    };
+  }
+
+  private normalizeSlug(value: unknown) {
+    const slug = slugify(this.requireString(value, "slug", 2));
+
+    if (slug.length < 2) {
+      throw new BadRequestException("slug must be at least 2 characters long");
+    }
+
+    return slug;
+  }
+
+  private async suggestAvailableSlug(baseSlug: string) {
+    let suffix = 2;
+
+    while (suffix < 100) {
+      const candidate = `${baseSlug}-${suffix}`;
+
+      if (!RESERVED_ORGANIZATION_SLUGS.has(candidate)) {
+        const existing = await this.prisma.organization.findUnique({ where: { slug: candidate } });
+
+        if (!existing) {
+          return candidate;
+        }
+      }
+
+      suffix += 1;
+    }
+
+    return `${baseSlug}-${Date.now().toString(36)}`;
+  }
+
+  private buildOnboardingChecklist() {
+    return [
+      {
+        id: "verify-email",
+        label: "Verify your work email",
+        completed: false,
+      },
+      {
+        id: "create-job",
+        label: "Create your first job",
+        completed: false,
+      },
+      {
+        id: "invite-team",
+        label: "Invite a teammate",
+        completed: false,
+      },
+      {
+        id: "upload-candidate",
+        label: "Add your first candidate",
+        completed: false,
+      },
+    ];
+  }
+
+  private serializeSubscriptionSummary(subscription: {
+    plan: string;
+    status: string;
+    trialEndsAt: Date | null;
+  }) {
+    return {
+      plan: subscription.plan,
+      status: subscription.status,
+      trialEndsAt: subscription.trialEndsAt?.toISOString() ?? null,
     };
   }
 }
