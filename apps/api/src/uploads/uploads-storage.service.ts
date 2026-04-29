@@ -234,6 +234,7 @@ export class UploadsStorageService {
       endpoint: getS3Endpoint(),
       forcePathStyle: getS3ForcePathStyle(),
       region,
+      requestChecksumCalculation: "WHEN_REQUIRED",
     });
 
     return this.s3Client;
