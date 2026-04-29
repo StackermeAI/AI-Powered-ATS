@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { JobService as AiJobService, type JobParseResult } from "@ai-powered-ats/ai";
 
 type ParsedJobDetails = {
@@ -13,11 +13,24 @@ type ParsedJobDetails = {
 
 @Injectable()
 export class JobParserService {
+  private readonly logger = new Logger(JobParserService.name);
   private readonly aiJobService = new AiJobService();
 
   async parseJobDescription(jobDescription: string): Promise<ParsedJobDetails> {
-    const parsed = await this.aiJobService.parseJobDescription(jobDescription);
+    try {
+      const parsed = await this.aiJobService.parseJobDescription(jobDescription);
 
+      return this.normalizeParsedJob(parsed);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+
+      this.logger.warn(`AI job parsing failed; using fallback job metadata: ${message}`);
+
+      return this.buildFallbackParsedJob(jobDescription);
+    }
+  }
+
+  private normalizeParsedJob(parsed: JobParseResult): ParsedJobDetails {
     return {
       department: this.normalizeOptionalString(parsed.department),
       employmentType: this.normalizeOptionalString(parsed.employmentType),
@@ -27,6 +40,40 @@ export class JobParserService {
       requiredSkills: this.normalizeSkillList(parsed.requiredSkills),
       title: this.normalizeRequiredString(parsed.title),
     };
+  }
+
+  private buildFallbackParsedJob(jobDescription: string): ParsedJobDetails {
+    return {
+      department: null,
+      employmentType: null,
+      experienceLevel: null,
+      location: null,
+      preferredSkills: [],
+      requiredSkills: this.extractSkillsFromDescription(jobDescription),
+      title: "Untitled Role",
+    };
+  }
+
+  private extractSkillsFromDescription(jobDescription: string) {
+    const knownSkills = [
+      "TypeScript",
+      "JavaScript",
+      "React",
+      "Next.js",
+      "NestJS",
+      "Node.js",
+      "PostgreSQL",
+      "Redis",
+      "Prisma",
+      "BullMQ",
+      "Docker",
+      "OpenAI API",
+      "Testing",
+      "Observability",
+    ];
+    const normalizedDescription = jobDescription.toLowerCase();
+
+    return knownSkills.filter((skill) => normalizedDescription.includes(skill.toLowerCase()));
   }
 
   private normalizeSkillList(skills: string[], excludedSkills: string[] = []) {
