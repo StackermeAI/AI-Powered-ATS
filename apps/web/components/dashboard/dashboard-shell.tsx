@@ -12,8 +12,6 @@ const recruiterNav = [
   { href: "/dashboard/jobs", icon: "J", title: "Jobs", description: "Open roles and publishing" },
   { href: "/dashboard/candidates", icon: "C", title: "Candidates", description: "Profiles and intake" },
   { href: "/dashboard/applications", icon: "A", title: "Applications", description: "Pipeline and stages" },
-  { href: "/dashboard/interviews", icon: "I", title: "Interviews", description: "Scheduling and loops" },
-  { href: "/dashboard/analytics", icon: "R", title: "Reports", description: "Signals and trends" },
   { href: "/dashboard/billing", icon: "B", title: "Billing", description: "Plan, usage, and portal" },
   { href: "/dashboard/settings", icon: "S", title: "Settings", description: "Org and team controls" },
 ];
@@ -34,14 +32,6 @@ const pageTitles: Record<string, { title: string; description: string }> = {
   "/dashboard/applications": {
     title: "Applications Pipeline",
     description: "Monitor stage movement and keep the hiring story visible from first apply to final decision.",
-  },
-  "/dashboard/interviews": {
-    title: "Interview Coordination",
-    description: "See schedule pressure, loops, and debrief follow-through from one place.",
-  },
-  "/dashboard/analytics": {
-    title: "Hiring Analytics",
-    description: "Read funnel health and recruiter performance without leaving the protected shell.",
   },
   "/dashboard/billing": {
     title: "Billing",
