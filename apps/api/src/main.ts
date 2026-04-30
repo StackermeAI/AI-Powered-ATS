@@ -10,6 +10,38 @@ type SecurityHeadersResponse = {
   setHeader(name: string, value: string): void;
 };
 
+type CorsOriginCallback = (error: Error | null, allow?: boolean) => void;
+
+function getAllowedCorsOrigins() {
+  const configuredOrigins = [
+    process.env.WEB_ORIGIN,
+    process.env.WEB_URL,
+    process.env.APP_BASE_URL,
+  ]
+    .flatMap((value) => value?.split(",") ?? [])
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((value) => {
+      try {
+        const url = new URL(value);
+
+        return url.origin;
+      } catch {
+        return value;
+      }
+    });
+
+  if ((process.env.NODE_ENV ?? "development") !== "production") {
+    configuredOrigins.push(
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      "http://[::1]:3000",
+    );
+  }
+
+  return Array.from(new Set(configuredOrigins));
+}
+
 async function bootstrap() {
   const observability = getObservabilityConfig({ ...process.env, OBSERVABILITY_SERVICE_NAME: "ai-powered-ats-api" });
   process.env.OBSERVABILITY_SERVICE_NAME = observability.serviceName;
@@ -48,9 +80,21 @@ async function bootstrap() {
 
     next();
   });
+  const allowedCorsOrigins = getAllowedCorsOrigins();
+
   app.enableCors({
+    allowedHeaders: ["Authorization", "Content-Type", "X-CSRF-Token"],
     credentials: true,
-    origin: process.env.WEB_ORIGIN?.trim() || true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    optionsSuccessStatus: 204,
+    origin(origin: string | undefined, callback: CorsOriginCallback) {
+      if (!origin || allowedCorsOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      callback(new Error(`CORS origin is not allowed: ${origin}`));
+    },
   });
   app.enableShutdownHooks();
 
