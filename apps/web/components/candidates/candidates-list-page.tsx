@@ -202,63 +202,43 @@ export function CandidatesListPage() {
 
   return (
     <div className="dashboard-page candidates-page">
-      <section className="hero-card">
-        <div>
-          <span className="section-badge">Candidates</span>
-          <h2>Keep candidate profiles readable and close to action</h2>
-          <p>
-            Review the full profile slate, search quickly across names and signals, and open a
-            focused detail view without losing recruiter context.
-          </p>
-          <div className="hero-actions">
-            <Link className="hero-primary" href="/dashboard/jobs">
-              Jump to jobs
-            </Link>
-            <Link className="hero-secondary" href="/dashboard/applications">
-              Review applications
-            </Link>
-          </div>
-        </div>
-        <aside className="hero-aside">
-          <strong>Candidate desk rhythm</strong>
-          <ul>
-            <li>Keep recent profiles visible so strong talent does not cool off.</li>
-            <li>Use the detail page for the full profile and resume context.</li>
-            <li>Stay inside the protected shell while moving between candidates and jobs.</li>
-          </ul>
-        </aside>
-      </section>
-
-      <section className="section-grid">
-        <article className="metric-card">
-          <h3>Total profiles</h3>
-          <div className="metric-value">{candidates.length}</div>
-          <div className="metric-trend">{freshProfiles} fresh</div>
-          <p>Candidate volume stays visible so recruiter follow-up remains intentional.</p>
-        </article>
-
-        <article className="metric-card">
-          <h3>Resume coverage</h3>
-          <div className="metric-value">{candidatesWithResumes}</div>
-          <div className="metric-trend">Profiles attached</div>
-          <p>Resume attachment is a fast signal that the candidate profile is review-ready.</p>
-        </article>
-
-        <article className="metric-card">
-          <h3>Email spread</h3>
-          <div className="metric-value">{uniqueEmailDomains}</div>
-          <div className="metric-trend">Source mix</div>
-          <p>Domain variety gives a quick feel for referral, inbound, and sourced candidate mix.</p>
-        </article>
-      </section>
-
       <section className="section-card">
-        <div className="section-heading">
+        <div className="section-heading workflow-command">
           <div>
             <h2>Candidate slate</h2>
             <p>Search, filter by linked stage or job, and sort the slate before opening a profile.</p>
           </div>
-          <span className="section-badge">{filteredCandidates.length} showing</span>
+          <div className="workflow-actions">
+            <Link className="hero-primary" href="/dashboard/applications">
+              Applications
+            </Link>
+            <Link className="hero-secondary" href="/dashboard/jobs">
+              Jobs
+            </Link>
+          </div>
+        </div>
+
+        <div className="workflow-summary-pills" aria-label="Candidates summary">
+          <span className="summary-pill">
+            <strong>{filteredCandidates.length}</strong>
+            <span>showing</span>
+          </span>
+          <span className="summary-pill">
+            <strong>{candidates.length}</strong>
+            <span>profiles</span>
+          </span>
+          <span className="summary-pill">
+            <strong>{freshProfiles}</strong>
+            <span>fresh</span>
+          </span>
+          <span className="summary-pill">
+            <strong>{candidatesWithResumes}</strong>
+            <span>with resumes</span>
+          </span>
+          <span className="summary-pill">
+            <strong>{uniqueEmailDomains}</strong>
+            <span>domains</span>
+          </span>
         </div>
 
         <DashboardFilterBar
