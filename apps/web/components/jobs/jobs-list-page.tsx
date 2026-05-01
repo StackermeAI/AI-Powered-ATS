@@ -22,8 +22,15 @@ import { JobStatusPill } from "./job-status-pill";
 
 const statusFilterOptions: Array<"ALL" | JobStatus> = ["ALL", "DRAFT", "PUBLISHED", "CLOSED"];
 const jobsDisplayOptions = ["table", "cards"] as const;
+const jobsSavedViews = ["ALL", "NEEDS_REVIEW", "STALE_DRAFTS"] as const;
 
 type JobsDisplayOption = (typeof jobsDisplayOptions)[number];
+type JobsSavedView = (typeof jobsSavedViews)[number];
+
+function isStaleJob(timestamp: string) {
+  const hoursSinceUpdate = (Date.now() - new Date(timestamp).getTime()) / (1000 * 60 * 60);
+  return hoursSinceUpdate > 72;
+}
 
 export function JobsListPage() {
   const { jobs, isLoading, setJobStatus } = useJobs();
@@ -32,6 +39,7 @@ export function JobsListPage() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | JobStatus>("ALL");
   const [dateRange, setDateRange] = useState<DashboardDateRange>("ALL");
   const [displayMode, setDisplayMode] = useState<JobsDisplayOption>("table");
+  const [savedView, setSavedView] = useState<JobsSavedView>("ALL");
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [statusErrorByJobId, setStatusErrorByJobId] = useState<Record<string, string>>({});
 
@@ -40,13 +48,20 @@ export function JobsListPage() {
   const filteredJobs = jobs.filter((job) => {
     const matchesStatus = statusFilter === "ALL" ? true : job.status === statusFilter;
     const matchesDateRange = matchesDashboardDateRange(job.updatedAt, dateRange);
+    const publishReadiness = getJobPublishReadiness(job);
+    const matchesSavedView =
+      savedView === "ALL"
+        ? true
+        : savedView === "NEEDS_REVIEW"
+          ? job.status === "DRAFT" && !publishReadiness.isReady
+          : job.status === "DRAFT" && isStaleJob(job.updatedAt);
     const matchesSearch =
       !normalizedSearch ||
       job.title.toLowerCase().includes(normalizedSearch) ||
       job.department?.toLowerCase().includes(normalizedSearch) ||
       job.location?.toLowerCase().includes(normalizedSearch);
 
-    return matchesStatus && matchesDateRange && matchesSearch;
+    return matchesStatus && matchesDateRange && matchesSavedView && matchesSearch;
   });
 
   const publishedCount = jobs.filter((job) => job.status === "PUBLISHED").length;
@@ -91,6 +106,40 @@ export function JobsListPage() {
     }
   }
 
+  function clearFilters() {
+    setSearchValue("");
+    setStatusFilter("ALL");
+    setDateRange("ALL");
+    setSavedView("ALL");
+  }
+
+  const activeFilters = [
+    ...(savedView !== "ALL"
+      ? [
+          {
+            key: "saved-view",
+            label: savedView === "NEEDS_REVIEW" ? "View: Needs Review" : "View: Stale Drafts",
+            onRemove: () => setSavedView("ALL"),
+          },
+        ]
+      : []),
+    ...(searchValue.trim()
+      ? [{ key: "search", label: `Search: ${searchValue.trim()}`, onRemove: () => setSearchValue("") }]
+      : []),
+    ...(statusFilter !== "ALL"
+      ? [{ key: "status", label: `Status: ${statusFilter.toLowerCase()}`, onRemove: () => setStatusFilter("ALL") }]
+      : []),
+    ...(dateRange !== "ALL"
+      ? [
+          {
+            key: "date",
+            label: `Updated: ${formatDashboardDateRangeLabel(dateRange)}`,
+            onRemove: () => setDateRange("ALL"),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="dashboard-page jobs-page">
       <Card as="section" className="workflow-card">
@@ -134,6 +183,7 @@ export function JobsListPage() {
         </div>
 
         <DashboardFilterBar
+          activeFilters={activeFilters}
           className="jobs-toolbar"
           fields={[
             {
@@ -176,6 +226,25 @@ export function JobsListPage() {
                 { label: "Table", value: "table" },
                 { label: "Cards", value: "cards" },
               ],
+            },
+          ]}
+          onClearAll={clearFilters}
+          resultCount={filteredJobs.length}
+          resultLabel="jobs"
+          savedViews={[
+            {
+              key: "needs-review",
+              label: "Needs Review",
+              description: "Draft roles missing publish requirements.",
+              isActive: savedView === "NEEDS_REVIEW",
+              onSelect: () => setSavedView(savedView === "NEEDS_REVIEW" ? "ALL" : "NEEDS_REVIEW"),
+            },
+            {
+              key: "stale-drafts",
+              label: "Stale Drafts",
+              description: "Draft roles without updates in the last 72 hours.",
+              isActive: savedView === "STALE_DRAFTS",
+              onSelect: () => setSavedView(savedView === "STALE_DRAFTS" ? "ALL" : "STALE_DRAFTS"),
             },
           ]}
         />

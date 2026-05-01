@@ -36,8 +36,10 @@ import { ApplicationStatusPill } from "./application-status-pill";
 const allStatuses = ["ALL", ...APPLICATION_STATUSES] as const;
 const applicationViews = ["table", "pipeline", "ranking"] as const;
 const applicationSortOptions = ["updated", "applied", "candidate", "job"] as const;
+const applicationSavedViews = ["ALL", "NEEDS_REVIEW", "TOP_AI_MATCHES"] as const;
 
 type ApplicationSortOption = (typeof applicationSortOptions)[number];
+type ApplicationSavedView = (typeof applicationSavedViews)[number];
 
 function compareStrings(left: string, right: string) {
   return left.localeCompare(right, undefined, { sensitivity: "base" });
@@ -83,6 +85,7 @@ export function ApplicationsListPage() {
   const [activeView, setActiveView] = useState<(typeof applicationViews)[number]>("table");
   const [sortMode, setSortMode] = useState<ApplicationSortOption>("updated");
   const [rankingMode, setRankingMode] = useState<ApplicationRankingOption>("hybrid");
+  const [savedView, setSavedView] = useState<ApplicationSavedView>("ALL");
   const [pendingStatuses, setPendingStatuses] = useState<Record<string, ApplicationStage>>({});
   const [busyApplicationId, setBusyApplicationId] = useState<string | null>(null);
   const [draggingApplicationId, setDraggingApplicationId] = useState<string | null>(null);
@@ -110,6 +113,13 @@ export function ApplicationsListPage() {
         const matchesStatus =
           statusFilter === "ALL" ? true : application.status === statusFilter;
         const matchesDateRange = matchesDashboardDateRange(application.appliedAt, dateRange);
+        const applicationScore = application.hybridScore ?? application.score;
+        const matchesSavedView =
+          savedView === "ALL"
+            ? true
+            : savedView === "NEEDS_REVIEW"
+              ? !isTerminalApplicationStatus(application.status) && application.recruiterRating === null
+              : applicationScore !== null && applicationScore >= 80;
         const matchesSearch =
           !normalizedSearch ||
           application.candidate.fullName.toLowerCase().includes(normalizedSearch) ||
@@ -119,9 +129,9 @@ export function ApplicationsListPage() {
           application.status.toLowerCase().includes(normalizedSearch) ||
           application.id.toLowerCase().includes(normalizedSearch);
 
-        return matchesJob && matchesStatus && matchesDateRange && matchesSearch;
+        return matchesJob && matchesStatus && matchesDateRange && matchesSavedView && matchesSearch;
       }),
-    [applications, dateRange, normalizedSearch, selectedJobId, statusFilter],
+    [applications, dateRange, normalizedSearch, savedView, selectedJobId, statusFilter],
   );
 
   const filteredApplications = useMemo(
@@ -165,6 +175,63 @@ export function ApplicationsListPage() {
     const nextQuery = nextParams.toString();
     router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname);
   }
+
+  function clearFilters() {
+    setSearchValue("");
+    setStatusFilter("ALL");
+    setDateRange("ALL");
+    setActiveView("table");
+    setSortMode("updated");
+    setRankingMode("hybrid");
+    setSavedView("ALL");
+    updateJobFilter("ALL");
+  }
+
+  const selectedJobTitle = jobs.find((job) => job.id === selectedJobId)?.title ?? selectedJobId;
+  const activeFilters = [
+    ...(savedView !== "ALL"
+      ? [
+          {
+            key: "saved-view",
+            label: savedView === "NEEDS_REVIEW" ? "View: Needs Review" : "View: Top AI Matches",
+            onRemove: () => setSavedView("ALL"),
+          },
+        ]
+      : []),
+    ...(searchValue.trim()
+      ? [{ key: "search", label: `Search: ${searchValue.trim()}`, onRemove: () => setSearchValue("") }]
+      : []),
+    ...(statusFilter !== "ALL"
+      ? [
+          {
+            key: "stage",
+            label: `Stage: ${formatApplicationStatus(statusFilter)}`,
+            onRemove: () => setStatusFilter("ALL"),
+          },
+        ]
+      : []),
+    ...(dateRange !== "ALL"
+      ? [
+          {
+            key: "date",
+            label: `Applied: ${formatDashboardDateRangeLabel(dateRange)}`,
+            onRemove: () => setDateRange("ALL"),
+          },
+        ]
+      : []),
+    ...(selectedJobId !== "ALL"
+      ? [{ key: "job", label: `Job: ${selectedJobTitle}`, onRemove: () => updateJobFilter("ALL") }]
+      : []),
+    ...(activeView !== "table"
+      ? [{ key: "display", label: `Display: ${activeView}`, onRemove: () => setActiveView("table") }]
+      : []),
+    ...(activeView === "pipeline" && sortMode !== "updated"
+      ? [{ key: "sort", label: `Sort: ${sortMode}`, onRemove: () => setSortMode("updated") }]
+      : []),
+    ...(activeView !== "pipeline" && rankingMode !== "hybrid"
+      ? [{ key: "ranking", label: `Rank: ${rankingMode}`, onRemove: () => setRankingMode("hybrid") }]
+      : []),
+  ];
 
   async function updateStage(applicationId: string, nextStage: ApplicationStage) {
     const application = applications.find((entry) => entry.id === applicationId);
@@ -283,6 +350,7 @@ export function ApplicationsListPage() {
         </div>
 
         <DashboardFilterBar
+          activeFilters={activeFilters}
           className="applications-toolbar"
           fields={[
             {
@@ -373,6 +441,25 @@ export function ApplicationsListPage() {
                     value: option,
                   })),
                 },
+          ]}
+          onClearAll={clearFilters}
+          resultCount={matchingApplications.length}
+          resultLabel="applications"
+          savedViews={[
+            {
+              key: "needs-review",
+              label: "Needs Review",
+              description: "Active applications without a recruiter rating.",
+              isActive: savedView === "NEEDS_REVIEW",
+              onSelect: () => setSavedView(savedView === "NEEDS_REVIEW" ? "ALL" : "NEEDS_REVIEW"),
+            },
+            {
+              key: "top-ai-matches",
+              label: "Top AI Matches",
+              description: "Applications with AI or hybrid scores of 80 or higher.",
+              isActive: savedView === "TOP_AI_MATCHES",
+              onSelect: () => setSavedView(savedView === "TOP_AI_MATCHES" ? "ALL" : "TOP_AI_MATCHES"),
+            },
           ]}
         />
 
