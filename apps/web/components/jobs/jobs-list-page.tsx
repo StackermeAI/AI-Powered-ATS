@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
+import { Badge, Button, Card, PageHeader } from "@/components/shared";
 import { useApplications } from "@/hooks/useApplications";
 import {
   DASHBOARD_DATE_RANGE_OPTIONS,
@@ -92,43 +93,44 @@ export function JobsListPage() {
 
   return (
     <div className="dashboard-page jobs-page">
-      <section className="section-card">
-        <div className="section-heading workflow-command">
-          <div>
-            <h2>Hiring slate</h2>
-            <p>Filter by status, search titles, and jump into details or edits with one click.</p>
-          </div>
+      <Card as="section" className="workflow-card">
+        <PageHeader
+          actions={
           <div className="workflow-actions">
-            <Link className="hero-primary" href="/dashboard/jobs/new">
+            <Button href="/dashboard/jobs/new">
               Create a job
-            </Link>
-            <Link className="hero-secondary" href="/dashboard">
+            </Button>
+            <Button href="/dashboard" variant="secondary">
               Overview
-            </Link>
+            </Button>
           </div>
-        </div>
+          }
+          description="Filter by status, search titles, and jump into details or edits with one click."
+          eyebrow="Jobs"
+          title="Hiring slate"
+        />
 
         <div className="workflow-summary-pills" aria-label="Jobs summary">
-          <span className="summary-pill">
+          <Badge className="summary-pill">
             <strong>{filteredJobs.length}</strong>
             <span>showing</span>
-          </span>
-          <span className="summary-pill">
+          </Badge>
+          <Badge className="summary-pill">
             <strong>{publishedCount}</strong>
             <span>published</span>
-          </span>
-          <span className="summary-pill">
+          </Badge>
+          <Badge className="summary-pill">
             <strong>{draftCount}</strong>
             <span>drafts</span>
-          </span>
-          <span className="summary-pill">
+          </Badge>
+          <Badge className="summary-pill">
             <strong>{locationCount}</strong>
             <span>locations</span>
-          </span>
-          <span className="summary-pill">
+          </Badge>
+          <Badge className="summary-pill">
             <strong>{freshUpdates}</strong>
             <span>fresh updates</span>
-          </span>
+          </Badge>
         </div>
 
         <DashboardFilterBar
@@ -187,9 +189,9 @@ export function JobsListPage() {
           <div className="jobs-empty-state">
             <h3>No jobs match this view</h3>
             <p>Try clearing your filters, or create a new job to seed the recruiting slate.</p>
-            <Link className="hero-primary" href="/dashboard/jobs/new">
+            <Button href="/dashboard/jobs/new">
               Create a job
-            </Link>
+            </Button>
           </div>
         ) : displayMode === "table" ? (
           <div className="workflow-table-shell">
@@ -229,21 +231,22 @@ export function JobsListPage() {
                       <td>
                         <div className="table-actions">
                           {job.status !== "CLOSED" ? (
-                            <button
-                              className="table-action-button"
+                            <Button
                               disabled={busyJobId === job.id || isPublishBlocked}
                               onClick={() => handleStatusToggle(job.id, nextStatus)}
+                              size="sm"
                               type="button"
+                              variant="secondary"
                             >
                               {busyJobId === job.id ? "Updating..." : nextActionLabel}
-                            </button>
+                            </Button>
                           ) : null}
-                          <Link className="table-action-button" href={`/dashboard/jobs/${job.id}/edit`}>
+                          <Button href={`/dashboard/jobs/${job.id}/edit`} size="sm" variant="secondary">
                             Edit
-                          </Link>
-                          <Link className="table-action-button is-primary" href={`/dashboard/jobs/${job.id}`}>
+                          </Button>
+                          <Button href={`/dashboard/jobs/${job.id}`} size="sm">
                             View
-                          </Link>
+                          </Button>
                         </div>
                         {statusErrorByJobId[job.id] ? (
                           <div className="table-row-error">{statusErrorByJobId[job.id]}</div>
@@ -268,7 +271,7 @@ export function JobsListPage() {
               const isPublishBlocked = nextStatus === "PUBLISHED" && !publishReadiness.isReady;
 
               return (
-                <article className="job-card" key={job.id}>
+                <Card as="article" className="job-card" key={job.id}>
                   <div className="job-card-header">
                     <div>
                       <h3>{job.title}</h3>
@@ -295,29 +298,29 @@ export function JobsListPage() {
                     <span className="line-item-meta">{formatRelativeUpdate(job.updatedAt)}</span>
                     <div className="job-actions">
                       {job.status !== "CLOSED" ? (
-                        <button
-                          className="hero-secondary"
+                        <Button
                           disabled={busyJobId === job.id || isPublishBlocked}
                           onClick={() => handleStatusToggle(job.id, nextStatus)}
                           type="button"
+                          variant="secondary"
                         >
                           {busyJobId === job.id ? "Updating..." : nextActionLabel}
-                        </button>
+                        </Button>
                       ) : null}
-                      <Link className="hero-secondary" href={`/dashboard/jobs/${job.id}/edit`}>
+                      <Button href={`/dashboard/jobs/${job.id}/edit`} variant="secondary">
                         Edit
-                      </Link>
-                      <Link className="hero-primary" href={`/dashboard/jobs/${job.id}`}>
+                      </Button>
+                      <Button href={`/dashboard/jobs/${job.id}`}>
                         View details
-                      </Link>
+                      </Button>
                     </div>
                   </div>
-                </article>
+                </Card>
               );
             })}
           </div>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

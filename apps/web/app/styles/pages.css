@@ -300,6 +300,21 @@
   flex-wrap: wrap;
 }
 
+.workflow-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.workflow-card .ui-page-header {
+  padding: 0;
+  border-radius: 0;
+}
+
+.workflow-card .ui-page-header h1 {
+  font-size: clamp(1.45rem, 2vw, 1.8rem);
+}
+
 .workflow-command {
   align-items: flex-start;
   gap: var(--space-3);

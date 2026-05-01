@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
+import { Badge, Button, Card, PageHeader } from "@/components/shared";
 import { DataStateCard } from "@/components/shared/data-state-card";
 import { SkeletonBlock } from "@/components/shared/skeleton-block";
 import { useAuth } from "@/hooks/useAuth";
@@ -206,43 +207,44 @@ export function CandidatesListPage() {
 
   return (
     <div className="dashboard-page candidates-page">
-      <section className="section-card">
-        <div className="section-heading workflow-command">
-          <div>
-            <h2>Candidate slate</h2>
-            <p>Search, filter by linked stage or job, and sort the slate before opening a profile.</p>
-          </div>
+      <Card as="section" className="workflow-card">
+        <PageHeader
+          actions={
           <div className="workflow-actions">
-            <Link className="hero-primary" href="/dashboard/applications">
+            <Button href="/dashboard/applications">
               Applications
-            </Link>
-            <Link className="hero-secondary" href="/dashboard/jobs">
+            </Button>
+            <Button href="/dashboard/jobs" variant="secondary">
               Jobs
-            </Link>
+            </Button>
           </div>
-        </div>
+          }
+          description="Search, filter by linked stage or job, and sort the slate before opening a profile."
+          eyebrow="Candidates"
+          title="Candidate slate"
+        />
 
         <div className="workflow-summary-pills" aria-label="Candidates summary">
-          <span className="summary-pill">
+          <Badge className="summary-pill">
             <strong>{filteredCandidates.length}</strong>
             <span>showing</span>
-          </span>
-          <span className="summary-pill">
+          </Badge>
+          <Badge className="summary-pill">
             <strong>{candidates.length}</strong>
             <span>profiles</span>
-          </span>
-          <span className="summary-pill">
+          </Badge>
+          <Badge className="summary-pill">
             <strong>{freshProfiles}</strong>
             <span>fresh</span>
-          </span>
-          <span className="summary-pill">
+          </Badge>
+          <Badge className="summary-pill">
             <strong>{candidatesWithResumes}</strong>
             <span>with resumes</span>
-          </span>
-          <span className="summary-pill">
+          </Badge>
+          <Badge className="summary-pill">
             <strong>{uniqueEmailDomains}</strong>
             <span>domains</span>
-          </span>
+          </Badge>
         </div>
 
         <DashboardFilterBar
@@ -443,7 +445,7 @@ export function CandidatesListPage() {
               const latestApplication = linkedApplications[0] ?? null;
 
               return (
-                <article className="candidate-card" key={candidate.id}>
+                <Card as="article" className="candidate-card" key={candidate.id}>
                   <div className="candidate-card-top">
                     <div>
                       <h3>{candidate.fullName}</h3>
@@ -451,9 +453,9 @@ export function CandidatesListPage() {
                         {candidate.headline ?? "Candidate profile is waiting on a headline summary."}
                       </p>
                     </div>
-                    <span className="section-badge">
+                    <Badge tone={candidate.resumes?.length ? "success" : "neutral"}>
                       {candidate.resumes?.length ? `${candidate.resumes.length} resume` : "Profile only"}
-                    </span>
+                    </Badge>
                   </div>
 
                   <div className="candidate-card-contact">
@@ -498,16 +500,16 @@ export function CandidatesListPage() {
                     <span className="line-item-meta">
                       {formatCandidateRelativeUpdate(candidate.updatedAt)}
                     </span>
-                    <Link className="hero-primary" href={`/dashboard/candidates/${candidate.id}`}>
+                    <Button href={`/dashboard/candidates/${candidate.id}`}>
                       View profile
-                    </Link>
+                    </Button>
                   </div>
-                </article>
+                </Card>
               );
             })}
           </div>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge, Card, PageHeader } from "@/components/shared";
 import {
   formatActivityActor,
   formatActivityDate,
@@ -97,14 +98,12 @@ export function ApplicationStatusHistory({
   const entries = buildStatusHistoryEntries(application, activityLogs);
 
   return (
-    <section className="section-card">
-      <div className="section-heading">
-        <div>
-          <h2>Status history</h2>
-          <p>Track how this application has moved through the pipeline over time.</p>
-        </div>
-        <span className="section-badge">{entries.length} events</span>
-      </div>
+    <Card as="section" className="workflow-card">
+      <PageHeader
+        description="Track how this application has moved through the pipeline over time."
+        meta={<Badge tone="info">{entries.length} events</Badge>}
+        title="Status history"
+      />
 
       {error ? <div className="job-form-error">{error}</div> : null}
 
@@ -114,7 +113,7 @@ export function ApplicationStatusHistory({
         <>
           <div className="status-history-list">
             {entries.map((entry, index) => (
-              <article className="status-history-card" key={entry.id}>
+              <Card as="article" className="status-history-card" key={entry.id}>
                 <div className="status-history-marker">
                   <span className="status-history-index">{index + 1}</span>
                 </div>
@@ -144,7 +143,7 @@ export function ApplicationStatusHistory({
                       : `Moved from ${formatApplicationStatus(entry.fromStatus)} to ${formatApplicationStatus(entry.toStatus)} on ${formatApplicationDate(entry.createdAt)}.`}
                   </p>
                 </div>
-              </article>
+              </Card>
             ))}
           </div>
 
@@ -157,6 +156,6 @@ export function ApplicationStatusHistory({
           </div>
         </>
       )}
-    </section>
+    </Card>
   );
 }
