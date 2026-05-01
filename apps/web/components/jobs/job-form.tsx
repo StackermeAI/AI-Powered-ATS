@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/shared";
 import {
   EMPLOYMENT_TYPES,
   formatEmploymentType,
@@ -293,8 +293,7 @@ export function JobForm({
         {mode === "create" ? (
           <div className="job-template-row">
             {jobTemplates.map((template) => (
-              <button
-                className="hero-secondary"
+              <Button
                 key={template.title}
                 onClick={() => {
                   setIsSlugManuallyEdited(false);
@@ -305,9 +304,10 @@ export function JobForm({
                   }));
                 }}
                 type="button"
+                variant="secondary"
               >
                 {template.title}
-              </button>
+              </Button>
             ))}
           </div>
         ) : null}
@@ -430,12 +430,12 @@ export function JobForm({
         {errorMessage ? <div className="job-form-error">{errorMessage}</div> : null}
 
         <div className="job-form-actions">
-          <button className="hero-primary" disabled={isSubmitting} type="submit">
+          <Button disabled={isSubmitting} type="submit">
             {isSubmitting ? "Saving..." : submitLabel}
-          </button>
-          <Link className="hero-secondary" href={cancelHref}>
+          </Button>
+          <Button href={cancelHref} variant="secondary">
             Cancel
-          </Link>
+          </Button>
         </div>
       </section>
     </form>

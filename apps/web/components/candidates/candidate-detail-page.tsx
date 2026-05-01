@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ActivityLogPanel } from "@/components/activity/activity-log-panel";
 import { ApplicationStatusPill } from "@/components/applications/application-status-pill";
 import { NotesPanel } from "@/components/notes/notes-panel";
+import { Button } from "@/components/shared";
 import { useApplications } from "@/hooks/useApplications";
 import { useCandidates } from "@/hooks/useCandidates";
 import {
@@ -79,18 +79,20 @@ function ResumeLibraryItem({ resume }: { resume: Resume }) {
         </div>
         <div className="candidate-resume-actions">
           {resume.canPreview && resume.previewUrl ? (
-            <a
-              className="hero-secondary candidate-inline-link"
+            <Button
+              className="candidate-inline-link"
               href={resume.previewUrl}
               rel="noreferrer"
+              size="sm"
               target="_blank"
+              variant="secondary"
             >
               Preview
-            </a>
+            </Button>
           ) : null}
-          <a className="hero-secondary candidate-inline-link" href={resume.fileUrl}>
+          <Button className="candidate-inline-link" href={resume.fileUrl} size="sm" variant="secondary">
             Download
-          </a>
+          </Button>
         </div>
       </div>
 
@@ -177,9 +179,9 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
         <section className="section-card jobs-empty-state">
           <h2>Candidate not found</h2>
           <p>The profile you&apos;re looking for is not in the current candidate workspace anymore.</p>
-          <Link className="hero-primary" href="/dashboard/candidates">
+          <Button href="/dashboard/candidates">
             Back to candidates
-          </Link>
+          </Button>
         </section>
       </div>
     );
@@ -223,15 +225,15 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
               "This profile has core contact details, but still needs a recruiter-facing summary."}
           </p>
           <div className="hero-actions">
-            <a className="hero-primary" href={`mailto:${candidate.email}`}>
+            <Button href={`mailto:${candidate.email}`}>
               Email candidate
-            </a>
-            <Link className="hero-secondary" href="/dashboard/applications">
+            </Button>
+            <Button href="/dashboard/applications" variant="secondary">
               Review applications
-            </Link>
-            <Link className="hero-secondary" href="/dashboard/candidates">
+            </Button>
+            <Button href="/dashboard/candidates" variant="secondary">
               Back to candidates
-            </Link>
+            </Button>
           </div>
         </div>
         <aside className="hero-aside">
@@ -594,15 +596,12 @@ export function CandidateDetailPage({ candidateId }: CandidateDetailPageProps) {
                     {formatApplicationRelativeUpdate(application.updatedAt)}
                   </span>
                   <div className="candidate-resume-actions">
-                    <Link className="hero-secondary" href={`/dashboard/jobs/${application.job.id}`}>
+                    <Button href={`/dashboard/jobs/${application.job.id}`} variant="secondary">
                       View job
-                    </Link>
-                    <Link
-                      className="hero-primary"
-                      href={`/dashboard/applications/${application.id}`}
-                    >
+                    </Button>
+                    <Button href={`/dashboard/applications/${application.id}`}>
                       View application
-                    </Link>
+                    </Button>
                   </div>
                 </div>
               </article>

@@ -474,11 +474,13 @@ export function CandidatesListPage() {
           />
         ) : filteredCandidates.length === 0 ? (
           <DataStateCard
+            actionLabel={activeFilters.length > 0 ? "Clear filters" : undefined}
             description={
               shouldSearch
                 ? "Try a broader name query, fewer skills, or switch semantic assist back to keyword mode."
                 : "Try a broader search term, fewer skills, or clear the linked stage, date, and job filters."
             }
+            onAction={activeFilters.length > 0 ? clearFilters : undefined}
             title={shouldSearch ? "No candidates matched this search" : "No candidates match this view"}
           />
         ) : displayMode === "table" ? (

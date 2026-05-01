@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   canTransitionApplicationStage,
@@ -19,6 +18,7 @@ import { ActivityLogPanel } from "@/components/activity/activity-log-panel";
 import { ApplicationStatusHistory } from "@/components/applications/application-status-history";
 import { useApplications } from "@/hooks/useApplications";
 import { NotesPanel } from "@/components/notes/notes-panel";
+import { Button } from "@/components/shared";
 import { ApplicationStatusPill } from "./application-status-pill";
 
 type ApplicationDetailPageProps = {
@@ -120,9 +120,9 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
         <section className="section-card jobs-empty-state">
           <h2>Application not found</h2>
           <p>The application you&apos;re looking for is not in the current workspace anymore.</p>
-          <Link className="hero-primary" href="/dashboard/applications">
+          <Button href="/dashboard/applications">
             Back to applications
-          </Link>
+          </Button>
         </section>
       </div>
     );
@@ -152,12 +152,12 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
             conversation moves forward.
           </p>
           <div className="hero-actions">
-            <Link className="hero-primary" href={`/dashboard/candidates/${application.candidate.id}`}>
+            <Button href={`/dashboard/candidates/${application.candidate.id}`}>
               Open candidate
-            </Link>
-            <Link className="hero-secondary" href={`/dashboard/applications?jobId=${application.job.id}`}>
+            </Button>
+            <Button href={`/dashboard/applications?jobId=${application.job.id}`} variant="secondary">
               View job applications
-            </Link>
+            </Button>
           </div>
         </div>
         <aside className="hero-aside">
@@ -257,8 +257,7 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
               </option>
             ))}
           </select>
-          <button
-            className="hero-primary"
+          <Button
             disabled={isTerminal || isUpdating || !canCommitStageChange}
             onClick={() => void handleStageUpdate()}
             type="button"
@@ -268,7 +267,7 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
               : isUpdating
                 ? "Updating..."
                 : "Save stage"}
-          </button>
+          </Button>
           <ul className="timeline-list">
             {DEFAULT_APPLICATION_PIPELINE.map((stage) => (
               <li key={stage.key}>
@@ -425,14 +424,13 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
             <span className="line-item-meta">
               Save a manual rating even when the AI score is still pending.
             </span>
-            <button
-              className="hero-primary"
+            <Button
               disabled={isSavingReview || !canCommitReviewChange}
               onClick={() => void handleReviewUpdate()}
               type="button"
             >
               {isSavingReview ? "Saving review..." : "Save recruiter review"}
-            </button>
+            </Button>
           </div>
         </div>
       </section>
@@ -456,23 +454,25 @@ export function ApplicationDetailPage({ applicationId }: ApplicationDetailPagePr
                     <div>{resume.fileName}</div>
                     <div className="line-item-meta">
                       Added {formatApplicationDate(resume.createdAt)}
-                      {resume.applicationId === application.id ? " • Attached to this application" : ""}
+                      {resume.applicationId === application.id ? " - Attached to this application" : ""}
                     </div>
                   </div>
                   <div className="candidate-resume-actions">
                     {resume.canPreview && resume.previewUrl ? (
-                      <a
-                        className="hero-secondary candidate-inline-link"
+                      <Button
+                        className="candidate-inline-link"
                         href={resume.previewUrl}
                         rel="noreferrer"
+                        size="sm"
                         target="_blank"
+                        variant="secondary"
                       >
                         Preview
-                      </a>
+                      </Button>
                     ) : null}
-                    <a className="hero-secondary candidate-inline-link" href={resume.fileUrl}>
+                    <Button className="candidate-inline-link" href={resume.fileUrl} size="sm" variant="secondary">
                       Download
-                    </a>
+                    </Button>
                   </div>
                 </div>
                 {resume.extractedText ? (

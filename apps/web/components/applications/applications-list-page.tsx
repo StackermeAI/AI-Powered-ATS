@@ -6,7 +6,7 @@ import { type Dispatch, type DragEvent, type SetStateAction, useMemo, useState }
 import { ActivityLogPanel } from "@/components/activity/activity-log-panel";
 import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
 import { NotesPanel } from "@/components/notes/notes-panel";
-import { Badge, Button, Card, PageHeader } from "@/components/shared";
+import { Badge, Button, Card, DataStateCard, PageHeader } from "@/components/shared";
 import {
   DASHBOARD_DATE_RANGE_OPTIONS,
   formatDashboardDateRangeLabel,
@@ -478,18 +478,30 @@ export function ApplicationsListPage() {
           </div>
         ) : null}
 
-        {error ? <div className="job-form-error">{error}</div> : null}
+        {error ? (
+          <DataStateCard
+            description={error}
+            title="Applications could not refresh"
+            tone="danger"
+          />
+        ) : null}
 
         {isLoading ? (
-          <div className="jobs-empty-state">
-            <h3>Loading applications</h3>
-            <p>We&apos;re opening the local recruiter applications workspace now.</p>
-          </div>
+          <DataStateCard
+            description="Loading the current application list."
+            title="Loading applications"
+          />
         ) : filteredApplications.length === 0 ? (
-          <div className="jobs-empty-state">
-            <h3>No applications match this view</h3>
-            <p>Try another job filter or a broader search term.</p>
-          </div>
+          <DataStateCard
+            actionLabel={activeFilters.length > 0 ? "Clear filters" : undefined}
+            description={
+              activeFilters.length > 0
+                ? "Clear filters to return to the full applications list."
+                : "Applications will appear here once candidates apply to published jobs."
+            }
+            onAction={activeFilters.length > 0 ? clearFilters : undefined}
+            title="No applications match this view"
+          />
         ) : activeView === "table" ? (
           <div className="workflow-table-shell">
             <table className="workflow-table">
