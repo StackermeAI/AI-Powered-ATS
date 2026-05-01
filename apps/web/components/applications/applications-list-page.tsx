@@ -90,6 +90,7 @@ export function ApplicationsListPage() {
   const [busyApplicationId, setBusyApplicationId] = useState<string | null>(null);
   const [draggingApplicationId, setDraggingApplicationId] = useState<string | null>(null);
   const [dropTargetStage, setDropTargetStage] = useState<ApplicationStage | null>(null);
+  const [drawerApplicationId, setDrawerApplicationId] = useState<string | null>(null);
 
   const selectedJobId = searchParams.get("jobId") ?? "ALL";
   const normalizedSearch = searchValue.trim().toLowerCase();
@@ -161,6 +162,9 @@ export function ApplicationsListPage() {
   const leadingApplication = rankedApplications[0] ?? null;
   const draggingApplication = draggingApplicationId
     ? applications.find((application) => application.id === draggingApplicationId) ?? null
+    : null;
+  const drawerApplication = drawerApplicationId
+    ? applications.find((application) => application.id === drawerApplicationId) ?? null
     : null;
 
   function updateJobFilter(jobId: string) {
@@ -735,6 +739,7 @@ export function ApplicationsListPage() {
                             key={application.id}
                             onDragEnd={handleDragEnd}
                             onDragStart={handleDragStart}
+                            onOpenDrawer={setDrawerApplicationId}
                             onStageChange={setPendingStatuses}
                             onStageCommit={handleStageUpdate}
                             pendingStage={pendingStatuses[application.id] ?? application.status}
@@ -746,6 +751,16 @@ export function ApplicationsListPage() {
                 );
               })}
             </div>
+            {drawerApplication ? (
+              <ApplicationPipelineDrawer
+                application={drawerApplication}
+                busyApplicationId={busyApplicationId}
+                onClose={() => setDrawerApplicationId(null)}
+                onStageChange={setPendingStatuses}
+                onStageCommit={handleStageUpdate}
+                pendingStage={pendingStatuses[drawerApplication.id] ?? drawerApplication.status}
+              />
+            ) : null}
           </div>
         )}
       </Card>
@@ -760,6 +775,7 @@ type PipelineApplicationCardProps = {
   draggingApplicationId: string | null;
   onDragStart: (event: DragEvent<HTMLElement>, applicationId: string) => void;
   onDragEnd: () => void;
+  onOpenDrawer: (applicationId: string) => void;
   onStageChange: Dispatch<SetStateAction<Record<string, ApplicationStage>>>;
   onStageCommit: (applicationId: string) => void;
 };
@@ -771,6 +787,7 @@ function PipelineApplicationCard({
   draggingApplicationId,
   onDragStart,
   onDragEnd,
+  onOpenDrawer,
   onStageChange,
   onStageCommit,
 }: PipelineApplicationCardProps) {
@@ -781,6 +798,12 @@ function PipelineApplicationCard({
   const canCommitStageChange =
     pendingStage !== application.status
     && canTransitionApplicationStage(application.status, pendingStage);
+  const compactSummary =
+    application.recruiterSummary ??
+    application.recommendationSummary ??
+    application.recruiterEvaluationNotes ??
+    application.candidate.headline ??
+    "No summary yet.";
 
   return (
     <article
@@ -792,23 +815,108 @@ function PipelineApplicationCard({
       onDragEnd={onDragEnd}
       onDragStart={(event) => onDragStart(event, application.id)}
     >
-      <div className="application-card-header">
-        <div>
-          <h3>{application.candidate.fullName}</h3>
-          <div className="application-card-meta">
-            <span>{application.job.title}</span>
-            <span>{application.candidate.email}</span>
-            <span>{application.source ?? "Source pending"}</span>
-          </div>
-        </div>
+      <div className="pipeline-card-score-row">
+        <strong>{formatApplicationScore(application.hybridScore ?? application.score)}</strong>
         <ApplicationStatusPill status={application.status} />
       </div>
+      <div className="pipeline-card-main">
+        <h3>{application.candidate.fullName}</h3>
+        <span>{application.job.title}</span>
+      </div>
+      <p className="pipeline-card-summary">{compactSummary}</p>
+      <div className="pipeline-card-meta-row">
+        <span className="line-item-meta">{formatApplicationRelativeUpdate(application.updatedAt)}</span>
+        <span className="line-item-meta">
+          Recruiter {formatRecruiterRating(application.recruiterRating)}
+        </span>
+      </div>
+      <div className="pipeline-card-actions">
+        <Button onClick={() => onOpenDrawer(application.id)} size="sm" type="button" variant="secondary">
+          Review
+        </Button>
+        <select
+          aria-label={`Move ${application.candidate.fullName}`}
+          className="job-select application-stage-select pipeline-card-stage-select"
+          disabled={isTerminal || isBusy}
+          onChange={(event) =>
+            onStageChange((current) => ({
+              ...current,
+              [application.id]: event.target.value as ApplicationStage,
+            }))
+          }
+          value={pendingStage}
+        >
+          {DEFAULT_APPLICATION_PIPELINE.map((stage) => (
+            <option
+              disabled={
+                stage.key !== application.status
+                && !allowedStageTransitions.includes(stage.key)
+              }
+              key={stage.key}
+              value={stage.key}
+            >
+              {stage.label}
+            </option>
+          ))}
+        </select>
+        <Button
+          disabled={isTerminal || isBusy || !canCommitStageChange}
+          onClick={() => onStageCommit(application.id)}
+          size="sm"
+          type="button"
+          variant="secondary"
+        >
+          {isTerminal ? "Locked" : isBusy ? "Moving..." : "Move"}
+        </Button>
+      </div>
+    </article>
+  );
+}
 
-      <div className="application-score-grid pipeline-application-score-grid">
-        <div className="application-score-card">
-          <span>Recruiter</span>
-          <strong>{formatRecruiterRating(application.recruiterRating)}</strong>
+type ApplicationPipelineDrawerProps = {
+  application: ApplicationDetail;
+  pendingStage: ApplicationStage;
+  busyApplicationId: string | null;
+  onClose: () => void;
+  onStageChange: Dispatch<SetStateAction<Record<string, ApplicationStage>>>;
+  onStageCommit: (applicationId: string) => void;
+};
+
+function ApplicationPipelineDrawer({
+  application,
+  pendingStage,
+  busyApplicationId,
+  onClose,
+  onStageChange,
+  onStageCommit,
+}: ApplicationPipelineDrawerProps) {
+  const isTerminal = isTerminalApplicationStatus(application.status);
+  const isBusy = busyApplicationId === application.id;
+  const allowedStageTransitions = getAllowedApplicationStageTransitions(application.status);
+  const canCommitStageChange =
+    pendingStage !== application.status
+    && canTransitionApplicationStage(application.status, pendingStage);
+  const summary =
+    application.recruiterEvaluationNotes ??
+    application.recruiterSummary ??
+    application.recommendationSummary ??
+    application.candidate.headline ??
+    "Recruiter summary has not been added for this candidate yet.";
+
+  return (
+    <aside className="application-pipeline-drawer" aria-label="Application review drawer">
+      <div className="drawer-header">
+        <div>
+          <Badge tone="info">Pipeline review</Badge>
+          <h3>{application.candidate.fullName}</h3>
+          <p>{application.job.title}</p>
         </div>
+        <Button onClick={onClose} size="sm" type="button" variant="secondary">
+          Close
+        </Button>
+      </div>
+
+      <div className="application-score-grid pipeline-drawer-score-grid">
         <div className="application-score-card">
           <span>AI score</span>
           <strong>{formatApplicationScore(application.score)}</strong>
@@ -817,65 +925,84 @@ function PipelineApplicationCard({
           <span>Hybrid</span>
           <strong>{formatApplicationScore(application.hybridScore)}</strong>
         </div>
-      </div>
-
-      <p className="candidate-headline">
-        {application.recruiterEvaluationNotes ??
-          application.recruiterSummary ??
-          application.recommendationSummary ??
-          application.candidate.headline ??
-          "Recruiter summary has not been added for this candidate yet."}
-      </p>
-
-      <div className="pipeline-application-tags">
-        <span className="line-item-pill">{formatScoreRecommendation(application.scoreRecommendation)}</span>
-        <span className="line-item-meta">{formatApplicationRelativeUpdate(application.updatedAt)}</span>
-        <span className="line-item-meta">
-          {allowedStageTransitions.length > 0
-            ? `Next: ${allowedStageTransitions.map(formatApplicationStatus).join(", ")}`
-            : "Next: Locked"}
-        </span>
-      </div>
-
-      <div className="application-card-footer pipeline-application-footer">
-        <div className="application-actions">
-          <select
-            className="job-select application-stage-select"
-            disabled={isTerminal || isBusy}
-            onChange={(event) =>
-              onStageChange((current) => ({
-                ...current,
-                [application.id]: event.target.value as ApplicationStage,
-              }))
-            }
-            value={pendingStage}
-          >
-            {DEFAULT_APPLICATION_PIPELINE.map((stage) => (
-              <option
-                disabled={
-                  stage.key !== application.status
-                  && !allowedStageTransitions.includes(stage.key)
-                }
-                key={stage.key}
-                value={stage.key}
-              >
-                {stage.label}
-              </option>
-            ))}
-          </select>
-          <Button
-            disabled={isTerminal || isBusy || !canCommitStageChange}
-            onClick={() => onStageCommit(application.id)}
-            type="button"
-            variant="secondary"
-          >
-            {isTerminal ? "Locked" : isBusy ? "Updating..." : "Move"}
-          </Button>
+        <div className="application-score-card">
+          <span>Recruiter</span>
+          <strong>{formatRecruiterRating(application.recruiterRating)}</strong>
         </div>
+      </div>
+
+      <div className="drawer-section">
+        <span>Summary</span>
+        <p>{summary}</p>
+      </div>
+
+      <div className="application-insight-grid pipeline-drawer-insights">
+        <div className="application-insight-card">
+          <span>Strengths</span>
+          <ul className="application-insight-list">
+            {(application.strengths.length > 0
+              ? application.strengths
+              : ["AI strengths will appear here once scoring is available."]
+            ).slice(0, 4).map((strength) => (
+              <li key={strength}>{strength}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="application-insight-card">
+          <span>Gaps</span>
+          <ul className="application-insight-list">
+            {(application.gaps.length > 0
+              ? application.gaps
+              : ["No major risk callouts are stored for this candidate yet."]
+            ).slice(0, 4).map((gap) => (
+              <li key={gap}>{gap}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="drawer-section">
+        <span>Recommendation</span>
+        <p>{formatScoreRecommendation(application.scoreRecommendation)}</p>
+      </div>
+
+      <div className="drawer-actions">
+        <select
+          className="job-select application-stage-select"
+          disabled={isTerminal || isBusy}
+          onChange={(event) =>
+            onStageChange((current) => ({
+              ...current,
+              [application.id]: event.target.value as ApplicationStage,
+            }))
+          }
+          value={pendingStage}
+        >
+          {DEFAULT_APPLICATION_PIPELINE.map((stage) => (
+            <option
+              disabled={
+                stage.key !== application.status
+                && !allowedStageTransitions.includes(stage.key)
+              }
+              key={stage.key}
+              value={stage.key}
+            >
+              {stage.label}
+            </option>
+          ))}
+        </select>
+        <Button
+          disabled={isTerminal || isBusy || !canCommitStageChange}
+          onClick={() => onStageCommit(application.id)}
+          type="button"
+          variant="secondary"
+        >
+          {isTerminal ? "Locked" : isBusy ? "Moving..." : "Move stage"}
+        </Button>
         <Button href={`/dashboard/applications/${application.id}`}>
-          View details
+          Full detail
         </Button>
       </div>
-    </article>
+    </aside>
   );
 }
