@@ -1,0 +1,19 @@
+/* App-level layout primitives. */
+
+.section-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.empty-protected {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.empty-protected-card {
+  width: min(100%, 520px);
+  padding: 34px;
+  text-align: center;
+}
