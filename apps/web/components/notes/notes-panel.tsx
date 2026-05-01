@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Badge, Button, Card, PageHeader } from "@/components/shared";
 import { useAuthContext } from "@/components/shared/auth-provider";
 import { useNotes } from "@/hooks/useNotes";
 import {
@@ -46,14 +47,17 @@ function NoteCard({
   replyTargetId: string | null;
 }) {
   return (
-    <article className="notes-card">
+    <Card as="article" className="notes-card">
       <div className="notes-card-header">
         <div>
           <div className="notes-card-title-row">
             <strong>{resolveAuthorName(note, currentUserId)}</strong>
-            <span className={`notes-visibility-pill${note.isInternal ? " notes-visibility-pill-internal" : ""}`}>
+            <Badge
+              className={`notes-visibility-pill${note.isInternal ? " notes-visibility-pill-internal" : ""}`}
+              tone={note.isInternal ? "warning" : "neutral"}
+            >
               {note.isInternal ? "Internal discussion" : "Comment"}
-            </span>
+            </Badge>
           </div>
           <div className="notes-card-meta">
             <span>{note.author.role.toLowerCase()}</span>
@@ -72,9 +76,9 @@ function NoteCard({
       <p className="notes-card-content">{note.content}</p>
 
       <div className="notes-thread-actions">
-        <button className="hero-secondary notes-inline-button" onClick={() => onReply(note.id)} type="button">
+        <Button className="notes-inline-button" onClick={() => onReply(note.id)} type="button" variant="secondary">
           {replyTargetId === note.id && isReplying ? "Close reply" : "Reply"}
-        </button>
+        </Button>
         {note.isInternal ? (
           <span className="line-item-meta">Replies stay inside this internal discussion.</span>
         ) : (
@@ -105,13 +109,12 @@ function NoteCard({
                 ? "This reply inherits the internal-only visibility of the thread."
                 : "Replies inherit the visibility of the parent comment."}
             </span>
-            <button
-              className="hero-primary"
+            <Button
               disabled={isSubmittingReply || !replyDraft.trim()}
               type="submit"
             >
               {isSubmittingReply ? "Replying..." : "Post reply"}
-            </button>
+            </Button>
           </div>
         </form>
       ) : null}
@@ -139,7 +142,7 @@ function NoteCard({
           ))}
         </div>
       ) : null}
-    </article>
+    </Card>
   );
 }
 
@@ -221,14 +224,16 @@ export function NotesPanel({
   }
 
   return (
-    <section className="section-card">
-      <div className="section-heading">
-        <div>
-          <h2>{title}</h2>
-          <p>{description}</p>
-        </div>
-        <span className="section-badge">{totalComments} {totalComments === 1 ? "comment" : "comments"}</span>
-      </div>
+    <Card as="section" className="workflow-card">
+      <PageHeader
+        description={description}
+        meta={
+          <Badge tone="info">
+            {totalComments} {totalComments === 1 ? "comment" : "comments"}
+          </Badge>
+        }
+        title={title}
+      />
 
       <form className="notes-form" onSubmit={(event) => void handleCreateNote(event)}>
         <label className="job-field">
@@ -257,13 +262,13 @@ export function NotesPanel({
           <span className="line-item-meta">
             Comments are stored with author ownership and visible to your organization.
           </span>
-          <button className="hero-primary" disabled={isSubmitting || !draft.trim()} type="submit">
+          <Button disabled={isSubmitting || !draft.trim()} type="submit">
             {isSubmitting
               ? "Posting..."
               : isInternal
                 ? "Start internal discussion"
                 : "Post comment"}
-          </button>
+          </Button>
         </div>
       </form>
 
@@ -293,6 +298,6 @@ export function NotesPanel({
           ))}
         </div>
       )}
-    </section>
+    </Card>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge, Card, PageHeader } from "@/components/shared";
 import { useActivityLogs } from "@/hooks/useActivityLogs";
 import {
   formatActivityActor,
@@ -30,14 +31,12 @@ export function ActivityLogPanel({
   );
 
   return (
-    <section className="section-card">
-      <div className="section-heading">
-        <div>
-          <h2>{title}</h2>
-          <p>{description}</p>
-        </div>
-        <span className="section-badge">{activityLogs.length} events</span>
-      </div>
+    <Card as="section" className="workflow-card">
+      <PageHeader
+        description={description}
+        meta={<Badge tone="info">{activityLogs.length} events</Badge>}
+        title={title}
+      />
 
       {error ? <div className="job-form-error">{error}</div> : null}
 
@@ -50,14 +49,14 @@ export function ActivityLogPanel({
       ) : (
         <div className="activity-log-list">
           {activityLogs.map((activityLog) => (
-            <article className="activity-log-card" key={activityLog.id}>
+            <Card as="article" className="activity-log-card" key={activityLog.id}>
               <div className="activity-log-top">
                 <div>
                   <div className="activity-log-title-row">
                     <strong>{formatActivityHeadline(activityLog)}</strong>
-                    <span className="activity-log-pill">
+                    <Badge tone="accent" className="activity-log-pill">
                       {formatActivityVisibility(activityLog.visibility)}
-                    </span>
+                    </Badge>
                   </div>
                   <div className="activity-log-meta">
                     <span>{formatActivityActor(activityLog.actor)}</span>
@@ -71,10 +70,10 @@ export function ActivityLogPanel({
               </div>
 
               <p className="activity-log-summary">{formatActivityDescription(activityLog)}</p>
-            </article>
+            </Card>
           ))}
         </div>
       )}
-    </section>
+    </Card>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type Dispatch, type DragEvent, type SetStateAction, useMemo, useState } from "react";
 import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
+import { Badge, Button, Card, PageHeader } from "@/components/shared";
 import {
   DASHBOARD_DATE_RANGE_OPTIONS,
   formatDashboardDateRangeLabel,
@@ -233,51 +234,52 @@ export function ApplicationsListPage() {
 
   return (
     <div className="dashboard-page applications-page">
-      <section className="section-card">
-        <div className="section-heading workflow-command">
-          <div>
-            <h2>
-              {activeView === "ranking"
-                ? "Candidate ranking view"
-                : activeView === "pipeline"
-                  ? "Applications board"
-                  : "Applications table"}
-            </h2>
-            <p>
-              {activeView === "ranking"
-                ? "See the strongest candidates first with recruiter-friendly AI signals kept in one ranked board."
-                : activeView === "pipeline"
-                  ? "Move applications across stage columns when pipeline flow needs attention."
-                  : "Scan applications by candidate, job, stage, scores, and recent activity."}
-            </p>
-          </div>
+      <Card as="section" className="workflow-card">
+        <PageHeader
+          actions={
           <div className="workflow-actions">
-            <Link className="hero-primary" href="/dashboard/jobs">
+            <Button href="/dashboard/jobs">
               Jobs
-            </Link>
-            <Link className="hero-secondary" href="/dashboard/candidates">
+            </Button>
+            <Button href="/dashboard/candidates" variant="secondary">
               Candidates
-            </Link>
+            </Button>
           </div>
-        </div>
+          }
+          description={
+            activeView === "ranking"
+              ? "See the strongest candidates first with recruiter-friendly AI signals kept in one ranked board."
+              : activeView === "pipeline"
+                ? "Move applications across stage columns when pipeline flow needs attention."
+                : "Scan applications by candidate, job, stage, scores, and recent activity."
+          }
+          eyebrow="Applications"
+          title={
+            activeView === "ranking"
+              ? "Candidate ranking view"
+              : activeView === "pipeline"
+                ? "Applications board"
+                : "Applications table"
+          }
+        />
 
         <div className="workflow-summary-pills" aria-label="Applications summary">
-          <span className="summary-pill">
+          <Badge className="summary-pill">
             <strong>{matchingApplications.length}</strong>
             <span>showing</span>
-          </span>
-          <span className="summary-pill">
+          </Badge>
+          <Badge className="summary-pill">
             <strong>{screeningCount}</strong>
             <span>screening</span>
-          </span>
-          <span className="summary-pill">
+          </Badge>
+          <Badge className="summary-pill">
             <strong>{offerCount}</strong>
             <span>offers</span>
-          </span>
-          <span className="summary-pill">
+          </Badge>
+          <Badge className="summary-pill">
             <strong>{terminalCount}</strong>
             <span>closed</span>
-          </span>
+          </Badge>
         </div>
 
         <DashboardFilterBar
@@ -376,10 +378,10 @@ export function ApplicationsListPage() {
 
         {selectedJobId !== "ALL" ? (
           <div className="applications-job-context">
-            <span className="section-badge">Job-wise view</span>
-            <button className="hero-secondary" onClick={() => updateJobFilter("ALL")} type="button">
+            <Badge tone="info">Job-wise view</Badge>
+            <Button onClick={() => updateJobFilter("ALL")} type="button" variant="secondary">
               Clear job filter
-            </button>
+            </Button>
           </div>
         ) : null}
 
@@ -444,7 +446,7 @@ export function ApplicationsListPage() {
             {leadingApplication ? (
               <article className="application-ranking-feature">
                 <div>
-                  <span className="section-badge">Top candidate</span>
+                  <Badge tone="info">Top candidate</Badge>
                   <h3>{leadingApplication.candidate.fullName}</h3>
                   <p>
                     {leadingApplication.recruiterSummary ??
@@ -478,7 +480,7 @@ export function ApplicationsListPage() {
                 const rankingScore = getApplicationRankingScore(application, rankingMode);
 
                 return (
-                  <article className="application-ranking-card" key={application.id}>
+                  <Card as="article" className="application-ranking-card" key={application.id}>
                     <div className="application-ranking-card-top">
                       <div className="application-ranking-index">#{index + 1}</div>
                       <div>
@@ -550,21 +552,20 @@ export function ApplicationsListPage() {
                         {formatApplicationRelativeUpdate(application.updatedAt)}
                       </span>
                       <div className="application-actions">
-                        <Link
-                          className="hero-secondary"
+                        <Button
                           href={`/dashboard/candidates/${application.candidate.id}`}
+                          variant="secondary"
                         >
                           Candidate
-                        </Link>
-                        <Link
-                          className="hero-primary"
+                        </Button>
+                        <Button
                           href={`/dashboard/applications/${application.id}`}
                         >
                           View AI review
-                        </Link>
+                        </Button>
                       </div>
                     </div>
-                  </article>
+                  </Card>
                 );
               })}
             </div>
@@ -624,7 +625,7 @@ export function ApplicationsListPage() {
                   >
                     <header className="pipeline-column-header">
                       <div>
-                        <span className="section-badge">{column.label}</span>
+                        <Badge>{column.label}</Badge>
                         <h3>{column.applications.length} candidates</h3>
                       </div>
                       <span className="line-item-meta">
@@ -660,7 +661,7 @@ export function ApplicationsListPage() {
             </div>
           </div>
         )}
-      </section>
+      </Card>
     </div>
   );
 }
@@ -775,18 +776,18 @@ function PipelineApplicationCard({
               </option>
             ))}
           </select>
-          <button
-            className="hero-secondary"
+          <Button
             disabled={isTerminal || isBusy || !canCommitStageChange}
             onClick={() => onStageCommit(application.id)}
             type="button"
+            variant="secondary"
           >
             {isTerminal ? "Locked" : isBusy ? "Updating..." : "Move"}
-          </button>
+          </Button>
         </div>
-        <Link className="hero-primary" href={`/dashboard/applications/${application.id}`}>
+        <Button href={`/dashboard/applications/${application.id}`}>
           View details
-        </Link>
+        </Button>
       </div>
     </article>
   );

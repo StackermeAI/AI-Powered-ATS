@@ -1,5 +1,7 @@
 "use client";
 
+import { Toolbar } from "@/components/shared";
+
 type FilterSelectOption = {
   label: string;
   value: string;
@@ -34,7 +36,7 @@ export function DashboardFilterBar({
   className,
 }: DashboardFilterBarProps) {
   return (
-    <div className={className ?? "dashboard-filter-bar"}>
+    <Toolbar className="dashboard-filter-toolbar" fieldsClassName={className ?? "dashboard-filter-bar"}>
       {fields.map((field) =>
         field.type === "search" ? (
           <label className="job-field" key={field.key}>
@@ -64,6 +66,6 @@ export function DashboardFilterBar({
           </label>
         ),
       )}
-    </div>
+    </Toolbar>
   );
 }

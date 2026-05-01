@@ -1,3 +1,5 @@
+import { Badge, Button, Card, MetricCard, PageHeader } from "@/components/shared";
+
 type Metric = {
   label: string;
   value: string;
@@ -32,48 +34,53 @@ export function DashboardPageTemplate({
 }: DashboardPageTemplateProps) {
   return (
     <div className="dashboard-page">
-      <section className="hero-card">
-        <div className="hero-copy">
-          <h2>{title}</h2>
-          <p>{description}</p>
-          <div className="hero-actions">
-            <button className="hero-primary" type="button">
+      <Card as="section" className="workflow-card">
+        <PageHeader
+          actions={
+          <>
+            <Button type="button">
               Focus today&apos;s work
-            </button>
-            <button className="hero-secondary" type="button">
+            </Button>
+            <Button type="button" variant="secondary">
               Review team queue
-            </button>
-          </div>
-        </div>
+            </Button>
+          </>
+          }
+          description={description}
+          eyebrow={accentLabel}
+          title={title}
+        />
         <aside className="hero-aside">
-          <span className="section-badge">{accentLabel}</span>
+          <Badge tone="info">{accentLabel}</Badge>
           <ul>
             {highlights.map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ul>
         </aside>
-      </section>
+      </Card>
 
       <section className="section-grid">
         {metrics.map((metric) => (
-          <article className="metric-card" key={metric.label}>
-            <h3>{metric.label}</h3>
-            <div className="metric-value">{metric.value}</div>
-            <div className="metric-trend">{metric.trend}</div>
-            <p>{metric.body}</p>
-          </article>
+          <MetricCard
+            body={metric.body}
+            key={metric.label}
+            label={metric.label}
+            tone="success"
+            trend={metric.trend}
+            value={metric.value}
+          />
         ))}
       </section>
 
       <section className="dashboard-grid">
-        <article className="section-card">
+        <Card className="workflow-card">
           <div className="section-heading">
             <div>
               <h2>Current Focus</h2>
               <p>High-signal work the recruiter team should move next.</p>
             </div>
-            <span className="section-badge">Priority</span>
+            <Badge tone="accent">Priority</Badge>
           </div>
           <div className="line-item-list">
             {primaryItems.map((item) => (
@@ -82,13 +89,13 @@ export function DashboardPageTemplate({
                   <div className="line-item-title">{item.title}</div>
                   <div className="line-item-meta">{item.meta}</div>
                 </div>
-                <span className="line-item-pill">{item.pill}</span>
+                <Badge>{item.pill}</Badge>
               </div>
             ))}
           </div>
-        </article>
+        </Card>
 
-        <article className="timeline-card">
+        <Card className="timeline-card">
           <h3>Recruiter Radar</h3>
           <p>Signals the shell keeps visible while richer data views are still coming online.</p>
           <ul className="timeline-list">
@@ -99,7 +106,7 @@ export function DashboardPageTemplate({
               </li>
             ))}
           </ul>
-        </article>
+        </Card>
       </section>
     </div>
   );
