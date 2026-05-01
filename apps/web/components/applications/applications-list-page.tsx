@@ -33,7 +33,7 @@ import { useApplications } from "@/hooks/useApplications";
 import { ApplicationStatusPill } from "./application-status-pill";
 
 const allStatuses = ["ALL", ...APPLICATION_STATUSES] as const;
-const applicationViews = ["pipeline", "ranking"] as const;
+const applicationViews = ["table", "pipeline", "ranking"] as const;
 const applicationSortOptions = ["updated", "applied", "candidate", "job"] as const;
 
 type ApplicationSortOption = (typeof applicationSortOptions)[number];
@@ -79,7 +79,7 @@ export function ApplicationsListPage() {
   const [searchValue, setSearchValue] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | ApplicationStatus>("ALL");
   const [dateRange, setDateRange] = useState<DashboardDateRange>("ALL");
-  const [activeView, setActiveView] = useState<(typeof applicationViews)[number]>("pipeline");
+  const [activeView, setActiveView] = useState<(typeof applicationViews)[number]>("table");
   const [sortMode, setSortMode] = useState<ApplicationSortOption>("updated");
   const [rankingMode, setRankingMode] = useState<ApplicationRankingOption>("hybrid");
   const [pendingStatuses, setPendingStatuses] = useState<Record<string, ApplicationStage>>({});
@@ -236,11 +236,19 @@ export function ApplicationsListPage() {
       <section className="section-card">
         <div className="section-heading workflow-command">
           <div>
-            <h2>{activeView === "pipeline" ? "Applications view" : "Candidate ranking view"}</h2>
+            <h2>
+              {activeView === "ranking"
+                ? "Candidate ranking view"
+                : activeView === "pipeline"
+                  ? "Applications board"
+                  : "Applications table"}
+            </h2>
             <p>
-              {activeView === "pipeline"
-                ? "Search, filter, and move applications across stage columns."
-                : "See the strongest candidates first with recruiter-friendly AI signals kept in one ranked board."}
+              {activeView === "ranking"
+                ? "See the strongest candidates first with recruiter-friendly AI signals kept in one ranked board."
+                : activeView === "pipeline"
+                  ? "Move applications across stage columns when pipeline flow needs attention."
+                  : "Scan applications by candidate, job, stage, scores, and recent activity."}
             </p>
           </div>
           <div className="workflow-actions">
@@ -326,6 +334,7 @@ export function ApplicationsListPage() {
               value: activeView,
               onChange: (value) => setActiveView(value as (typeof applicationViews)[number]),
               options: [
+                { label: "Table", value: "table" },
                 { label: "Pipeline", value: "pipeline" },
                 { label: "Ranking", value: "ranking" },
               ],
@@ -385,6 +394,50 @@ export function ApplicationsListPage() {
           <div className="jobs-empty-state">
             <h3>No applications match this view</h3>
             <p>Try another job filter or a broader search term.</p>
+          </div>
+        ) : activeView === "table" ? (
+          <div className="workflow-table-shell">
+            <table className="workflow-table">
+              <thead>
+                <tr>
+                  <th scope="col">Candidate</th>
+                  <th scope="col">Job</th>
+                  <th scope="col">Stage</th>
+                  <th scope="col">AI score</th>
+                  <th scope="col">Recruiter rating</th>
+                  <th scope="col">Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredApplications.map((application) => (
+                  <tr key={application.id}>
+                    <td>
+                      <Link
+                        className="table-primary-link"
+                        href={`/dashboard/applications/${application.id}`}
+                      >
+                        {application.candidate.fullName}
+                      </Link>
+                      <span className="table-secondary-text">{application.candidate.email}</span>
+                    </td>
+                    <td>
+                      <Link
+                        className="table-secondary-link"
+                        href={`/dashboard/jobs/${application.job.id}`}
+                      >
+                        {application.job.title}
+                      </Link>
+                    </td>
+                    <td>
+                      <ApplicationStatusPill status={application.status} />
+                    </td>
+                    <td>{formatApplicationScore(application.score)}</td>
+                    <td>{formatRecruiterRating(application.recruiterRating)}</td>
+                    <td>{formatApplicationRelativeUpdate(application.updatedAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : activeView === "ranking" ? (
           <div className="application-ranking-shell">

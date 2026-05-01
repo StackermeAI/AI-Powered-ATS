@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
+import { useApplications } from "@/hooks/useApplications";
 import {
   DASHBOARD_DATE_RANGE_OPTIONS,
   formatDashboardDateRangeLabel,
@@ -19,12 +20,17 @@ import { useJobs } from "@/hooks/useJobs";
 import { JobStatusPill } from "./job-status-pill";
 
 const statusFilterOptions: Array<"ALL" | JobStatus> = ["ALL", "DRAFT", "PUBLISHED", "CLOSED"];
+const jobsDisplayOptions = ["table", "cards"] as const;
+
+type JobsDisplayOption = (typeof jobsDisplayOptions)[number];
 
 export function JobsListPage() {
   const { jobs, isLoading, setJobStatus } = useJobs();
+  const { applications } = useApplications();
   const [searchValue, setSearchValue] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | JobStatus>("ALL");
   const [dateRange, setDateRange] = useState<DashboardDateRange>("ALL");
+  const [displayMode, setDisplayMode] = useState<JobsDisplayOption>("table");
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [statusErrorByJobId, setStatusErrorByJobId] = useState<Record<string, string>>({});
 
@@ -49,6 +55,17 @@ export function JobsListPage() {
     const hoursSinceUpdate = (Date.now() - new Date(job.updatedAt).getTime()) / (1000 * 60 * 60);
     return hoursSinceUpdate <= 72;
   }).length;
+  const candidateCountByJobId = useMemo(() => {
+    const nextCounts = new Map<string, Set<string>>();
+
+    for (const application of applications) {
+      const candidateIds = nextCounts.get(application.job.id) ?? new Set<string>();
+      candidateIds.add(application.candidate.id);
+      nextCounts.set(application.job.id, candidateIds);
+    }
+
+    return nextCounts;
+  }, [applications]);
 
   async function handleStatusToggle(jobId: string, nextStatus: JobStatus) {
     setStatusErrorByJobId((current) => {
@@ -147,6 +164,17 @@ export function JobsListPage() {
                 value: option,
               })),
             },
+            {
+              type: "select",
+              key: "display",
+              label: "Display",
+              value: displayMode,
+              onChange: (value) => setDisplayMode(value as JobsDisplayOption),
+              options: [
+                { label: "Table", value: "table" },
+                { label: "Cards", value: "cards" },
+              ],
+            },
           ]}
         />
 
@@ -162,6 +190,74 @@ export function JobsListPage() {
             <Link className="hero-primary" href="/dashboard/jobs/new">
               Create a job
             </Link>
+          </div>
+        ) : displayMode === "table" ? (
+          <div className="workflow-table-shell">
+            <table className="workflow-table">
+              <thead>
+                <tr>
+                  <th scope="col">Title</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Department</th>
+                  <th scope="col">Location</th>
+                  <th scope="col">Candidates</th>
+                  <th scope="col">Updated</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredJobs.map((job) => {
+                  const nextStatus = job.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
+                  const nextActionLabel = job.status === "PUBLISHED" ? "Unpublish" : "Publish";
+                  const publishReadiness = getJobPublishReadiness(job);
+                  const isPublishBlocked = nextStatus === "PUBLISHED" && !publishReadiness.isReady;
+
+                  return (
+                    <tr key={job.id}>
+                      <td>
+                        <Link className="table-primary-link" href={`/dashboard/jobs/${job.id}`}>
+                          {job.title}
+                        </Link>
+                      </td>
+                      <td>
+                        <JobStatusPill status={job.status} />
+                      </td>
+                      <td>{job.department ?? "General team"}</td>
+                      <td>{job.location ?? "Location flexible"}</td>
+                      <td>{candidateCountByJobId.get(job.id)?.size ?? 0}</td>
+                      <td>{formatRelativeUpdate(job.updatedAt)}</td>
+                      <td>
+                        <div className="table-actions">
+                          {job.status !== "CLOSED" ? (
+                            <button
+                              className="table-action-button"
+                              disabled={busyJobId === job.id || isPublishBlocked}
+                              onClick={() => handleStatusToggle(job.id, nextStatus)}
+                              type="button"
+                            >
+                              {busyJobId === job.id ? "Updating..." : nextActionLabel}
+                            </button>
+                          ) : null}
+                          <Link className="table-action-button" href={`/dashboard/jobs/${job.id}/edit`}>
+                            Edit
+                          </Link>
+                          <Link className="table-action-button is-primary" href={`/dashboard/jobs/${job.id}`}>
+                            View
+                          </Link>
+                        </div>
+                        {statusErrorByJobId[job.id] ? (
+                          <div className="table-row-error">{statusErrorByJobId[job.id]}</div>
+                        ) : isPublishBlocked ? (
+                          <div className="table-row-note">
+                            Missing: {publishReadiness.missingItems.map((item) => item.label).join(", ")}.
+                          </div>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         ) : (
           <div className="job-list">

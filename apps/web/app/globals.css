@@ -1140,6 +1140,116 @@ button:disabled {
   line-height: 1;
 }
 
+.workflow-table-shell {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.workflow-table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.workflow-table th,
+.workflow-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.workflow-table th {
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(247, 245, 238, 0.9);
+  white-space: nowrap;
+}
+
+.workflow-table tbody tr:hover {
+  background: rgba(214, 107, 45, 0.06);
+}
+
+.workflow-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table-primary-link,
+.table-secondary-link {
+  font-weight: 800;
+}
+
+.table-primary-link {
+  color: var(--text);
+}
+
+.table-secondary-link {
+  color: var(--accent-strong);
+}
+
+.table-secondary-text {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-soft);
+  font-size: 0.84rem;
+}
+
+.table-truncate {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.table-action-button {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.table-action-button.is-primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: #fff7ef;
+}
+
+.table-row-note,
+.table-row-error {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.table-row-note {
+  color: var(--text-soft);
+}
+
+.table-row-error {
+  color: var(--danger);
+}
+
 .pipeline-board-shell,
 .pipeline-board,
 .pipeline-column,
