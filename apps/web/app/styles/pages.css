@@ -62,7 +62,7 @@
 .candidate-card h3,
 .application-card h3,
 .application-ranking-card h3 {
-  letter-spacing: -0.04em;
+  letter-spacing: 0;
 }
 
 .jobs-page {
@@ -302,8 +302,8 @@
 
 .workflow-card {
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-3);
 }
 
 .workflow-card .ui-page-header {
@@ -312,12 +312,12 @@
 }
 
 .workflow-card .ui-page-header h1 {
-  font-size: clamp(1.45rem, 2vw, 1.8rem);
+  font-size: 1.35rem;
 }
 
 .dashboard-filter-stack {
   display: grid;
-  gap: var(--space-2);
+  gap: 8px;
 }
 
 .dashboard-saved-views,
@@ -335,17 +335,17 @@
 
 .saved-view-chip,
 .active-filter-chip {
-  min-height: 30px;
+  min-height: 28px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.78);
   color: var(--text);
-  font-size: 0.84rem;
-  font-weight: 800;
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
 .saved-view-chip {
-  padding: 6px 11px;
+  padding: 5px 9px;
 }
 
 .saved-view-chip.is-active {
@@ -357,8 +357,8 @@
 .active-filter-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 9px 5px 11px;
+  gap: 6px;
+  padding: 4px 8px 4px 9px;
 }
 
 .active-filter-chip strong {
@@ -388,7 +388,7 @@
 
 .workflow-summary-pills {
   display: flex;
-  gap: var(--space-2);
+  gap: 6px;
   align-items: center;
   flex-wrap: wrap;
 }
@@ -404,23 +404,23 @@
   width: 100%;
   min-width: 820px;
   border-collapse: collapse;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
 }
 
 .workflow-table th,
 .workflow-table td {
-  padding: 10px 12px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--line);
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 .workflow-table th {
   color: var(--muted);
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
   background: rgba(248, 250, 252, 0.9);
   white-space: nowrap;
 }
@@ -459,13 +459,13 @@
 }
 
 .pipeline-board-hint strong {
-  font-family: var(--font-display), sans-serif;
-  letter-spacing: -0.03em;
+  font-family: var(--font-body), sans-serif;
+  letter-spacing: 0;
 }
 
 .pipeline-board-hint span {
   color: var(--text-muted);
-  line-height: 1.6;
+  line-height: 1.45;
 }
 
 .pipeline-board {
@@ -478,9 +478,9 @@
 }
 
 .pipeline-column {
-  min-height: 540px;
-  padding: 18px;
-  border-radius: 24px;
+  min-height: 500px;
+  padding: 14px;
+  border-radius: var(--radius-lg);
   border: 1px solid rgba(23, 32, 51, 0.08);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.76), rgba(241, 245, 249, 0.78)),
@@ -506,10 +506,10 @@
 }
 
 .pipeline-column-header h3 {
-  margin: 10px 0 0;
-  font-family: var(--font-display), sans-serif;
-  font-size: 1.4rem;
-  letter-spacing: -0.04em;
+  margin: 6px 0 0;
+  font-family: var(--font-body), sans-serif;
+  font-size: 1rem;
+  letter-spacing: 0;
 }
 
 .pipeline-column-body {
@@ -692,9 +692,10 @@
 }
 
 .pipeline-card-score-row strong {
-  font-family: var(--font-display), sans-serif;
-  font-size: 1.35rem;
-  letter-spacing: -0.04em;
+  font-family: var(--font-body), sans-serif;
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0;
 }
 
 .pipeline-card-main {
@@ -794,9 +795,9 @@
 .drawer-section span {
   color: var(--text-soft);
   font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .pipeline-drawer-insights {
@@ -905,9 +906,10 @@
 }
 
 .application-score-card strong {
-  font-family: var(--font-display), sans-serif;
-  font-size: 1.7rem;
-  letter-spacing: -0.05em;
+  font-family: var(--font-body), sans-serif;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0;
 }
 
 .application-insight-grid {
@@ -1083,8 +1085,8 @@
 .job-field span {
   font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--text-soft);
 }
 
@@ -1253,9 +1255,10 @@
 }
 
 .job-pipeline-summary-card strong {
-  font-family: var(--font-display), sans-serif;
-  font-size: 2.1rem;
-  letter-spacing: -0.05em;
+  font-family: var(--font-body), sans-serif;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: 0;
 }
 
 .job-pipeline-summary-card span:last-child {
@@ -1552,8 +1555,8 @@
   border-radius: 999px;
   font-size: 0.76rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .activity-log-pill {
@@ -1882,12 +1885,12 @@
 .billing-plan-card h3,
 .billing-loading-card h2 {
   margin: 0;
-  font-family: var(--font-display), sans-serif;
-  letter-spacing: -0.03em;
+  font-family: var(--font-body), sans-serif;
+  letter-spacing: 0;
 }
 
 .billing-hero-copy h2 {
-  font-size: clamp(2rem, 4vw, 2.8rem);
+  font-size: 1.55rem;
 }
 
 .billing-hero-copy p,
@@ -2001,14 +2004,14 @@
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  min-height: 28px;
+  min-height: 26px;
   border-radius: 999px;
-  padding: 6px 10px;
-  font-size: 0.74rem;
-  font-weight: 800;
+  padding: 5px 9px;
+  font-size: 0.78rem;
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .ui-badge-neutral,

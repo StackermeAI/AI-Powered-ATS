@@ -181,7 +181,7 @@ export function JobsListPage() {
             </Button>
           </div>
           }
-          description="Filter by status, search titles, and jump into details or edits with one click."
+          description="Status, ownership, locations, and recent updates."
           eyebrow="Jobs"
           title="Hiring slate"
         />
@@ -279,12 +279,12 @@ export function JobsListPage() {
         {isLoading ? (
           <div className="jobs-empty-state">
             <h3>Loading jobs</h3>
-            <p>We&apos;re opening the recruiter jobs workspace now.</p>
+            <p>Loading the current jobs list.</p>
           </div>
         ) : filteredJobs.length === 0 ? (
           <div className="jobs-empty-state">
             <h3>No jobs match this view</h3>
-            <p>Try clearing your filters, or create a new job to seed the recruiting slate.</p>
+            <p>Clear filters or create a job.</p>
             <Button href="/dashboard/jobs/new">
               Create a job
             </Button>

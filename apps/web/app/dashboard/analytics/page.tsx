@@ -152,7 +152,7 @@ export default function DashboardAnalyticsPage() {
           pill: pageError ? "Retry available" : "Jobs",
         },
       ]}
-      title="Make recruiter performance easier to read"
+      title="Analytics"
     />
   );
 }

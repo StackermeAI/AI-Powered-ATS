@@ -4,7 +4,7 @@ export default function DashboardInterviewsPage() {
   return (
     <DashboardPageTemplate
       accentLabel="Interviews"
-      description="Coordinate loops, identify schedule risk, and keep debriefs moving once interview activity is available."
+      description="Loops, schedule risk, and pending debriefs."
       highlights={[
         "No scheduled interviews are available yet.",
         "Debrief follow-up will appear after interview loops are created.",
@@ -44,7 +44,7 @@ export default function DashboardInterviewsPage() {
           pill: "Empty",
         },
       ]}
-      title="Coordinate interviews from live activity"
+      title="Interviews"
     />
   );
 }
