@@ -135,7 +135,7 @@ export default function DashboardPage() {
           pill: error ? "Retry available" : summary?.cache ? "Cached" : "Live",
         },
       ]}
-      title="Run recruiting from one clear operating view"
+      title="Recruiting overview"
     />
   );
 }

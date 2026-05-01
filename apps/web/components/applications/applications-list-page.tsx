@@ -321,9 +321,9 @@ export function ApplicationsListPage() {
           }
           description={
             activeView === "ranking"
-              ? "See the strongest candidates first with recruiter-friendly AI signals kept in one ranked board."
+              ? "Ranked candidates with AI and recruiter signals."
               : activeView === "pipeline"
-                ? "Move applications across stage columns when pipeline flow needs attention."
+                ? "Stage columns with compact application cards."
                 : "Scan applications by candidate, job, stage, scores, and recent activity."
           }
           eyebrow="Applications"

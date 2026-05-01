@@ -99,7 +99,9 @@
 .dashboard-header-copy h1,
 .page-copy h2 {
   margin: 0;
-  font-size: clamp(2rem, 3vw, 2.8rem);
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: 0;
 }
 
 .dashboard-header-copy p,
@@ -159,7 +161,7 @@
   border-radius: 999px;
   font-size: 0.74rem;
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .dashboard-notifications-icon {
@@ -270,15 +272,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
-  border-radius: var(--radius-xl);
-  padding: var(--space-4);
+  gap: var(--space-3);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
 }
 
 .ui-page-header-copy,
 .dashboard-header-copy {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -286,16 +288,18 @@
 .dashboard-header-copy h1 {
   margin: 0;
   color: var(--text);
-  font-size: clamp(2rem, 3vw, 2.7rem);
-  line-height: 1;
-  letter-spacing: -0.03em;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: 0;
 }
 
 .ui-page-header p,
 .dashboard-header-copy p {
   margin: 0;
   color: var(--muted);
-  max-width: 760px;
+  max-width: 680px;
+  font-size: 0.92rem;
+  line-height: 1.45;
 }
 
 .ui-page-header-side,
@@ -335,7 +339,7 @@
 
 .dashboard-logo-copy strong {
   font-family: var(--font-display), sans-serif;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 
 .dashboard-logo-copy span,
@@ -377,8 +381,8 @@
 }
 
 .dashboard-chip {
-  min-height: var(--button-height-md);
-  gap: 8px;
+  min-height: 34px;
+  gap: 6px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.82);
@@ -386,11 +390,16 @@
 
 .dashboard-chip span {
   color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.dashboard-chip strong {
+  font-size: 0.86rem;
 }
 
 
 .dashboard-notifications-trigger {
-  min-height: var(--button-height-md);
+  min-height: 34px;
   border-radius: 999px;
 }
 
@@ -472,9 +481,9 @@
   padding: 5px 9px;
   background: rgba(23, 32, 51, 0.08);
   color: var(--text);
-  font-size: 0.7rem;
-  font-weight: 800;
-  text-transform: uppercase;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: none;
 }
 
 .ui-notification-meta,

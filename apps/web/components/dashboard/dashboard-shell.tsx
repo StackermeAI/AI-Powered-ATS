@@ -34,28 +34,28 @@ const recruiterNav: Array<{
 
 const pageTitles: Record<string, { title: string; description: string }> = {
   "/dashboard": {
-    title: "Recruiter Dashboard",
-    description: "Track pipeline health, focus roles, and candidate momentum from one shell.",
+    title: "Dashboard",
+    description: "Pipeline health, focus roles, and candidate activity.",
   },
   "/dashboard/jobs": {
-    title: "Jobs Workspace",
-    description: "Create, publish, and manage open roles without losing recruiter context.",
+    title: "Jobs",
+    description: "Open roles, publishing status, and candidate volume.",
   },
   "/dashboard/candidates": {
-    title: "Candidate Desk",
-    description: "Keep candidate flow, sourcing quality, and review urgency close together.",
+    title: "Candidates",
+    description: "Profiles, resumes, stages, and review status.",
   },
   "/dashboard/applications": {
-    title: "Applications Pipeline",
-    description: "Monitor stage movement and keep the hiring story visible from first apply to final decision.",
+    title: "Applications",
+    description: "Stage movement, AI scores, and recruiter ratings.",
   },
   "/dashboard/billing": {
     title: "Billing",
-    description: "Review plan status, usage limits, checkout, and billing portal access.",
+    description: "Plan status, usage limits, and billing access.",
   },
   "/dashboard/settings": {
-    title: "Organization Settings",
-    description: "Invite teammates, manage roles, transfer ownership, and update workspace settings.",
+    title: "Settings",
+    description: "Organization, roles, invitations, and workspace settings.",
   },
 };
 

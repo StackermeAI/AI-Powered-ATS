@@ -297,7 +297,7 @@ export function CandidatesListPage() {
             </Button>
           </div>
           }
-          description="Search, filter by linked stage or job, and sort the slate before opening a profile."
+          description="Profiles, resumes, linked stages, and recent updates."
           eyebrow="Candidates"
           title="Candidate slate"
         />
