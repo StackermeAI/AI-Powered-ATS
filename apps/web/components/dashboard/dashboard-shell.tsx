@@ -1,19 +1,35 @@
 "use client";
 
 import Link from "next/link";
+import {
+  Bell,
+  BriefcaseBusiness,
+  CreditCard,
+  Kanban,
+  LayoutDashboard,
+  LogOut,
+  Settings,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useNotifications } from "@/hooks/useNotifications";
 import { NotificationPanel } from "@/components/shared";
 import { useAuthContext } from "../shared/auth-provider";
 
-const recruiterNav = [
-  { href: "/dashboard", icon: "O", title: "Overview", description: "Activity and pace" },
-  { href: "/dashboard/jobs", icon: "J", title: "Jobs", description: "Open roles and publishing" },
-  { href: "/dashboard/candidates", icon: "C", title: "Candidates", description: "Profiles and intake" },
-  { href: "/dashboard/applications", icon: "A", title: "Applications", description: "Pipeline and stages" },
-  { href: "/dashboard/billing", icon: "B", title: "Billing", description: "Plan, usage, and portal" },
-  { href: "/dashboard/settings", icon: "S", title: "Settings", description: "Org and team controls" },
+const recruiterNav: Array<{
+  href: string;
+  icon: LucideIcon;
+  title: string;
+  description: string;
+}> = [
+  { href: "/dashboard", icon: LayoutDashboard, title: "Overview", description: "Activity and pace" },
+  { href: "/dashboard/jobs", icon: BriefcaseBusiness, title: "Jobs", description: "Open roles and publishing" },
+  { href: "/dashboard/candidates", icon: Users, title: "Candidates", description: "Profiles and intake" },
+  { href: "/dashboard/applications", icon: Kanban, title: "Applications", description: "Pipeline and stages" },
+  { href: "/dashboard/billing", icon: CreditCard, title: "Billing", description: "Plan, usage, and portal" },
+  { href: "/dashboard/settings", icon: Settings, title: "Settings", description: "Org and team controls" },
 ];
 
 const pageTitles: Record<string, { title: string; description: string }> = {
@@ -107,6 +123,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <nav aria-label="Recruiter navigation" className="dashboard-nav">
             {recruiterNav.map((item) => {
               const isActive = isRouteActive(pathname, item.href);
+              const Icon = item.icon;
 
               return (
                 <Link
@@ -114,7 +131,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   key={item.href}
                 >
-                  <span className="dashboard-nav-icon">{item.icon}</span>
+                  <span className="dashboard-nav-icon">
+                    <Icon aria-hidden="true" size={18} strokeWidth={2} />
+                  </span>
                   <span className="dashboard-nav-copy">
                     <strong>{item.title}</strong>
                     <span>{item.description}</span>
@@ -138,6 +157,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             }}
             type="button"
           >
+            <LogOut aria-hidden="true" size={16} strokeWidth={2} />
             Sign out
           </button>
         </div>
@@ -157,7 +177,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 onClick={() => setIsNotificationsOpen((currentValue) => !currentValue)}
                 type="button"
               >
-                <span className="dashboard-notifications-icon">N</span>
+                <span className="dashboard-notifications-icon">
+                  <Bell aria-hidden="true" size={16} strokeWidth={2} />
+                </span>
                 <span>Notifications</span>
                 <strong>{unreadCount}</strong>
               </button>
