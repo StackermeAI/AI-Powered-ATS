@@ -408,6 +408,123 @@
   color: var(--accent-strong);
 }
 
+.command-palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: start center;
+  padding: 12vh 16px 24px;
+  background: rgba(15, 23, 42, 0.34);
+  backdrop-filter: blur(8px);
+}
+
+.command-palette {
+  width: min(620px, 100%);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow-raised);
+}
+
+.command-palette-search {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.command-palette-search input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  outline: none;
+}
+
+.command-palette-search button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--surface-soft);
+  color: var(--muted);
+}
+
+.command-palette-shortcuts {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px 0;
+  color: var(--text-soft);
+  font-size: 0.78rem;
+}
+
+.command-palette-shortcuts span {
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(248, 250, 252, 0.86);
+}
+
+.command-palette-list {
+  display: grid;
+  gap: 4px;
+  max-height: min(420px, 58vh);
+  overflow: auto;
+  padding: 10px;
+}
+
+.command-palette-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.command-palette-item:hover,
+.command-palette-item:focus-visible {
+  border-color: var(--line);
+  background: rgba(59, 111, 159, 0.08);
+  outline: none;
+}
+
+.command-palette-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-xs);
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.command-palette-item strong,
+.command-palette-item small {
+  display: block;
+}
+
+.command-palette-item small,
+.command-palette-empty {
+  color: var(--muted);
+}
+
+.command-palette-empty {
+  padding: 18px;
+  text-align: center;
+}
+
 .ui-notification-panel,
 .dashboard-notifications-panel {
   position: absolute;
