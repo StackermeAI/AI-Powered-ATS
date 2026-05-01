@@ -162,6 +162,49 @@ export function ApplicationsListPage() {
     (application) => application.status === "HIRED" || application.status === "REJECTED",
   ).length;
   const leadingApplication = rankedApplications[0] ?? null;
+  const needsReviewCount = matchingApplications.filter(
+    (application) => !isTerminalApplicationStatus(application.status) && application.recruiterRating === null,
+  ).length;
+  const staleScreeningCount = matchingApplications.filter((application) => {
+    const daysSinceUpdate =
+      (Date.now() - new Date(application.updatedAt).getTime()) / (1000 * 60 * 60 * 24);
+
+    return application.status === "SCREENING" && daysSinceUpdate >= 3;
+  }).length;
+  const highScoreCount = matchingApplications.filter((application) => {
+    const score = application.hybridScore ?? application.score;
+
+    return score !== null && score >= 80 && !isTerminalApplicationStatus(application.status);
+  }).length;
+  const nextBestActions = [
+    needsReviewCount > 0
+      ? {
+          label: "Rate active applications",
+          detail: `${needsReviewCount} active application${needsReviewCount === 1 ? "" : "s"} need recruiter ratings.`,
+          action: () => setSavedView("NEEDS_REVIEW"),
+        }
+      : null,
+    highScoreCount > 0
+      ? {
+          label: "Review top AI matches",
+          detail: `${highScoreCount} strong match${highScoreCount === 1 ? "" : "es"} are ready for human review.`,
+          action: () => {
+            setSavedView("TOP_AI_MATCHES");
+            setActiveView("ranking");
+          },
+        }
+      : null,
+    staleScreeningCount > 0
+      ? {
+          label: "Move stale screening",
+          detail: `${staleScreeningCount} screening candidate${staleScreeningCount === 1 ? "" : "s"} have not moved in 3+ days.`,
+          action: () => {
+            setStatusFilter("SCREENING");
+            setActiveView("pipeline");
+          },
+        }
+      : null,
+  ].filter((action): action is { label: string; detail: string; action: () => void } => Boolean(action));
   const draggingApplication = draggingApplicationId
     ? applications.find((application) => application.id === draggingApplicationId) ?? null
     : null;
@@ -469,6 +512,24 @@ export function ApplicationsListPage() {
           ]}
         />
 
+        {nextBestActions.length > 0 ? (
+          <div className="next-action-panel">
+            <div>
+              <Badge tone="info">Next best action</Badge>
+              <h3>Focus the queue</h3>
+              <p>Suggested actions from the current application set.</p>
+            </div>
+            <div className="next-action-list">
+              {nextBestActions.map((action) => (
+                <button className="next-action-item" key={action.label} onClick={action.action} type="button">
+                  <strong>{action.label}</strong>
+                  <span>{action.detail}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {selectedJobId !== "ALL" ? (
           <div className="applications-job-context">
             <Badge tone="info">Job-wise view</Badge>
@@ -624,6 +685,13 @@ export function ApplicationsListPage() {
                       </div>
                     </div>
 
+                    <div className="ai-explanation">
+                      <strong>AI explanation</strong>
+                      <span>
+                        Score blends resume fit, semantic match, recruiter rating, and recent pipeline movement.
+                      </span>
+                    </div>
+
                     <p className="candidate-headline">
                       {application.recruiterEvaluationNotes ??
                         application.recruiterSummary ??
@@ -682,8 +750,12 @@ export function ApplicationsListPage() {
         ) : (
           <div className="pipeline-board-shell">
             <div className="pipeline-board-hint">
-              <strong>Board mode</strong>
-              <span>Drag cards between columns or use the stage picker on each application card.</span>
+              <strong>{draggingApplication ? `Moving ${draggingApplication.candidate.fullName}` : "Board mode"}</strong>
+              <span>
+                {draggingApplication
+                  ? "Valid destination columns are highlighted while you drag."
+                  : "Drag cards between columns or use the stage picker on each application card."}
+              </span>
             </div>
 
             <div className="pipeline-board" role="list" aria-label="Application pipeline board">
@@ -699,6 +771,8 @@ export function ApplicationsListPage() {
                     className={[
                       "pipeline-column",
                       canAcceptDrop && dropTargetStage === column.key ? "is-drop-target" : "",
+                      draggingApplication && canAcceptDrop ? "can-accept-drop" : "",
+                      draggingApplication && !canAcceptDrop ? "cannot-accept-drop" : "",
                     ]
                       .filter(Boolean)
                       .join(" ")}
@@ -837,6 +911,9 @@ function PipelineApplicationCard({
         <strong>{formatApplicationScore(application.hybridScore ?? application.score)}</strong>
         <ApplicationStatusPill status={application.status} />
       </div>
+      <div className="ai-explanation ai-explanation-compact">
+        <span>Hybrid score: AI fit plus recruiter signal.</span>
+      </div>
       <div className="pipeline-card-main">
         <h3>{application.candidate.fullName}</h3>
         <span>{application.job.title}</span>
@@ -947,6 +1024,13 @@ function ApplicationPreviewDrawer({
           <span>Recruiter</span>
           <strong>{formatRecruiterRating(application.recruiterRating)}</strong>
         </div>
+      </div>
+
+      <div className="ai-explanation">
+        <strong>Why this score</strong>
+        <span>
+          Hybrid score uses AI match quality, semantic resume fit, recruiter rating, and the latest stage activity.
+        </span>
       </div>
 
       <div className="drawer-section">

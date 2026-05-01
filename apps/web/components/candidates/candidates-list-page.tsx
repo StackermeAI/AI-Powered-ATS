@@ -95,6 +95,7 @@ export function CandidatesListPage() {
   const [displayMode, setDisplayMode] = useState<CandidateDisplayOption>("table");
   const [savedView, setSavedView] = useState<CandidateSavedView>("ALL");
   const [previewCandidateId, setPreviewCandidateId] = useState<string | null>(null);
+  const [comparisonCandidateIds, setComparisonCandidateIds] = useState<string[]>([]);
 
   const normalizedSearch = searchValue.trim().toLowerCase();
   const skillTerms = useMemo(
@@ -219,12 +220,64 @@ export function CandidatesListPage() {
   const uniqueEmailDomains = new Set(
     candidates.map((candidate) => candidate.email.split("@")[1]).filter(Boolean),
   ).size;
+  const profilesMissingResume = filteredCandidates.filter((candidate) => !candidate.currentResume).length;
+  const candidatesWithoutApplications = filteredCandidates.filter(
+    (candidate) => (applicationsByCandidateId.get(candidate.id)?.length ?? 0) === 0,
+  ).length;
+  const highFitCandidates = filteredCandidates.filter((candidate) => {
+    const latestApplication = applicationsByCandidateId.get(candidate.id)?.[0] ?? null;
+    const score = latestApplication?.hybridScore ?? latestApplication?.score ?? null;
+
+    return score !== null && score >= 80;
+  }).length;
+  const nextBestActions = [
+    profilesMissingResume > 0
+      ? {
+          label: "Request resumes",
+          detail: `${profilesMissingResume} visible profile${profilesMissingResume === 1 ? "" : "s"} need a current resume.`,
+          action: () => setSavedView("NEEDS_REVIEW"),
+        }
+      : null,
+    highFitCandidates > 0
+      ? {
+          label: "Review top matches",
+          detail: `${highFitCandidates} candidate${highFitCandidates === 1 ? "" : "s"} have strong AI match scores.`,
+          action: () => setSavedView("TOP_AI_MATCHES"),
+        }
+      : null,
+    candidatesWithoutApplications > 0
+      ? {
+          label: "Link candidates to jobs",
+          detail: `${candidatesWithoutApplications} visible profile${candidatesWithoutApplications === 1 ? "" : "s"} have no linked applications.`,
+          action: () => setSortMode("applications"),
+        }
+      : null,
+  ].filter((action): action is { label: string; detail: string; action: () => void } => Boolean(action));
   const previewCandidate = previewCandidateId
     ? filteredCandidates.find((candidate) => candidate.id === previewCandidateId)
       ?? candidates.find((candidate) => candidate.id === previewCandidateId)
       ?? candidateSearchResults.find((candidate) => candidate.id === previewCandidateId)
       ?? null
     : null;
+  const comparisonCandidates = comparisonCandidateIds
+    .map(
+      (candidateId) =>
+        filteredCandidates.find((candidate) => candidate.id === candidateId)
+        ?? candidates.find((candidate) => candidate.id === candidateId)
+        ?? candidateSearchResults.find((candidate) => candidate.id === candidateId)
+        ?? null,
+    )
+    .filter((candidate): candidate is NonNullable<typeof candidate> => Boolean(candidate));
+
+  function toggleComparisonCandidate(candidateId: string) {
+    setComparisonCandidateIds((currentIds) => {
+      if (currentIds.includes(candidateId)) {
+        return currentIds.filter((currentId) => currentId !== candidateId);
+      }
+
+      return [...currentIds, candidateId].slice(-3);
+    });
+  }
 
   function clearFilters() {
     setSearchValue("");
@@ -440,6 +493,56 @@ export function CandidatesListPage() {
           ]}
         />
 
+        {nextBestActions.length > 0 ? (
+          <div className="next-action-panel">
+            <div>
+              <Badge tone="info">Next best action</Badge>
+              <h3>Work the candidate slate</h3>
+              <p>Suggested actions from the current candidate set.</p>
+            </div>
+            <div className="next-action-list">
+              {nextBestActions.map((action) => (
+                <button className="next-action-item" key={action.label} onClick={action.action} type="button">
+                  <strong>{action.label}</strong>
+                  <span>{action.detail}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {comparisonCandidates.length > 0 ? (
+          <div className="next-action-panel candidate-compare-panel">
+            <div>
+              <Badge tone="info">Compare</Badge>
+              <h3>{comparisonCandidates.length} selected</h3>
+              <p>Compare latest stage, score, resume state, and linked application volume.</p>
+            </div>
+            <div className="next-action-list">
+              {comparisonCandidates.map((candidate) => {
+                const linkedApplications = applicationsByCandidateId.get(candidate.id) ?? [];
+                const latestApplication = linkedApplications[0] ?? null;
+
+                return (
+                  <div className="next-action-item" key={candidate.id}>
+                    <strong>{candidate.fullName}</strong>
+                    <span>{candidate.headline ?? candidate.email}</span>
+                    <small>
+                      {latestApplication ? formatApplicationStatus(latestApplication.status) : "No stage"} /{" "}
+                      {latestApplication
+                        ? formatApplicationScore(latestApplication.hybridScore ?? latestApplication.score)
+                        : "Pending score"} / {candidate.currentResume ? "Resume ready" : "Resume pending"}
+                    </small>
+                  </div>
+                );
+              })}
+            </div>
+            <Button onClick={() => setComparisonCandidateIds([])} size="sm" type="button" variant="secondary">
+              Clear comparison
+            </Button>
+          </div>
+        ) : null}
+
         {isLoading || isSearchLoading ? (
           <div className="candidate-list">
             {Array.from({ length: 3 }).map((_, index) => (
@@ -495,6 +598,7 @@ export function CandidatesListPage() {
                   <th scope="col">Score</th>
                   <th scope="col">Updated</th>
                   <th scope="col">Preview</th>
+                  <th scope="col">Compare</th>
                 </tr>
               </thead>
               <tbody>
@@ -537,6 +641,16 @@ export function CandidatesListPage() {
                         <Button onClick={() => setPreviewCandidateId(candidate.id)} size="sm" type="button" variant="secondary">
                           Preview
                         </Button>
+                      </td>
+                      <td>
+                        <label className="compare-toggle">
+                          <input
+                            checked={comparisonCandidateIds.includes(candidate.id)}
+                            onChange={() => toggleComparisonCandidate(candidate.id)}
+                            type="checkbox"
+                          />
+                          <span>Select</span>
+                        </label>
                       </td>
                     </tr>
                   );
@@ -611,6 +725,13 @@ export function CandidatesListPage() {
                     </Button>
                     <Button onClick={() => setPreviewCandidateId(candidate.id)} type="button" variant="secondary">
                       Preview
+                    </Button>
+                    <Button
+                      onClick={() => toggleComparisonCandidate(candidate.id)}
+                      type="button"
+                      variant={comparisonCandidateIds.includes(candidate.id) ? "primary" : "secondary"}
+                    >
+                      {comparisonCandidateIds.includes(candidate.id) ? "Selected" : "Compare"}
                     </Button>
                   </div>
                 </Card>

@@ -1,5 +1,41 @@
 /* App-level layout primitives. */
 
+.ui-stack {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.ui-stack-sm {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.ui-cluster {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ui-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.ui-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-soft);
+}
+
+.ui-scroll-area {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 .section-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
@@ -16,4 +52,11 @@
   width: min(100%, 520px);
   padding: 34px;
   text-align: center;
+}
+
+@media (max-width: 720px) {
+  .ui-split {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
