@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { ActivityLogPanel } from "@/components/activity/activity-log-panel";
 import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
+import { NotesPanel } from "@/components/notes/notes-panel";
 import { Badge, Button, Card, PageHeader } from "@/components/shared";
 import { DataStateCard } from "@/components/shared/data-state-card";
 import { SkeletonBlock } from "@/components/shared/skeleton-block";
@@ -92,6 +94,7 @@ export function CandidatesListPage() {
   const [sortMode, setSortMode] = useState<CandidateSortOption>("updated");
   const [displayMode, setDisplayMode] = useState<CandidateDisplayOption>("table");
   const [savedView, setSavedView] = useState<CandidateSavedView>("ALL");
+  const [previewCandidateId, setPreviewCandidateId] = useState<string | null>(null);
 
   const normalizedSearch = searchValue.trim().toLowerCase();
   const skillTerms = useMemo(
@@ -216,6 +219,12 @@ export function CandidatesListPage() {
   const uniqueEmailDomains = new Set(
     candidates.map((candidate) => candidate.email.split("@")[1]).filter(Boolean),
   ).size;
+  const previewCandidate = previewCandidateId
+    ? filteredCandidates.find((candidate) => candidate.id === previewCandidateId)
+      ?? candidates.find((candidate) => candidate.id === previewCandidateId)
+      ?? candidateSearchResults.find((candidate) => candidate.id === previewCandidateId)
+      ?? null
+    : null;
 
   function clearFilters() {
     setSearchValue("");
@@ -483,6 +492,7 @@ export function CandidatesListPage() {
                   <th scope="col">Resume</th>
                   <th scope="col">Score</th>
                   <th scope="col">Updated</th>
+                  <th scope="col">Preview</th>
                 </tr>
               </thead>
               <tbody>
@@ -521,6 +531,11 @@ export function CandidatesListPage() {
                           : "Pending"}
                       </td>
                       <td>{formatCandidateRelativeUpdate(candidate.updatedAt)}</td>
+                      <td>
+                        <Button onClick={() => setPreviewCandidateId(candidate.id)} size="sm" type="button" variant="secondary">
+                          Preview
+                        </Button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -592,13 +607,108 @@ export function CandidatesListPage() {
                     <Button href={`/dashboard/candidates/${candidate.id}`}>
                       View profile
                     </Button>
+                    <Button onClick={() => setPreviewCandidateId(candidate.id)} type="button" variant="secondary">
+                      Preview
+                    </Button>
                   </div>
                 </Card>
               );
             })}
           </div>
         )}
+        {previewCandidate ? (
+          <CandidatePreviewDrawer
+            applications={applicationsByCandidateId.get(previewCandidate.id) ?? []}
+            candidate={previewCandidate}
+            onClose={() => setPreviewCandidateId(null)}
+          />
+        ) : null}
       </Card>
     </div>
+  );
+}
+
+type CandidatePreviewDrawerProps = {
+  candidate: ReturnType<typeof useCandidates>["candidates"][number] | CandidateSearchResult;
+  applications: ApplicationDetail[];
+  onClose: () => void;
+};
+
+function CandidatePreviewDrawer({ applications, candidate, onClose }: CandidatePreviewDrawerProps) {
+  const currentResume = candidate.currentResume ?? candidate.resumes?.[0] ?? null;
+  const parsedResume = currentResume?.parsedData ?? null;
+  const latestApplication = applications[0] ?? null;
+
+  return (
+    <aside className="application-pipeline-drawer" aria-label="Candidate profile preview">
+      <div className="drawer-header">
+        <div>
+          <Badge tone="info">Candidate preview</Badge>
+          <h3>{candidate.fullName}</h3>
+          <p>{candidate.email}</p>
+        </div>
+        <Button onClick={onClose} size="sm" type="button" variant="secondary">
+          Close
+        </Button>
+      </div>
+
+      <div className="application-ai-summary">
+        <div className="application-ai-summary-card">
+          <span>Headline</span>
+          <strong>{candidate.headline ?? "Headline pending"}</strong>
+        </div>
+        <div className="application-ai-summary-card">
+          <span>Latest stage</span>
+          <strong>{latestApplication ? formatApplicationStatus(latestApplication.status) : "No application"}</strong>
+        </div>
+        <div className="application-ai-summary-card">
+          <span>Latest score</span>
+          <strong>
+            {latestApplication
+              ? formatApplicationScore(latestApplication.hybridScore ?? latestApplication.score)
+              : "Pending"}
+          </strong>
+        </div>
+      </div>
+
+      <div className="drawer-section">
+        <span>Resume summary</span>
+        <p>
+          {parsedResume?.summary ??
+            currentResume?.extractedText ??
+            "No structured resume summary is available for this candidate yet."}
+        </p>
+      </div>
+
+      <div className="application-insight-grid pipeline-drawer-insights">
+        <div className="application-insight-card">
+          <span>Skills</span>
+          <ul className="application-insight-list">
+            {(parsedResume?.skills.length ? parsedResume.skills : ["Parsed skills are not available yet."])
+              .slice(0, 8)
+              .map((skill) => (
+                <li key={skill}>{skill}</li>
+              ))}
+          </ul>
+        </div>
+        <div className="application-insight-card">
+          <span>Recent experience</span>
+          <ul className="application-insight-list">
+            {(parsedResume?.experience.length
+              ? parsedResume.experience.map((experience) => `${experience.title} at ${experience.company}`)
+              : ["Parsed experience is not available yet."]
+            )
+              .slice(0, 4)
+              .map((experience) => (
+                <li key={experience}>{experience}</li>
+              ))}
+          </ul>
+        </div>
+      </div>
+
+      <NotesPanel candidateId={candidate.id} />
+      <ActivityLogPanel candidateId={candidate.id} />
+      <Button href={`/dashboard/candidates/${candidate.id}`}>Full profile</Button>
+    </aside>
   );
 }
