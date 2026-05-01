@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Button } from "@/components/shared";
 import { useApplications } from "@/hooks/useApplications";
 import { useJobs } from "@/hooks/useJobs";
 import {
@@ -101,9 +101,9 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
         <section className="section-card jobs-empty-state">
           <h2>Job not found</h2>
           <p>The role you&apos;re looking for is not in the current recruiter workspace anymore.</p>
-          <Link className="hero-primary" href="/dashboard/jobs">
+          <Button href="/dashboard/jobs">
             Back to jobs
-          </Link>
+          </Button>
         </section>
       </div>
     );
@@ -142,15 +142,15 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
             <span>{formatEmploymentType(job.employmentType)}</span>
           </div>
           <div className="hero-actions">
-            <Link className="hero-primary" href={`/dashboard/jobs/${job.id}/edit`}>
+            <Button href={`/dashboard/jobs/${job.id}/edit`}>
               Edit role
-            </Link>
-            <Link className="hero-secondary" href={`/dashboard/applications?jobId=${job.id}`}>
+            </Button>
+            <Button href={`/dashboard/applications?jobId=${job.id}`} variant="secondary">
               View applications
-            </Link>
-            <Link className="hero-secondary" href="/dashboard/jobs">
+            </Button>
+            <Button href="/dashboard/jobs" variant="secondary">
               Back to jobs
-            </Link>
+            </Button>
           </div>
         </div>
         <aside className="hero-aside">
@@ -245,8 +245,7 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
         <article className="timeline-card">
           <h3>Publishing</h3>
           <p>{publishAction.description}</p>
-          <button
-            className="hero-primary"
+          <Button
             disabled={isUpdatingStatus || job.status === "CLOSED" || isPublishBlocked}
             onClick={() => updateStatus(publishAction.nextStatus)}
             type="button"
@@ -256,7 +255,7 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
               : isUpdatingStatus
                 ? "Updating..."
                 : publishAction.label}
-          </button>
+          </Button>
           {statusError ? <div className="job-form-error">{statusError}</div> : null}
           {isPublishBlocked ? (
             <div className="candidate-empty-note">
@@ -360,12 +359,9 @@ export function JobDetailsPage({ jobId }: JobDetailsPageProps) {
                       <span className="line-item-meta">
                         Applied {formatJobDate(application.appliedAt)}
                       </span>
-                      <Link
-                        className="hero-primary"
-                        href={`/dashboard/applications/${application.id}`}
-                      >
+                      <Button href={`/dashboard/applications/${application.id}`}>
                         View application
-                      </Link>
+                      </Button>
                     </div>
                   </article>
                 ))}

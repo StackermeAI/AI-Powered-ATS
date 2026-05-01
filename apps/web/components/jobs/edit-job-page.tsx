@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button } from "@/components/shared";
 import { getJobPublishReadiness, type CreateJobInput } from "@/lib/jobs";
 import { useJobs } from "@/hooks/useJobs";
 import { JobForm } from "./job-form";
@@ -67,9 +67,9 @@ export function EditJobPage({ jobId }: EditJobPageProps) {
         <section className="section-card jobs-empty-state">
           <h2>Job not found</h2>
           <p>This role is no longer available in the recruiter jobs workspace.</p>
-          <Link className="hero-primary" href="/dashboard/jobs">
+          <Button href="/dashboard/jobs">
             Back to jobs
-          </Link>
+          </Button>
         </section>
       </div>
     );
@@ -100,11 +100,11 @@ export function EditJobPage({ jobId }: EditJobPageProps) {
             </div>
             <JobStatusPill status={job.status} />
           </div>
-          <button
-            className="hero-secondary"
+          <Button
             disabled={isUpdatingStatus || job.status === "CLOSED" || isPublishBlocked}
             onClick={handleStatusUpdate}
             type="button"
+            variant="secondary"
           >
             {job.status === "CLOSED"
               ? "Closed roles stay archived"
@@ -113,7 +113,7 @@ export function EditJobPage({ jobId }: EditJobPageProps) {
                 : job.status === "PUBLISHED"
                   ? "Move back to draft"
                   : "Publish after review"}
-          </button>
+          </Button>
           {statusError ? <div className="job-form-error">{statusError}</div> : null}
           {isPublishBlocked ? (
             <div className="candidate-empty-note">

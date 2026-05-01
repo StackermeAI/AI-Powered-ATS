@@ -23,7 +23,7 @@ export function DataState({
   return (
     <section className={`ui-data-state ui-data-state-${tone}`}>
       <div className="ui-data-state-mark" aria-hidden="true">
-        {tone === "danger" ? "!" : tone === "success" ? "✓" : "i"}
+        {tone === "danger" ? "!" : tone === "success" ? "OK" : "i"}
       </div>
       <div className="ui-data-state-copy">
         <h3>{title}</h3>
@@ -38,4 +38,3 @@ export function DataState({
     </section>
   );
 }
-

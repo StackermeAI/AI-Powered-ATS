@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
-import { Badge, Button, Card, PageHeader } from "@/components/shared";
+import { Badge, Button, Card, DataStateCard, PageHeader } from "@/components/shared";
 import { useApplications } from "@/hooks/useApplications";
 import {
   formatApplicationScore,
@@ -277,18 +277,27 @@ export function JobsListPage() {
         />
 
         {isLoading ? (
-          <div className="jobs-empty-state">
-            <h3>Loading jobs</h3>
-            <p>Loading the current jobs list.</p>
-          </div>
+          <DataStateCard
+            description="Loading the current jobs list."
+            title="Loading jobs"
+          />
         ) : filteredJobs.length === 0 ? (
-          <div className="jobs-empty-state">
-            <h3>No jobs match this view</h3>
-            <p>Clear filters or create a job.</p>
-            <Button href="/dashboard/jobs/new">
-              Create a job
-            </Button>
-          </div>
+          <DataStateCard
+            actionLabel={activeFilters.length > 0 ? "Clear filters" : undefined}
+            description={
+              activeFilters.length > 0
+                ? "Clear filters to return to the full jobs list."
+                : "Create a job to start building the hiring slate."
+            }
+            onAction={activeFilters.length > 0 ? clearFilters : undefined}
+            title="No jobs match this view"
+          >
+            {activeFilters.length === 0 ? (
+              <Button href="/dashboard/jobs/new" size="sm">
+                Create a job
+              </Button>
+            ) : null}
+          </DataStateCard>
         ) : displayMode === "table" ? (
           <div className="workflow-table-shell">
             <table className="workflow-table">
@@ -452,7 +461,7 @@ function JobPreviewDrawer({ applications, candidateCount, job, onClose }: JobPre
         <div>
           <Badge tone="info">Job preview</Badge>
           <h3>{job.title}</h3>
-          <p>{job.department ?? "General team"} · {job.location ?? "Location flexible"}</p>
+          <p>{job.department ?? "General team"} - {job.location ?? "Location flexible"}</p>
         </div>
         <Button onClick={onClose} size="sm" type="button" variant="secondary">
           Close
@@ -493,7 +502,7 @@ function JobPreviewDrawer({ applications, candidateCount, job, onClose }: JobPre
           <ul className="application-insight-list">
             {(applications.length > 0
               ? applications.slice(0, 5).map((application) =>
-                  `${application.candidate.fullName} · ${formatApplicationStatus(application.status)} · ${formatApplicationScore(application.hybridScore ?? application.score)}`,
+                  `${application.candidate.fullName} - ${formatApplicationStatus(application.status)} - ${formatApplicationScore(application.hybridScore ?? application.score)}`,
                 )
               : ["No applications are linked to this job yet."]
             ).map((entry) => (
