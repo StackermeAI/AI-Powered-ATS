@@ -75,63 +75,43 @@ export function JobsListPage() {
 
   return (
     <div className="dashboard-page jobs-page">
-      <section className="hero-card">
-        <div>
-          <span className="section-badge">Jobs</span>
-          <h2>Keep every role ready for recruiter action</h2>
-          <p>
-            Review the hiring slate, spot which openings are still drafts, and move from list to
-            details or editing without leaving the protected dashboard shell.
-          </p>
-          <div className="hero-actions">
-            <Link className="hero-primary" href="/dashboard/jobs/new">
-              Create a job
-            </Link>
-            <Link className="hero-secondary" href="/dashboard">
-              Back to overview
-            </Link>
-          </div>
-        </div>
-        <aside className="hero-aside">
-          <strong>Recruiter checklist</strong>
-          <ul>
-            <li>Keep draft roles moving so sourcing does not stall.</li>
-            <li>Refresh stale job descriptions before they age out.</li>
-            <li>Use detail pages for publishing and final role review.</li>
-          </ul>
-        </aside>
-      </section>
-
-      <section className="section-grid">
-        <article className="metric-card">
-          <h3>Live roles</h3>
-          <div className="metric-value">{publishedCount}</div>
-          <div className="metric-trend">Published now</div>
-          <p>Open roles recruiters can actively share and source against today.</p>
-        </article>
-
-        <article className="metric-card">
-          <h3>Draft roles</h3>
-          <div className="metric-value">{draftCount}</div>
-          <div className="metric-trend">Need review</div>
-          <p>Drafts usually need a final pass on scope, wording, or hiring manager alignment.</p>
-        </article>
-
-        <article className="metric-card">
-          <h3>Coverage</h3>
-          <div className="metric-value">{locationCount}</div>
-          <div className="metric-trend">{freshUpdates} fresh updates</div>
-          <p>Location spread and recent edits give recruiters a fast signal on role readiness.</p>
-        </article>
-      </section>
-
       <section className="section-card">
-        <div className="section-heading">
+        <div className="section-heading workflow-command">
           <div>
             <h2>Hiring slate</h2>
             <p>Filter by status, search titles, and jump into details or edits with one click.</p>
           </div>
-          <span className="section-badge">{filteredJobs.length} showing</span>
+          <div className="workflow-actions">
+            <Link className="hero-primary" href="/dashboard/jobs/new">
+              Create a job
+            </Link>
+            <Link className="hero-secondary" href="/dashboard">
+              Overview
+            </Link>
+          </div>
+        </div>
+
+        <div className="workflow-summary-pills" aria-label="Jobs summary">
+          <span className="summary-pill">
+            <strong>{filteredJobs.length}</strong>
+            <span>showing</span>
+          </span>
+          <span className="summary-pill">
+            <strong>{publishedCount}</strong>
+            <span>published</span>
+          </span>
+          <span className="summary-pill">
+            <strong>{draftCount}</strong>
+            <span>drafts</span>
+          </span>
+          <span className="summary-pill">
+            <strong>{locationCount}</strong>
+            <span>locations</span>
+          </span>
+          <span className="summary-pill">
+            <strong>{freshUpdates}</strong>
+            <span>fresh updates</span>
+          </span>
         </div>
 
         <DashboardFilterBar

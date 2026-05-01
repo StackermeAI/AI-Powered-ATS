@@ -233,58 +233,8 @@ export function ApplicationsListPage() {
 
   return (
     <div className="dashboard-page applications-page">
-      <section className="hero-card">
-        <div>
-          <span className="section-badge">Applications</span>
-          <h2>Run the pipeline without losing the candidate story</h2>
-          <p>
-            Track every linked candidate-to-job application, update stages from the recruiter
-            shell, and filter down to a single role when a hiring team needs focus.
-          </p>
-          <div className="hero-actions">
-            <Link className="hero-primary" href="/dashboard/jobs">
-              Review jobs
-            </Link>
-            <Link className="hero-secondary" href="/dashboard/candidates">
-              Browse candidates
-            </Link>
-          </div>
-        </div>
-        <aside className="hero-aside">
-          <strong>Pipeline rhythm</strong>
-          <ul>
-            <li>Keep screening and interview movement visible from one page.</li>
-            <li>Open an application detail view when the recruiter narrative matters.</li>
-            <li>Filter by job to run role-specific standups from the same workspace.</li>
-          </ul>
-        </aside>
-      </section>
-
-      <section className="section-grid">
-        <article className="metric-card">
-          <h3>Screening</h3>
-          <div className="metric-value">{screeningCount}</div>
-          <div className="metric-trend">Active review</div>
-          <p>Applications in screening often need recruiter follow-up or a manager nudge.</p>
-        </article>
-
-        <article className="metric-card">
-          <h3>Offer stage</h3>
-          <div className="metric-value">{offerCount}</div>
-          <div className="metric-trend">Close watch</div>
-          <p>Late-stage candidates stay visible so offers and closeout work do not drift.</p>
-        </article>
-
-        <article className="metric-card">
-          <h3>Terminal states</h3>
-          <div className="metric-value">{terminalCount}</div>
-          <div className="metric-trend">Locked outcomes</div>
-          <p>Hired and rejected applications stay explicit and cannot be moved again.</p>
-        </article>
-      </section>
-
       <section className="section-card">
-        <div className="section-heading">
+        <div className="section-heading workflow-command">
           <div>
             <h2>{activeView === "pipeline" ? "Applications view" : "Candidate ranking view"}</h2>
             <p>
@@ -293,7 +243,33 @@ export function ApplicationsListPage() {
                 : "See the strongest candidates first with recruiter-friendly AI signals kept in one ranked board."}
             </p>
           </div>
-          <span className="section-badge">{matchingApplications.length} showing</span>
+          <div className="workflow-actions">
+            <Link className="hero-primary" href="/dashboard/jobs">
+              Jobs
+            </Link>
+            <Link className="hero-secondary" href="/dashboard/candidates">
+              Candidates
+            </Link>
+          </div>
+        </div>
+
+        <div className="workflow-summary-pills" aria-label="Applications summary">
+          <span className="summary-pill">
+            <strong>{matchingApplications.length}</strong>
+            <span>showing</span>
+          </span>
+          <span className="summary-pill">
+            <strong>{screeningCount}</strong>
+            <span>screening</span>
+          </span>
+          <span className="summary-pill">
+            <strong>{offerCount}</strong>
+            <span>offers</span>
+          </span>
+          <span className="summary-pill">
+            <strong>{terminalCount}</strong>
+            <span>closed</span>
+          </span>
         </div>
 
         <DashboardFilterBar
