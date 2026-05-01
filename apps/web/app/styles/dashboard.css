@@ -388,6 +388,7 @@
   color: var(--muted);
 }
 
+
 .dashboard-notifications-trigger {
   min-height: var(--button-height-md);
   border-radius: 999px;
