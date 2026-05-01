@@ -6,6 +6,11 @@ import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar"
 import { Badge, Button, Card, PageHeader } from "@/components/shared";
 import { useApplications } from "@/hooks/useApplications";
 import {
+  formatApplicationScore,
+  formatApplicationStatus,
+  type ApplicationDetail,
+} from "@/lib/applications";
+import {
   DASHBOARD_DATE_RANGE_OPTIONS,
   formatDashboardDateRangeLabel,
   matchesDashboardDateRange,
@@ -40,6 +45,7 @@ export function JobsListPage() {
   const [dateRange, setDateRange] = useState<DashboardDateRange>("ALL");
   const [displayMode, setDisplayMode] = useState<JobsDisplayOption>("table");
   const [savedView, setSavedView] = useState<JobsSavedView>("ALL");
+  const [previewJobId, setPreviewJobId] = useState<string | null>(null);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [statusErrorByJobId, setStatusErrorByJobId] = useState<Record<string, string>>({});
 
@@ -82,6 +88,27 @@ export function JobsListPage() {
 
     return nextCounts;
   }, [applications]);
+  const applicationsByJobId = useMemo(() => {
+    const nextMap = new Map<string, ApplicationDetail[]>();
+
+    for (const application of applications) {
+      const jobApplications = nextMap.get(application.job.id) ?? [];
+      jobApplications.push(application);
+      nextMap.set(application.job.id, jobApplications);
+    }
+
+    for (const [jobId, jobApplications] of nextMap.entries()) {
+      nextMap.set(
+        jobId,
+        [...jobApplications].sort(
+          (left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
+        ),
+      );
+    }
+
+    return nextMap;
+  }, [applications]);
+  const previewJob = previewJobId ? jobs.find((job) => job.id === previewJobId) ?? null : null;
 
   async function handleStatusToggle(jobId: string, nextStatus: JobStatus) {
     setStatusErrorByJobId((current) => {
@@ -274,6 +301,7 @@ export function JobsListPage() {
                   <th scope="col">Candidates</th>
                   <th scope="col">Updated</th>
                   <th scope="col">Actions</th>
+                  <th scope="col">Preview</th>
                 </tr>
               </thead>
               <tbody>
@@ -324,6 +352,11 @@ export function JobsListPage() {
                             Missing: {publishReadiness.missingItems.map((item) => item.label).join(", ")}.
                           </div>
                         ) : null}
+                      </td>
+                      <td>
+                        <Button onClick={() => setPreviewJobId(job.id)} size="sm" type="button" variant="secondary">
+                          Preview
+                        </Button>
                       </td>
                     </tr>
                   );
@@ -382,6 +415,9 @@ export function JobsListPage() {
                       <Button href={`/dashboard/jobs/${job.id}`}>
                         View details
                       </Button>
+                      <Button onClick={() => setPreviewJobId(job.id)} type="button" variant="secondary">
+                        Preview
+                      </Button>
                     </div>
                   </div>
                 </Card>
@@ -389,7 +425,85 @@ export function JobsListPage() {
             })}
           </div>
         )}
+        {previewJob ? (
+          <JobPreviewDrawer
+            applications={applicationsByJobId.get(previewJob.id) ?? []}
+            candidateCount={candidateCountByJobId.get(previewJob.id)?.size ?? 0}
+            job={previewJob}
+            onClose={() => setPreviewJobId(null)}
+          />
+        ) : null}
       </Card>
     </div>
+  );
+}
+
+type JobPreviewDrawerProps = {
+  applications: ApplicationDetail[];
+  candidateCount: number;
+  job: ReturnType<typeof useJobs>["jobs"][number];
+  onClose: () => void;
+};
+
+function JobPreviewDrawer({ applications, candidateCount, job, onClose }: JobPreviewDrawerProps) {
+  return (
+    <aside className="application-pipeline-drawer" aria-label="Job preview">
+      <div className="drawer-header">
+        <div>
+          <Badge tone="info">Job preview</Badge>
+          <h3>{job.title}</h3>
+          <p>{job.department ?? "General team"} · {job.location ?? "Location flexible"}</p>
+        </div>
+        <Button onClick={onClose} size="sm" type="button" variant="secondary">
+          Close
+        </Button>
+      </div>
+
+      <div className="application-ai-summary">
+        <div className="application-ai-summary-card">
+          <span>Status</span>
+          <strong>{job.status.toLowerCase()}</strong>
+        </div>
+        <div className="application-ai-summary-card">
+          <span>Candidates</span>
+          <strong>{candidateCount}</strong>
+        </div>
+        <div className="application-ai-summary-card">
+          <span>Updated</span>
+          <strong>{formatRelativeUpdate(job.updatedAt)}</strong>
+        </div>
+      </div>
+
+      <div className="drawer-section">
+        <span>Role summary</span>
+        <p>{job.description}</p>
+      </div>
+
+      <div className="application-insight-grid pipeline-drawer-insights">
+        <div className="application-insight-card">
+          <span>Required skills</span>
+          <ul className="application-insight-list">
+            {(job.requiredSkills.length > 0 ? job.requiredSkills : ["Required skills are not specified."]).map((skill) => (
+              <li key={skill}>{skill}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="application-insight-card">
+          <span>Recent applications</span>
+          <ul className="application-insight-list">
+            {(applications.length > 0
+              ? applications.slice(0, 5).map((application) =>
+                  `${application.candidate.fullName} · ${formatApplicationStatus(application.status)} · ${formatApplicationScore(application.hybridScore ?? application.score)}`,
+                )
+              : ["No applications are linked to this job yet."]
+            ).map((entry) => (
+              <li key={entry}>{entry}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <Button href={`/dashboard/jobs/${job.id}`}>Full job detail</Button>
+    </aside>
   );
 }

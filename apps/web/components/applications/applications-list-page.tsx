@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type Dispatch, type DragEvent, type SetStateAction, useMemo, useState } from "react";
+import { ActivityLogPanel } from "@/components/activity/activity-log-panel";
 import { DashboardFilterBar } from "@/components/dashboard/dashboard-filter-bar";
+import { NotesPanel } from "@/components/notes/notes-panel";
 import { Badge, Button, Card, PageHeader } from "@/components/shared";
 import {
   DASHBOARD_DATE_RANGE_OPTIONS,
@@ -90,7 +92,7 @@ export function ApplicationsListPage() {
   const [busyApplicationId, setBusyApplicationId] = useState<string | null>(null);
   const [draggingApplicationId, setDraggingApplicationId] = useState<string | null>(null);
   const [dropTargetStage, setDropTargetStage] = useState<ApplicationStage | null>(null);
-  const [drawerApplicationId, setDrawerApplicationId] = useState<string | null>(null);
+  const [previewApplicationId, setPreviewApplicationId] = useState<string | null>(null);
 
   const selectedJobId = searchParams.get("jobId") ?? "ALL";
   const normalizedSearch = searchValue.trim().toLowerCase();
@@ -163,8 +165,8 @@ export function ApplicationsListPage() {
   const draggingApplication = draggingApplicationId
     ? applications.find((application) => application.id === draggingApplicationId) ?? null
     : null;
-  const drawerApplication = drawerApplicationId
-    ? applications.find((application) => application.id === drawerApplicationId) ?? null
+  const previewApplication = previewApplicationId
+    ? applications.find((application) => application.id === previewApplicationId) ?? null
     : null;
 
   function updateJobFilter(jobId: string) {
@@ -499,6 +501,7 @@ export function ApplicationsListPage() {
                   <th scope="col">AI score</th>
                   <th scope="col">Recruiter rating</th>
                   <th scope="col">Updated</th>
+                  <th scope="col">Preview</th>
                 </tr>
               </thead>
               <tbody>
@@ -527,6 +530,11 @@ export function ApplicationsListPage() {
                     <td>{formatApplicationScore(application.score)}</td>
                     <td>{formatRecruiterRating(application.recruiterRating)}</td>
                     <td>{formatApplicationRelativeUpdate(application.updatedAt)}</td>
+                    <td>
+                      <Button onClick={() => setPreviewApplicationId(application.id)} size="sm" type="button" variant="secondary">
+                        Preview
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -649,10 +657,8 @@ export function ApplicationsListPage() {
                         >
                           Candidate
                         </Button>
-                        <Button
-                          href={`/dashboard/applications/${application.id}`}
-                        >
-                          View AI review
+                        <Button onClick={() => setPreviewApplicationId(application.id)} type="button">
+                          Preview AI review
                         </Button>
                       </div>
                     </div>
@@ -739,7 +745,7 @@ export function ApplicationsListPage() {
                             key={application.id}
                             onDragEnd={handleDragEnd}
                             onDragStart={handleDragStart}
-                            onOpenDrawer={setDrawerApplicationId}
+                            onOpenDrawer={setPreviewApplicationId}
                             onStageChange={setPendingStatuses}
                             onStageCommit={handleStageUpdate}
                             pendingStage={pendingStatuses[application.id] ?? application.status}
@@ -751,18 +757,18 @@ export function ApplicationsListPage() {
                 );
               })}
             </div>
-            {drawerApplication ? (
-              <ApplicationPipelineDrawer
-                application={drawerApplication}
-                busyApplicationId={busyApplicationId}
-                onClose={() => setDrawerApplicationId(null)}
-                onStageChange={setPendingStatuses}
-                onStageCommit={handleStageUpdate}
-                pendingStage={pendingStatuses[drawerApplication.id] ?? drawerApplication.status}
-              />
-            ) : null}
           </div>
         )}
+        {previewApplication ? (
+          <ApplicationPreviewDrawer
+            application={previewApplication}
+            busyApplicationId={busyApplicationId}
+            onClose={() => setPreviewApplicationId(null)}
+            onStageChange={setPendingStatuses}
+            onStageCommit={handleStageUpdate}
+            pendingStage={pendingStatuses[previewApplication.id] ?? previewApplication.status}
+          />
+        ) : null}
       </Card>
     </div>
   );
@@ -873,7 +879,7 @@ function PipelineApplicationCard({
   );
 }
 
-type ApplicationPipelineDrawerProps = {
+type ApplicationPreviewDrawerProps = {
   application: ApplicationDetail;
   pendingStage: ApplicationStage;
   busyApplicationId: string | null;
@@ -882,14 +888,14 @@ type ApplicationPipelineDrawerProps = {
   onStageCommit: (applicationId: string) => void;
 };
 
-function ApplicationPipelineDrawer({
+function ApplicationPreviewDrawer({
   application,
   pendingStage,
   busyApplicationId,
   onClose,
   onStageChange,
   onStageCommit,
-}: ApplicationPipelineDrawerProps) {
+}: ApplicationPreviewDrawerProps) {
   const isTerminal = isTerminalApplicationStatus(application.status);
   const isBusy = busyApplicationId === application.id;
   const allowedStageTransitions = getAllowedApplicationStageTransitions(application.status);
@@ -1003,6 +1009,8 @@ function ApplicationPipelineDrawer({
           Full detail
         </Button>
       </div>
+      <NotesPanel applicationId={application.id} candidateId={application.candidate.id} />
+      <ActivityLogPanel applicationId={application.id} candidateId={application.candidate.id} />
     </aside>
   );
 }
