@@ -11,6 +11,7 @@ import { useCandidateSearch } from "@/hooks/useCandidateSearch";
 import { useCandidates } from "@/hooks/useCandidates";
 import {
   APPLICATION_STATUSES,
+  formatApplicationScore,
   formatApplicationStatus,
   type ApplicationDetail,
   type ApplicationStatus,
@@ -29,8 +30,10 @@ import type { CandidateSearchResult } from "@/hooks/useCandidateSearch";
 
 const candidateStageFilterOptions = ["ALL", ...APPLICATION_STATUSES] as const;
 const candidateSortOptions = ["updated", "newest", "name", "applications"] as const;
+const candidateDisplayOptions = ["table", "cards"] as const;
 
 type CandidateSortOption = (typeof candidateSortOptions)[number];
+type CandidateDisplayOption = (typeof candidateDisplayOptions)[number];
 
 function compareStrings(left: string, right: string) {
   return left.localeCompare(right, undefined, { sensitivity: "base" });
@@ -84,6 +87,7 @@ export function CandidatesListPage() {
   const [stageFilter, setStageFilter] = useState<"ALL" | ApplicationStatus>("ALL");
   const [selectedJobId, setSelectedJobId] = useState("ALL");
   const [sortMode, setSortMode] = useState<CandidateSortOption>("updated");
+  const [displayMode, setDisplayMode] = useState<CandidateDisplayOption>("table");
 
   const normalizedSearch = searchValue.trim().toLowerCase();
   const skillTerms = useMemo(
@@ -322,6 +326,17 @@ export function CandidatesListPage() {
                 { label: "Most applications", value: "applications" },
               ],
             },
+            {
+              type: "select",
+              key: "display",
+              label: "Display",
+              value: displayMode,
+              onChange: (value) => setDisplayMode(value as CandidateDisplayOption),
+              options: [
+                { label: "Table", value: "table" },
+                { label: "Cards", value: "cards" },
+              ],
+            },
           ]}
         />
 
@@ -366,6 +381,61 @@ export function CandidatesListPage() {
             }
             title={shouldSearch ? "No candidates matched this search" : "No candidates match this view"}
           />
+        ) : displayMode === "table" ? (
+          <div className="workflow-table-shell">
+            <table className="workflow-table">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Headline</th>
+                  <th scope="col">Latest stage</th>
+                  <th scope="col">Resume</th>
+                  <th scope="col">Score</th>
+                  <th scope="col">Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredCandidates.map((candidate) => {
+                  const linkedApplications = applicationsByCandidateId.get(candidate.id) ?? [];
+                  const latestApplication = linkedApplications[0] ?? null;
+                  const resumeLabel = candidate.currentResume
+                    ? candidate.currentResume.fileName
+                    : candidate.resumes?.length
+                      ? `${candidate.resumes.length} resume${candidate.resumes.length === 1 ? "" : "s"}`
+                      : "No resume";
+
+                  return (
+                    <tr key={candidate.id}>
+                      <td>
+                        <Link
+                          className="table-primary-link"
+                          href={`/dashboard/candidates/${candidate.id}`}
+                        >
+                          {candidate.fullName}
+                        </Link>
+                        <span className="table-secondary-text">{candidate.email}</span>
+                      </td>
+                      <td className="table-truncate">
+                        {candidate.headline ?? "Headline pending"}
+                      </td>
+                      <td>
+                        {latestApplication
+                          ? formatApplicationStatus(latestApplication.status)
+                          : "Stage pending"}
+                      </td>
+                      <td className="table-truncate">{resumeLabel}</td>
+                      <td>
+                        {latestApplication
+                          ? formatApplicationScore(latestApplication.hybridScore ?? latestApplication.score)
+                          : "Pending"}
+                      </td>
+                      <td>{formatCandidateRelativeUpdate(candidate.updatedAt)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <div className="candidate-list">
             {filteredCandidates.map((candidate) => {
