@@ -1,0 +1,499 @@
+/* Dashboard shell, navigation, and notifications. */
+
+.dashboard-shell {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 22px;
+  padding: 20px;
+}
+
+.dashboard-main {
+  min-width: 0;
+}
+
+.dashboard-sidebar {
+  position: sticky;
+  top: 20px;
+  height: calc(100vh - 40px);
+  border-radius: 30px;
+  padding: 26px 22px;
+  background: linear-gradient(180deg, #203832, #172821);
+  color: #f8fafc;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-logo-mark {
+  width: 48px;
+  height: 48px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.dashboard-logo-copy strong,
+.dashboard-logo-copy span,
+.dashboard-user strong,
+.dashboard-user span,
+.dashboard-status-card span,
+.dashboard-status-card strong,
+.dashboard-nav-copy strong,
+.dashboard-nav-copy span {
+  display: block;
+}
+
+.dashboard-user,
+.dashboard-status-card {
+  padding: 16px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.dashboard-nav {
+  margin-top: 28px;
+}
+
+.dashboard-nav-link {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 18px;
+  color: rgba(246, 239, 228, 0.82);
+}
+
+.dashboard-nav-link.is-active {
+  background: linear-gradient(135deg, rgba(214, 107, 45, 0.08), rgba(214, 107, 45, 0.08));
+  color: #ffffff;
+}
+
+.dashboard-nav-icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.dashboard-sidebar-footer {
+  margin-top: auto;
+  display: grid;
+  gap: 12px;
+}
+
+.dashboard-signout,
+.hero-secondary {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.dashboard-header,
+.hero-card,
+.metric-card,
+.section-card,
+.timeline-card {
+  padding: var(--space-4);
+}
+
+.dashboard-header-copy h1,
+.page-copy h2 {
+  margin: 0;
+  font-size: clamp(2rem, 3vw, 2.8rem);
+}
+
+.dashboard-header-copy p,
+.page-copy p {
+  margin: 8px 0 0;
+}
+
+.dashboard-header-copy,
+.dashboard-header-meta {
+  min-width: 0;
+}
+
+.dashboard-page {
+  gap: 20px;
+}
+
+.dashboard-chip {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.dashboard-header-meta {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.dashboard-notifications-shell {
+  position: relative;
+}
+
+.dashboard-notifications-trigger,
+.dashboard-notifications-action {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.dashboard-notifications-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  color: var(--text);
+}
+
+.dashboard-notifications-trigger.has-unread {
+  border-color: rgba(214, 107, 45, 0.3);
+  box-shadow: 0 12px 24px rgba(214, 107, 45, 0.08);
+}
+
+.dashboard-notifications-icon,
+.dashboard-notification-type {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.dashboard-notifications-icon {
+  width: 28px;
+  height: 28px;
+  background: rgba(214, 107, 45, 0.08);
+  color: var(--accent-strong);
+}
+
+.dashboard-notifications-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(420px, calc(100vw - 48px));
+  padding: 18px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(20px);
+  display: grid;
+  gap: 16px;
+  z-index: 20;
+}
+
+.dashboard-notifications-panel-header,
+.dashboard-notification-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dashboard-notifications-panel-header span,
+.dashboard-notification-time,
+.dashboard-notification-actor,
+.dashboard-notification-card p {
+  color: var(--text-muted);
+}
+
+.dashboard-notifications-panel-header div {
+  display: grid;
+  gap: 4px;
+}
+
+.dashboard-notifications-action {
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-weight: 700;
+}
+
+.dashboard-notifications-action:disabled {
+  opacity: 0.6;
+}
+
+.dashboard-notifications-list,
+.dashboard-notifications-empty {
+  display: grid;
+  gap: 12px;
+}
+
+.dashboard-notifications-empty {
+  padding: 18px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(23, 32, 51, 0.08);
+}
+
+.dashboard-notification-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  border: 1px solid rgba(23, 32, 51, 0.08);
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.dashboard-notification-card.is-unread {
+  border-color: rgba(214, 107, 45, 0.26);
+  background: linear-gradient(135deg, rgba(214, 107, 45, 0.06), rgba(255, 255, 255, 0.78));
+}
+
+.dashboard-notification-card strong,
+.dashboard-notification-card p,
+.dashboard-notification-actor {
+  margin: 0;
+}
+
+.dashboard-notification-card p,
+.dashboard-notification-actor {
+  line-height: 1.6;
+}
+
+.dashboard-notification-type {
+  padding: 6px 10px;
+  background: rgba(23, 32, 51, 0.08);
+  color: var(--text);
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(280px, 360px);
+  gap: 18px;
+}
+
+.ui-page-header,
+.dashboard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  border-radius: var(--radius-xl);
+  padding: var(--space-4);
+}
+
+.ui-page-header-copy,
+.dashboard-header-copy {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ui-page-header h1,
+.dashboard-header-copy h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(2rem, 3vw, 2.7rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.ui-page-header p,
+.dashboard-header-copy p {
+  margin: 0;
+  color: var(--muted);
+  max-width: 760px;
+}
+
+.ui-page-header-side,
+.ui-page-header-actions,
+.dashboard-header-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dashboard-shell {
+  grid-template-columns: 292px minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.dashboard-sidebar {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-2xl);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), transparent 22%),
+    var(--sidebar);
+  box-shadow: var(--shadow);
+}
+
+.dashboard-logo {
+  align-items: center;
+}
+
+.dashboard-logo-mark {
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.dashboard-logo-copy strong {
+  font-family: var(--font-display), sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.dashboard-logo-copy span,
+.dashboard-user span,
+.dashboard-status-card span,
+.dashboard-nav-copy span {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.dashboard-user,
+.dashboard-status-card {
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.075);
+}
+
+.dashboard-nav-link {
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+}
+
+.dashboard-nav-link:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.dashboard-nav-link.is-active {
+  border-color: rgba(214, 107, 45, 0.34);
+  background: rgba(214, 107, 45, 0.1);
+}
+
+.dashboard-nav-icon {
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.dashboard-nav-link.is-active .dashboard-nav-icon {
+  background: var(--accent);
+}
+
+.dashboard-chip {
+  min-height: var(--button-height-md);
+  gap: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.dashboard-chip span {
+  color: var(--muted);
+}
+
+.dashboard-notifications-trigger {
+  min-height: var(--button-height-md);
+  border-radius: 999px;
+}
+
+.dashboard-notifications-icon {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.ui-notification-panel,
+.dashboard-notifications-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(420px, calc(100vw - 48px));
+  z-index: 30;
+  display: grid;
+  gap: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  padding: var(--space-3);
+  background: var(--surface-strong);
+  box-shadow: var(--shadow);
+}
+
+.ui-notification-panel-header,
+.dashboard-notifications-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ui-notification-panel-header div,
+.dashboard-notifications-panel-header div {
+  display: grid;
+  gap: 2px;
+}
+
+.ui-notification-panel-header span,
+.dashboard-notifications-panel-header span {
+  color: var(--muted);
+}
+
+.ui-notification-list,
+.dashboard-notifications-list {
+  display: grid;
+  gap: 10px;
+  max-height: min(520px, 70vh);
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.ui-notification-card,
+.dashboard-notification-card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.ui-notification-card.is-unread,
+.dashboard-notification-card.is-unread {
+  border-color: rgba(214, 107, 45, 0.34);
+  background: rgba(214, 107, 45, 0.08);
+}
+
+.ui-notification-card p,
+.dashboard-notification-card p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.ui-notification-type,
+.dashboard-notification-type {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 5px 9px;
+  background: rgba(23, 32, 51, 0.08);
+  color: var(--text);
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.ui-notification-meta,
+.dashboard-notification-actor,
+.dashboard-notification-time {
+  color: var(--text-soft);
+  font-size: 0.86rem;
+}
+
+.ui-notification-empty,
+.dashboard-notifications-empty {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  background: rgba(255, 255, 255, 0.54);
+}
+
+.ui-notification-empty span,
+.dashboard-notifications-empty span {
+  color: var(--muted);
+}
