@@ -32,9 +32,11 @@ import type { CandidateSearchResult } from "@/hooks/useCandidateSearch";
 const candidateStageFilterOptions = ["ALL", ...APPLICATION_STATUSES] as const;
 const candidateSortOptions = ["updated", "newest", "name", "applications"] as const;
 const candidateDisplayOptions = ["table", "cards"] as const;
+const candidateSavedViews = ["ALL", "NEEDS_REVIEW", "TOP_AI_MATCHES"] as const;
 
 type CandidateSortOption = (typeof candidateSortOptions)[number];
 type CandidateDisplayOption = (typeof candidateDisplayOptions)[number];
+type CandidateSavedView = (typeof candidateSavedViews)[number];
 
 function compareStrings(left: string, right: string) {
   return left.localeCompare(right, undefined, { sensitivity: "base" });
@@ -89,6 +91,7 @@ export function CandidatesListPage() {
   const [selectedJobId, setSelectedJobId] = useState("ALL");
   const [sortMode, setSortMode] = useState<CandidateSortOption>("updated");
   const [displayMode, setDisplayMode] = useState<CandidateDisplayOption>("table");
+  const [savedView, setSavedView] = useState<CandidateSavedView>("ALL");
 
   const normalizedSearch = searchValue.trim().toLowerCase();
   const skillTerms = useMemo(
@@ -161,6 +164,14 @@ export function CandidatesListPage() {
         selectedJobId === "ALL"
           ? true
           : linkedApplications.some((application) => application.job.id === selectedJobId);
+      const latestApplication = linkedApplications[0] ?? null;
+      const candidateScore = latestApplication?.hybridScore ?? latestApplication?.score ?? null;
+      const matchesSavedView =
+        savedView === "ALL"
+          ? true
+          : savedView === "NEEDS_REVIEW"
+            ? !candidate.currentResume || linkedApplications.length === 0
+            : candidateScore !== null && candidateScore >= 80;
       const searchTokens = shouldSearch
         ? ""
         : [
@@ -179,7 +190,7 @@ export function CandidatesListPage() {
             .toLowerCase();
       const matchesSearch = shouldSearch ? true : !normalizedSearch || searchTokens.includes(normalizedSearch);
 
-      return matchesSearch && matchesStage && matchesDateRange && matchesJob;
+      return matchesSearch && matchesStage && matchesDateRange && matchesJob && matchesSavedView;
     });
 
     return sortCandidatesForList(matchingCandidates, applicationsByCandidateId, sortMode);
@@ -190,6 +201,7 @@ export function CandidatesListPage() {
     dateRange,
     normalizedSearch,
     selectedJobId,
+    savedView,
     sortMode,
     stageFilter,
     shouldSearch,
@@ -204,6 +216,63 @@ export function CandidatesListPage() {
   const uniqueEmailDomains = new Set(
     candidates.map((candidate) => candidate.email.split("@")[1]).filter(Boolean),
   ).size;
+
+  function clearFilters() {
+    setSearchValue("");
+    setSkillsValue("");
+    setSemanticSearchEnabled(false);
+    setDateRange("ALL");
+    setStageFilter("ALL");
+    setSelectedJobId("ALL");
+    setSortMode("updated");
+    setSavedView("ALL");
+  }
+
+  const selectedJobTitle = jobOptions.find((job) => job.id === selectedJobId)?.title ?? selectedJobId;
+  const activeFilters = [
+    ...(savedView !== "ALL"
+      ? [
+          {
+            key: "saved-view",
+            label: savedView === "NEEDS_REVIEW" ? "View: Needs Review" : "View: Top AI Matches",
+            onRemove: () => setSavedView("ALL"),
+          },
+        ]
+      : []),
+    ...(searchValue.trim()
+      ? [{ key: "search", label: `Search: ${searchValue.trim()}`, onRemove: () => setSearchValue("") }]
+      : []),
+    ...(skillsValue.trim()
+      ? [{ key: "skills", label: `Skills: ${skillsValue.trim()}`, onRemove: () => setSkillsValue("") }]
+      : []),
+    ...(semanticSearchEnabled
+      ? [{ key: "semantic", label: "Semantic assist", onRemove: () => setSemanticSearchEnabled(false) }]
+      : []),
+    ...(dateRange !== "ALL"
+      ? [
+          {
+            key: "date",
+            label: `Updated: ${formatDashboardDateRangeLabel(dateRange)}`,
+            onRemove: () => setDateRange("ALL"),
+          },
+        ]
+      : []),
+    ...(stageFilter !== "ALL"
+      ? [
+          {
+            key: "stage",
+            label: `Stage: ${formatApplicationStatus(stageFilter)}`,
+            onRemove: () => setStageFilter("ALL"),
+          },
+        ]
+      : []),
+    ...(selectedJobId !== "ALL"
+      ? [{ key: "job", label: `Job: ${selectedJobTitle}`, onRemove: () => setSelectedJobId("ALL") }]
+      : []),
+    ...(sortMode !== "updated"
+      ? [{ key: "sort", label: `Sort: ${sortMode}`, onRemove: () => setSortMode("updated") }]
+      : []),
+  ];
 
   return (
     <div className="dashboard-page candidates-page">
@@ -248,6 +317,7 @@ export function CandidatesListPage() {
         </div>
 
         <DashboardFilterBar
+          activeFilters={activeFilters}
           className="candidate-toolbar"
           fields={[
             {
@@ -338,6 +408,25 @@ export function CandidatesListPage() {
                 { label: "Table", value: "table" },
                 { label: "Cards", value: "cards" },
               ],
+            },
+          ]}
+          onClearAll={clearFilters}
+          resultCount={filteredCandidates.length}
+          resultLabel="candidates"
+          savedViews={[
+            {
+              key: "needs-review",
+              label: "Needs Review",
+              description: "Profiles missing a current resume or linked application.",
+              isActive: savedView === "NEEDS_REVIEW",
+              onSelect: () => setSavedView(savedView === "NEEDS_REVIEW" ? "ALL" : "NEEDS_REVIEW"),
+            },
+            {
+              key: "top-ai-matches",
+              label: "Top AI Matches",
+              description: "Candidates whose latest linked application scores 80 or higher.",
+              isActive: savedView === "TOP_AI_MATCHES",
+              onSelect: () => setSavedView(savedView === "TOP_AI_MATCHES" ? "ALL" : "TOP_AI_MATCHES"),
             },
           ]}
         />
