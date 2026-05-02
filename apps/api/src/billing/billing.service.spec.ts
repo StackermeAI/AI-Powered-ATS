@@ -1,5 +1,5 @@
-import { ForbiddenException } from "@nestjs/common";
-import { describe, expect, it, jest } from "@jest/globals";
+import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
+import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { BillingService } from "./billing.service";
 
 function mockResolved<T>(value: T) {
@@ -42,6 +42,19 @@ function createUsagePrisma(input?: {
 }
 
 describe("BillingService", () => {
+  const originalNodeEnv = process.env.NODE_ENV;
+  const originalStripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+  afterEach(() => {
+    process.env.NODE_ENV = originalNodeEnv;
+
+    if (originalStripeWebhookSecret === undefined) {
+      delete process.env.STRIPE_WEBHOOK_SECRET;
+    } else {
+      process.env.STRIPE_WEBHOOK_SECRET = originalStripeWebhookSecret;
+    }
+  });
+
   it("blocks writes when a free organization reaches its job limit", async () => {
     const prisma = createUsagePrisma({ jobs: 2 });
     const service = createBillingService(prisma);
@@ -84,5 +97,35 @@ describe("BillingService", () => {
         },
       },
     });
+  });
+
+  it("requires Stripe webhook verification to be configured in production", async () => {
+    process.env.NODE_ENV = "production";
+    delete process.env.STRIPE_WEBHOOK_SECRET;
+
+    const service = createBillingService({});
+
+    await expect(
+      service.handleStripeWebhook({
+        body: {
+          type: "checkout.session.completed",
+        },
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it("allows unsigned Stripe webhook handling outside production", async () => {
+    process.env.NODE_ENV = "development";
+    delete process.env.STRIPE_WEBHOOK_SECRET;
+
+    const service = createBillingService({});
+
+    await expect(
+      service.handleStripeWebhook({
+        body: {
+          type: "unknown.event",
+        },
+      }),
+    ).resolves.toEqual({ received: true });
   });
 });
