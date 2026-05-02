@@ -37,7 +37,13 @@ infra          Docker, nginx, deploy helpers
 npm install
 ```
 
-2. Configure `.env`. Required for a useful local run:
+2. Configure `.env` from the sanitized example:
+
+```bash
+cp .env.example .env
+```
+
+Required for a useful local run:
 
 ```env
 DATABASE_URL=postgresql://postgres:1234@localhost:5432/ats_db
