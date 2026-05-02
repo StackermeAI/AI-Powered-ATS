@@ -505,6 +505,10 @@ export class BillingService {
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
 
     if (!webhookSecret) {
+      if (process.env.NODE_ENV === "production") {
+        throw new UnauthorizedException("Stripe webhook secret is not configured");
+      }
+
       return;
     }
 
