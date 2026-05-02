@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import {
   ActivityLogType,
   ActivityLogVisibility,
@@ -176,6 +176,8 @@ export type SerializedActivityLog =
 
 @Injectable()
 export class ActivityService {
+  private readonly logger = new Logger(ActivityService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
@@ -268,7 +270,7 @@ export class ActivityService {
       },
     });
 
-    await this.notificationsService.createOrganizationNotificationRecords({
+    await this.createOrganizationNotificationRecords({
       organizationId: input.organizationId,
       actor: await this.resolveNotificationActor(input.actorId, prismaClient),
       type: "CANDIDATE_ADDED",
@@ -309,7 +311,7 @@ export class ActivityService {
       },
     });
 
-    await this.notificationsService.createOrganizationNotificationRecords({
+    await this.createOrganizationNotificationRecords({
       organizationId: input.organizationId,
       actor: await this.resolveNotificationActor(input.actorId, prismaClient),
       type: "APPLICATION_STAGE_CHANGED",
@@ -357,7 +359,7 @@ export class ActivityService {
       },
     });
 
-    await this.notificationsService.createOrganizationNotificationRecords({
+    await this.createOrganizationNotificationRecords({
       organizationId: input.organizationId,
       actor: await this.resolveNotificationActor(input.actorId, prismaClient),
       type: "APPLICATION_REVIEW_UPDATED",
@@ -395,7 +397,7 @@ export class ActivityService {
       },
     });
 
-    await this.notificationsService.createOrganizationNotificationRecords({
+    await this.createOrganizationNotificationRecords({
       organizationId: input.organizationId,
       actor: await this.resolveNotificationActor(input.actorId, prismaClient),
       type: "NOTE_ADDED",
@@ -787,6 +789,17 @@ export class ActivityService {
       email: actor.email,
       role: actor.role,
     };
+  }
+
+  private async createOrganizationNotificationRecords(
+    input: Parameters<NotificationsService["createOrganizationNotificationRecords"]>[0],
+  ) {
+    try {
+      await this.notificationsService.createOrganizationNotificationRecords(input);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      this.logger.warn(`Activity log saved but notifications could not be created: ${message}`);
+    }
   }
 
   private getMetadataRecord(metadata: Prisma.JsonValue) {
