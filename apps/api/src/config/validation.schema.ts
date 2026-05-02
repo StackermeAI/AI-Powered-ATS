@@ -46,7 +46,11 @@ export const validationSchema = Joi.object({
   REDIS_RETRY_MAX_DELAY_MS: Joi.number().empty("").integer().positive().default(5000),
   REDIS_RETRY_MAX_ATTEMPTS: Joi.number().empty("").integer().min(0).default(20),
   QUEUE_CONCURRENCY: Joi.number().empty("").integer().positive().default(5),
-  OPENAI_API_KEY: Joi.string().trim().allow("").optional(),
+  OPENAI_API_KEY: Joi.when("NODE_ENV", {
+    is: "production",
+    then: Joi.string().trim().required(),
+    otherwise: Joi.string().trim().allow("").optional(),
+  }),
   OPENAI_BASE_URL: Joi.string().uri({ scheme: [/https?/] }).allow("").optional(),
   OPENAI_ORGANIZATION: Joi.string().trim().allow("").optional(),
   OPENAI_PROJECT: Joi.string().trim().allow("").optional(),
@@ -55,10 +59,26 @@ export const validationSchema = Joi.object({
   OPENAI_TIMEOUT_MS: Joi.number().empty("").integer().positive().default(30000),
   OPENAI_MAX_RETRIES: Joi.number().empty("").integer().min(0).default(2),
   APP_BASE_URL: Joi.string().empty("").uri({ scheme: [/https?/] }).optional(),
-  STRIPE_SECRET_KEY: Joi.string().trim().allow("").optional(),
-  STRIPE_WEBHOOK_SECRET: Joi.string().trim().allow("").optional(),
-  STRIPE_PRO_PRICE_ID: Joi.string().trim().allow("").optional(),
-  STRIPE_TEAM_PRICE_ID: Joi.string().trim().allow("").optional(),
+  STRIPE_SECRET_KEY: Joi.when("NODE_ENV", {
+    is: "production",
+    then: Joi.string().trim().required(),
+    otherwise: Joi.string().trim().allow("").optional(),
+  }),
+  STRIPE_WEBHOOK_SECRET: Joi.when("NODE_ENV", {
+    is: "production",
+    then: Joi.string().trim().required(),
+    otherwise: Joi.string().trim().allow("").optional(),
+  }),
+  STRIPE_PRO_PRICE_ID: Joi.when("NODE_ENV", {
+    is: "production",
+    then: Joi.string().trim().required(),
+    otherwise: Joi.string().trim().allow("").optional(),
+  }),
+  STRIPE_TEAM_PRICE_ID: Joi.when("NODE_ENV", {
+    is: "production",
+    then: Joi.string().trim().required(),
+    otherwise: Joi.string().trim().allow("").optional(),
+  }),
   SEED_ADMIN_PASSWORD: Joi.string().min(8).optional(),
   FILE_STORAGE_PROVIDER: Joi.when("NODE_ENV", {
     is: "production",
