@@ -20,7 +20,7 @@ AI-Powered-ATS/
 │   ├── docker/
 │   ├── nginx/
 │   └── scripts/
-├── .env
+├── .env.example
 ├── package.json
 ├── turbo.json
 └── README.md
