@@ -14,9 +14,9 @@
     "lint": "tsc --noEmit -p tsconfig.json",
     "generate": "node ./scripts/with-root-env.cjs prisma generate",
     "migrate:dev": "node ./scripts/with-root-env.cjs prisma migrate dev",
-    "migrate:deploy": "node ./scripts/with-root-env.cjs prisma migrate deploy",
+    "migrate:deploy": "node ./scripts/with-root-env.cjs node ./scripts/wait-for-db.cjs && node ./scripts/with-root-env.cjs prisma migrate deploy",
     "db:push": "node ./scripts/with-root-env.cjs prisma db push",
-    "db:seed": "node ./scripts/with-root-env.cjs tsx src/seed.ts"
+    "db:seed": "npm run migrate:deploy && node ./scripts/with-root-env.cjs prisma generate && node ./scripts/with-root-env.cjs tsx src/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3"
