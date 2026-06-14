@@ -13,6 +13,8 @@ RUN npm config set fetch-retry-maxtimeout 120000
 
 RUN npm ci
 
+RUN npm run build -w @ai-powered-ats/api
+
 EXPOSE 3001
 
-CMD ["npm", "run", "dev", "--", "--filter=api"]
+CMD ["npm", "run", "start", "-w", "@ai-powered-ats/api"]
