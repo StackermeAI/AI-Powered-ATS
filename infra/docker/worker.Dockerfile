@@ -12,4 +12,4 @@ RUN npm config set fetch-retry-maxtimeout 120000
 
 RUN npm ci
 
-CMD ["npm", "run", "worker", "--workspace", "@ai-powered-ats/queue"]
+CMD ["npm", "run", "worker", "-w", "@ai-powered-ats/queue"]
