@@ -15,6 +15,6 @@ RUN npm ci
 
 RUN npm exec turbo run build --filter=@ai-powered-ats/api...
 
-EXPOSE 3001
+EXPOSE 3006
 
 CMD ["npm", "run", "start", "-w", "@ai-powered-ats/api"]
