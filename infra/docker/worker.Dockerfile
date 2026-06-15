@@ -2,13 +2,14 @@ FROM node:20-alpine AS base
 
 WORKDIR /app
 
-COPY package.json turbo.json ./
+COPY package.json package-lock.json turbo.json ./
 COPY packages ./packages
 
-RUN npm install
-RUN npm run generate --workspace @ai-powered-ats/db
-RUN npm run build
+RUN npm config set fetch-retries 5
+RUN npm config set fetch-retry-factor 2
+RUN npm config set fetch-retry-mintimeout 20000
+RUN npm config set fetch-retry-maxtimeout 120000
 
-WORKDIR /app/packages/queue
+RUN npm ci
 
-CMD ["node", "--import", "tsx", "src/bootstrap/worker.bootstrap.ts"]
+CMD ["npm", "run", "worker", "-w", "@ai-powered-ats/queue"]

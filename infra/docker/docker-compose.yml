@@ -146,8 +146,12 @@ services:
     volumes:
       - uploads-data:/app/storage/uploads
     depends_on:
-      - api
-      - redis
+      db:
+        condition: service_healthy
+      api:
+        condition: service_started
+      redis:
+        condition: service_healthy
 
   nginx:
     image: nginx:1.27-alpine
@@ -181,6 +185,12 @@ services:
       - "6480:6379"
     volumes:
       - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
 
 volumes:
   postgres-data:

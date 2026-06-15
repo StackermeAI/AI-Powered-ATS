@@ -2,16 +2,19 @@ FROM node:20-alpine AS base
 
 WORKDIR /app
 
-COPY package.json turbo.json ./
+COPY package.json package-lock.json turbo.json ./
 COPY apps/api ./apps/api
 COPY packages ./packages
 
-RUN npm install
-RUN npm run generate --workspace @ai-powered-ats/db
-RUN npm run build
+RUN npm config set fetch-retries 5
+RUN npm config set fetch-retry-factor 2
+RUN npm config set fetch-retry-mintimeout 20000
+RUN npm config set fetch-retry-maxtimeout 120000
+
+RUN npm ci
+
+RUN npm run build -w @ai-powered-ats/api
 
 EXPOSE 3001
 
-WORKDIR /app
-
-CMD ["sh", "-c", "npm run migrate:deploy --workspace @ai-powered-ats/db && npm run dev --workspace @ai-powered-ats/api"]
+CMD ["npm", "run", "start", "-w", "@ai-powered-ats/api"]
