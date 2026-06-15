@@ -52,6 +52,17 @@ function loadRootEnv() {
 
 loadRootEnv();
 
+function buildBinPath() {
+  const rootDir = path.resolve(__dirname, "..", "..", "..");
+  const packageDir = path.resolve(__dirname, "..");
+  const binDirs = [
+    path.join(rootDir, "node_modules", ".bin"),
+    path.join(packageDir, "node_modules", ".bin"),
+  ];
+
+  return binDirs.filter((binDir) => fs.existsSync(binDir)).join(path.delimiter);
+}
+
 const [command, ...args] = process.argv.slice(2);
 
 if (!command) {
@@ -62,7 +73,10 @@ if (!command) {
 const result = spawnSync(command, args, {
   stdio: "inherit",
   shell: process.platform === "win32",
-  env: process.env,
+  env: {
+    ...process.env,
+    PATH: [buildBinPath(), process.env.PATH || ""].filter(Boolean).join(path.delimiter),
+  },
 });
 
 if (result.error) {

@@ -13,7 +13,7 @@ RUN npm config set fetch-retry-maxtimeout 120000
 
 RUN npm ci
 
-RUN npm run build -w @ai-powered-ats/api
+RUN npm exec turbo run build --filter=@ai-powered-ats/api...
 
 EXPOSE 3001
 

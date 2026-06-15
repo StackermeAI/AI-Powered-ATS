@@ -10,6 +10,7 @@
     "prisma"
   ],
   "scripts": {
+    "prebuild": "npm run generate",
     "build": "tsc -p tsconfig.json",
     "lint": "tsc --noEmit -p tsconfig.json",
     "generate": "node ./scripts/with-root-env.cjs prisma generate",

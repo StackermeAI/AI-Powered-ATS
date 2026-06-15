@@ -66,14 +66,6 @@ export class RateLimitGuard implements CanActivate {
     const route = request.route?.path ?? request.path ?? "unknown";
     const email = this.normalizeEmail(request.body?.email);
 
-    if (this.matchesRoute(route, "/auth/login", "/api/auth/login") && request.method === "POST") {
-      return {
-        key: `${ip}:auth-login:${email ?? "unknown"}`,
-        maxRequests: this.getPositiveInteger(process.env.AUTH_LOGIN_RATE_LIMIT_MAX, 5),
-        windowMs: this.getPositiveInteger(process.env.AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS, 600) * 1000,
-      };
-    }
-
     if (
       this.matchesRoute(route, "/auth/password-reset/request", "/api/auth/password-reset/request") &&
       request.method === "POST"

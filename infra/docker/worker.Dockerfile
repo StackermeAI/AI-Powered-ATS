@@ -12,4 +12,6 @@ RUN npm config set fetch-retry-maxtimeout 120000
 
 RUN npm ci
 
+RUN npm exec turbo run build --filter=@ai-powered-ats/queue...
+
 CMD ["npm", "run", "worker", "-w", "@ai-powered-ats/queue"]

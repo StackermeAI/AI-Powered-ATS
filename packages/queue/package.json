@@ -16,12 +16,12 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "tsc --noEmit -p tsconfig.json",
-    "worker": "node --env-file=../../.env --import tsx src/bootstrap/worker.bootstrap.ts",
-    "worker:resume": "node --env-file=../../.env --import tsx src/workers/resume.worker.ts",
-    "worker:scoring": "node --env-file=../../.env --import tsx src/workers/scoring.worker.ts",
-    "worker:embedding": "node --env-file=../../.env --import tsx src/workers/embedding.worker.ts",
-    "worker:maintenance": "node --env-file=../../.env --import tsx src/workers/maintenance.worker.ts",
-    "worker:email": "node --env-file=../../.env --import tsx src/workers/email.worker.ts"
+    "worker": "node ./scripts/with-root-env.cjs tsx src/bootstrap/worker.bootstrap.ts",
+    "worker:resume": "node ./scripts/with-root-env.cjs tsx src/workers/resume.worker.ts",
+    "worker:scoring": "node ./scripts/with-root-env.cjs tsx src/workers/scoring.worker.ts",
+    "worker:embedding": "node ./scripts/with-root-env.cjs tsx src/workers/embedding.worker.ts",
+    "worker:maintenance": "node ./scripts/with-root-env.cjs tsx src/workers/maintenance.worker.ts",
+    "worker:email": "node ./scripts/with-root-env.cjs tsx src/workers/email.worker.ts"
   },
   "dependencies": {
     "@ai-powered-ats/ai": "^0.1.0",

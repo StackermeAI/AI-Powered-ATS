@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { DEFAULT_JWT_EXPIRES_IN } from "../auth.constants";
 import type { JwtPayload } from "../types/jwt-payload.type";
 
 function encodeBase64Url(value: string) {
@@ -12,11 +13,15 @@ function decodeBase64Url<T>(value: string) {
 function parseExpiresIn(expiresIn: string) {
   const trimmed = expiresIn.trim();
 
+  if (!trimmed) {
+    return parseExpiresIn(DEFAULT_JWT_EXPIRES_IN);
+  }
+
   if (/^\d+$/.test(trimmed)) {
     return Number(trimmed);
   }
 
-  const match = trimmed.match(/^(\d+)([smhd])$/i);
+  const match = /^(\d+)([smhd])$/i.exec(trimmed);
 
   if (!match) {
     throw new Error(`Unsupported JWT expiry value: ${expiresIn}`);
