@@ -13,6 +13,6 @@ RUN npm config set fetch-retry-maxtimeout 120000
 
 RUN npm ci
 
-EXPOSE 3000
+EXPOSE 3003
 
 CMD ["npm", "run", "dev", "--", "--filter=web"]
