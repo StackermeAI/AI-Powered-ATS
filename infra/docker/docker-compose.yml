@@ -91,7 +91,7 @@ services:
       - S3_KEY_PREFIX=${S3_KEY_PREFIX:-}
       - S3_SIGNED_URL_EXPIRES_IN_SECONDS=${S3_SIGNED_URL_EXPIRES_IN_SECONDS:-}
     ports:
-      - "3001:3001"
+      - "3006:3006"
     volumes:
       - uploads-data:/app/storage/uploads
     depends_on:
