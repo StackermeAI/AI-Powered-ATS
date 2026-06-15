@@ -79,7 +79,7 @@ export const validationSchema = Joi.object({
     then: Joi.string().trim().required(),
     otherwise: Joi.string().trim().allow("").optional(),
   }),
-  SEED_ADMIN_PASSWORD: Joi.string().min(8).optional(),
+  SEED_ADMIN_PASSWORD: Joi.string().empty("").min(8).optional(),
   FILE_STORAGE_PROVIDER: Joi.when("NODE_ENV", {
     is: "production",
     then: Joi.string().empty("").valid("s3").required(),

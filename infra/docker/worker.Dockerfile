@@ -6,5 +6,9 @@ COPY package.json turbo.json ./
 COPY packages ./packages
 
 RUN npm install
+RUN npm run generate --workspace @ai-powered-ats/db
+RUN npm run build
 
-CMD ["npm", "run", "worker", "--workspace", "@ai-powered-ats/queue"]
+WORKDIR /app/packages/queue
+
+CMD ["node", "--import", "tsx", "src/bootstrap/worker.bootstrap.ts"]
