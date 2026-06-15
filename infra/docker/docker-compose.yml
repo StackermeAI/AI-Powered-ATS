@@ -5,14 +5,14 @@ services:
       dockerfile: infra/docker/web.Dockerfile
     environment:
       - NODE_ENV=${NODE_ENV:-}
-      - PORT=${PORT:-3001}
+      - PORT=${PORT:-3006}
       - WEB_URL=${WEB_URL:-}
       - API_URL=${API_URL:-}
       - APP_BASE_URL=${APP_BASE_URL:-}
       - NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL:-}
       - JWT_SECRET=${JWT_SECRET:-}
       - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-}
-      - DATABASE_URL=${DATABASE_URL:-postgresql://postgres:1234@db:5432/ats_db?schema=public}
+      - DATABASE_URL=${DATABASE_URL:-postgresql://postgres:1234@db:5436/ats_db?schema=public}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379}
       - REDIS_CONNECT_TIMEOUT_MS=${REDIS_CONNECT_TIMEOUT_MS:-10000}
       - REDIS_RETRY_BASE_DELAY_MS=${REDIS_RETRY_BASE_DELAY_MS:-250}
@@ -53,14 +53,14 @@ services:
       dockerfile: infra/docker/api.Dockerfile
     environment:
       - NODE_ENV=${NODE_ENV:-}
-      - PORT=${PORT:-3001}
+      - PORT=${PORT:-3006}
       - WEB_URL=${WEB_URL:-}
       - API_URL=${API_URL:-}
       - APP_BASE_URL=${APP_BASE_URL:-}
       - NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL:-}
       - JWT_SECRET=${JWT_SECRET:-}
       - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-}
-      - DATABASE_URL=${DATABASE_URL:-postgresql://postgres:1234@db:5432/ats_db?schema=public}
+      - DATABASE_URL=${DATABASE_URL:-postgresql://postgres:1234@db:5436/ats_db?schema=public}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379}
       - REDIS_CONNECT_TIMEOUT_MS=${REDIS_CONNECT_TIMEOUT_MS:-10000}
       - REDIS_RETRY_BASE_DELAY_MS=${REDIS_RETRY_BASE_DELAY_MS:-250}
@@ -106,14 +106,14 @@ services:
       dockerfile: infra/docker/worker.Dockerfile
     environment:
       - NODE_ENV=${NODE_ENV:-}
-      - PORT=${PORT:-3001}
+      - PORT=${PORT:-3006}
       - WEB_URL=${WEB_URL:-}
       - API_URL=${API_URL:-}
       - APP_BASE_URL=${APP_BASE_URL:-}
       - NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL:-}
       - JWT_SECRET=${JWT_SECRET:-}
       - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-}
-      - DATABASE_URL=${DATABASE_URL:-postgresql://postgres:1234@db:5432/ats_db?schema=public}
+      - DATABASE_URL=${DATABASE_URL:-postgresql://postgres:1234@db:5436/ats_db?schema=public}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379}
       - REDIS_CONNECT_TIMEOUT_MS=${REDIS_CONNECT_TIMEOUT_MS:-10000}
       - REDIS_RETRY_BASE_DELAY_MS=${REDIS_RETRY_BASE_DELAY_MS:-250}
@@ -170,7 +170,7 @@ services:
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-1234}
     ports:
-      - "5432:5432"
+      - "5436:5436"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
